@@ -1,0 +1,8 @@
+# blasius.toml
+dense.provider = "mkl,threading=serial"
+dense.lp64.auto_order = ["mkl", "openblas", "reference"]   # per-width order
+dense.ilp64.provider = "/opt/lib/libopenblas64_.so,suffix=64_"
+sparse.all.provider = "reference"
+
+threads = 8
+load = "eager"

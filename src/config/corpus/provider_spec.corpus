@@ -1,0 +1,92 @@
+# <status> TAB <spec text>. "ok" lines must round-trip parse -> format -> parse.
+# A "linux:" prefix on the status marks a line whose outcome holds where lib= is
+# supported; elsewhere the expected status is bad_value. A line with a status and
+# no tab is the empty text.
+ok	mkl
+ok	auto
+ok	openblas
+ok	scipy-openblas
+ok	accelerate
+ok	mkl,threading=serial
+ok	mkl,threading=threaded
+ok	mkl,omp=intel,lapacke=native,binding=runtime_load
+ok	auto,lapacke=adapter,omp=gnu
+ok	auto,lapacke=auto
+ok	armpl,omp=llvm,backend=cpu
+ok	netlib,binding=dynamic_link
+ok	reference,binding=static_link
+ok	shipped,binding=preload,omp=none
+ok	openblas@libfoo.so
+ok	openblas@libfoo.so.0,binding=static_link
+ok	mkl,prefix=,suffix=
+ok	mkl,prefix=scipy_,suffix=64_,fortran_prefix=scipy_,fortran_suffix=_64
+ok	mkl,fortran_returns=gnu
+ok	/opt/lib/libg77lapack.so,fortran_returns=f2c
+ok	auto,lapacke=adapter,fortran_returns=intel
+ok	auto,cblas=adapter,lapacke=native
+ok	mkl,cblas=auto
+ok	/opt/lib/libfortranblas.so,cblas=native
+ok	accelerate,suffix=$NEWLAPACK$ILP64
+ok	/opt/lib/libopenblas64_.so,suffix=64_
+ok	/usr/lib/libopenblas.so.0
+ok	./libfoo.so
+ok	../lib/libfoo.so,prefix=foo_
+ok	/p/with space/lib.so
+ok	/p/a\,b/lib.so,suffix=64_
+ok	/p/a\,b\,c.so
+ok	/p/a=b/lib.so
+ok	/p/key=value,prefix=x
+ok	mkl,prefix=a\,b
+ok	mkl,prefix=a=b
+ok	mkl,prefix=a\b
+ok	/p/q\\,prefix=x
+ok	/p/é.so,prefix=ü
+ok	prefix=x/y.so
+linux:ok	lib=libopenblas.so.0
+linux:ok	lib=libopenblas.so.0,binding=runtime_load
+linux:ok	lib=libmkl_rt.so.3,threading=serial,omp=intel
+linux:ok	lib=libfoo.so,prefix=,suffix=_64
+linux:ok	lib=a\,b.so
+bad_value	lib=
+bad_value	lib=a/b.so
+bad_value	lib=/abs/path.so
+incomplete_identity
+incomplete_identity	,prefix=x
+incomplete_identity	threading=serial
+incomplete_identity	prefix=x,suffix=y
+bad_value	,
+bad_value	mkl,
+bad_value	mkl,,threading=serial
+bad_value	mkl,threading
+bad_value	mkl,threading=
+bad_value	mkl,threading=parallel
+bad_value	mkl,binding=lazy
+bad_value	mkl,lapacke=auto_
+bad_value	mkl,omp=GNU
+bad_value	mkl,backend=cuda
+bad_value	mkl,backend=
+bad_value	mkl,cblas=
+bad_value	mkl,cblas=auto_
+bad_value	mkl,cblas=ADAPTER
+bad_value	mkl,cblas=native,cblas=adapter
+bad_value	mkl,fortran_returns=
+bad_value	mkl,fortran_returns=GNU
+bad_value	mkl,fortran_returns=ifort
+bad_value	mkl,fortran_returns=gnu,fortran_returns=f2c
+bad_value	mkl,threading=serial,threading=serial
+bad_value	mkl,prefix=a,prefix=b
+bad_value	mkl,prefix=trailing\
+bad_value	mkl,prefix=\
+bad_value	/p/trailing\
+bad_value	two words
+bad_value	mkl x
+bad_value	1mkl
+bad_value	@openblas
+bad_value	mkl!
+unknown_key	mkl,colour=red
+unknown_key	mkl,name=openblas
+unknown_key	mkl,path=/x/y.so
+unknown_key	mkl,lib=libfoo.so
+unknown_key	mkl,Prefix=x
+unknown_key	mkl,=x
+unknown_key	/opt/x.so,lib=libfoo.so
