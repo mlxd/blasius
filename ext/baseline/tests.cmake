@@ -75,8 +75,10 @@ if(TARGET blasius_openblas_lp64 AND TARGET blasius_openblas_ilp64)
             blasius::openblas_lp64 blasius::openblas_ilp64 m)
         target_compile_definitions(blasius_baseline_build_flags PRIVATE EXPECT_PARALLEL=${_expect_parallel})
         add_test(NAME blasius_baseline_build_flags COMMAND blasius_baseline_build_flags)
+        # OpenBLAS is not instrumented, so TSan cannot see how its threads hand over their results. A kernel
+        # that calls memset, as the AVX-512 ones do, then looks like a race.
         set_tests_properties(blasius_baseline_build_flags PROPERTIES
-            ENVIRONMENT "OPENBLAS_NUM_THREADS=4;OMP_NUM_THREADS=4")
+            ENVIRONMENT "OPENBLAS_NUM_THREADS=4;OMP_NUM_THREADS=4;TSAN_OPTIONS=halt_on_error=1:ignore_noninstrumented_modules=1")
     endif()
 endif()
 

@@ -61,10 +61,14 @@ def flang_on_path(directory: Path, env: dict[str, str]) -> dict[str, str]:
 
 
 @pytest.fixture(scope="session", autouse=True)
-def _flang_for_the_platform_default(tmp_path_factory) -> None:
-    """Linux defaults to Flang: where the machine has none, a stand-in answers for it."""
+def _fortran_for_the_platform_default(tmp_path_factory) -> None:
+    """Linux defaults to Flang, other platforms to gfortran: a stand-in answers for one the machine lacks."""
     if not any(shutil.which(name, path=ENV["PATH"]) for name in ("flang", "flang-new")):
         ENV.update(flang_on_path(tmp_path_factory.mktemp("flang"), ENV))
+    if not shutil.which("gfortran", path=ENV["PATH"]):
+        directory = tmp_path_factory.mktemp("gfortran")
+        fake_compiler(directory, "gfortran", "GNU Fortran (stand-in) 99.0.0")
+        ENV["PATH"] = f"{directory}:{ENV['PATH']}"
 
 
 # --- The cache key ------------------------------------------------------------
