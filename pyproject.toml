@@ -22,6 +22,8 @@ build-backend = "scikit_build_core.build"
 name = "blasius"
 dynamic = ["version"]
 description = "BLAS and LAPACK dynamic dispatch"
+# README.md with full links (tools/pypi_readme.py).
+readme = "python/PYPI.md"
 requires-python = ">=3.12"
 # What a wheel ships: BLASius (Apache-2.0) and, in the Shipped baseline and the
 # LAPACKE Adapter, OpenBLAS (BSD-3-Clause), reference LAPACK and LAPACKE
@@ -30,6 +32,27 @@ requires-python = ">=3.12"
 # docs/LICENSING.md.
 license = "Apache-2.0 AND BSD-3-Clause AND BSD-3-Clause-Open-MPI AND BSD-2-Clause-Views AND Apache-2.0 WITH LLVM-exception"
 license-files = ["LICENSE", "NOTICE", "LICENSES/*.txt"]
+keywords = ["BLAS", "LAPACK", "CBLAS", "LAPACKE", "OpenBLAS", "linear algebra"]
+classifiers = [
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: MacOS :: MacOS X",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: C",
+    "Programming Language :: C++",
+    "Programming Language :: Fortran",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: Free Threading",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Topic :: Software Development :: Libraries",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/mlxd/blasius"
+Documentation = "https://github.com/mlxd/blasius/blob/main/docs/README.md"
+Issues = "https://github.com/mlxd/blasius/issues"
+Releases = "https://github.com/mlxd/blasius/releases"
 
 # A Consumer with `blasius` in build-system.requires gets site-packages/blasius on
 # CMAKE_PREFIX_PATH, so find_package(BLASius) finds lib/cmake/BLASius.

@@ -4,4 +4,5 @@
 # language statistics. docs/DEVELOPMENT.md, "Generated files", says what writes each one.
 **/generated/**                        linguist-generated
 include/blasius/fortran_functions.inc  linguist-generated
+python/PYPI.md                         linguist-generated
 include/ref_headers/**                 linguist-vendored

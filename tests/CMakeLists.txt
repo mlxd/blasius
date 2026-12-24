@@ -435,6 +435,9 @@ blasius_add_pytest(ref_lapack_cache ${PROJECT_SOURCE_DIR}/tools/ci/test_ref_lapa
 # tools/ci/check_release.py, and the switches that keep the GitHub workflows off.
 blasius_add_pytest(check_release ${PROJECT_SOURCE_DIR}/tools/ci/test_check_release.py)
 
+# python/PYPI.md, the page on PyPI, is README.md with full links.
+blasius_add_pytest(pypi_readme ${PROJECT_SOURCE_DIR}/tools/ci/test_pypi_readme.py)
+
 # tools/generate_sources.py, which writes this build's generated sources.
 if(BLASIUS_HAVE_FORTRAN_NAME_MODULES)
     blasius_add_pytest(generate_sources ${PROJECT_SOURCE_DIR}/tools/ci/test_generate_sources.py

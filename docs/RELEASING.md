@@ -35,7 +35,9 @@ While a switch is off, GitHub still lists each run, as skipped. It uses no machi
    reviewer. The upload then waits for your approval.
 3. Set `BLASIUS_RELEASE`, start `release.yml` by hand, and read the result:
    `gh workflow run release.yml --repo mlxd/blasius`.
-4. Go through the [release checks](WHEELS.md#release-checks) that need real hardware.
+4. Read the project's page as PyPI will show it: `python/PYPI.md` is `README.md` with full links. After a
+   change of `README.md`, run `python3 tools/pypi_readme.py`; the test `pypi_readme` fails until then.
+5. Go through the [release checks](WHEELS.md#release-checks) that need real hardware.
 
 ## Publish a release
 
