@@ -1,0 +1,64 @@
+# Releases and continuous integration
+
+This page is for maintainers: how to switch on the GitHub workflows, and how to publish a release
+to PyPI.
+
+**Both workflows are off, and neither has run on GitHub yet.** Each waits for a repository variable
+of its own, and runs only in `mlxd/blasius`, never in a fork.
+
+| Workflow | Starts on | Does | Switch |
+|---|---|---|---|
+| `ci.yml` | a pull request, a merge to `main` | the presets `default`, `clang`, `lint` and `tsan` on Linux x86_64 | `BLASIUS_CI` |
+| `ci.yml` | the label `ci:all` on a pull request, or by hand | [the full tests](#the-full-tests) | `BLASIUS_CI` |
+| `release.yml` | publishing a GitHub release | the full tests, the sdist and wheels, the upload to PyPI | `BLASIUS_RELEASE` |
+| `release.yml` | by hand | the same without the upload | `BLASIUS_RELEASE` |
+
+`tests.yml` holds the test jobs that both call. They run [CMake presets](DEVELOPMENT.md), so the same
+run on your machine is `cmake --workflow --preset <name>`.
+
+## Switch them on or off
+
+```sh
+gh variable set BLASIUS_CI --body on --repo mlxd/blasius         # pull requests and merges
+gh variable set BLASIUS_RELEASE --body on --repo mlxd/blasius    # releases
+gh variable delete BLASIUS_CI --repo mlxd/blasius                # off again
+```
+
+While a switch is off, GitHub still lists each run, as skipped. It uses no machine time.
+
+## Before the first release
+
+1. **On PyPI**, add a [pending trusted publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
+   for the project `blasius`: owner `mlxd`, repository `blasius`, workflow `release.yml`, environment
+   `pypi`. PyPI then accepts uploads from that workflow alone, and there is no token to store.
+2. **On GitHub**, create the environment `pypi` (Settings, Environments) and add yourself as a required
+   reviewer. The upload then waits for your approval.
+3. Set `BLASIUS_RELEASE`, start `release.yml` by hand, and read the result:
+   `gh workflow run release.yml --repo mlxd/blasius`.
+4. Go through the [release checks](WHEELS.md#release-checks) that need real hardware.
+
+## Publish a release
+
+1. Set the version in `project("blasius" VERSION x.y.z)` in `CMakeLists.txt`, and merge.
+2. Create the release. Its tag is `v` and the version:
+
+   ```sh
+   gh release create vX.Y.Z --target main --generate-notes --repo mlxd/blasius
+   ```
+
+3. Approve the `pypi` environment when the tests and the wheels have passed.
+
+The upload needs all of these: a tag that matches the version, every test job, the wheel checks on
+each platform, and a folder with exactly the sdist and six wheels (`tools/ci/check_release.py`). If
+one fails, nothing is uploaded. A file on PyPI can't be replaced, so a mistake there takes a new version.
+
+## The full tests
+
+- **Linux x86_64:** `default`, `clang`, `lint`, `tsan`, `asan`, `slow`, `python`, `lapack`, `openmp`,
+  `openmp-clang`, `serial` and `serial-tsan`.
+- **Linux aarch64:** `default` and `lapack`.
+- **macOS 15**, on Apple Silicon and on Intel: `default`. The LAPACK suite has no list of known failures
+  for macOS yet, so it does not run there.
+
+GitHub's machines have no oneMKL, AOCL, ArmPL or FlexiBLAS, so the tests that need one are skipped there.
+[DEVELOPMENT.md](DEVELOPMENT.md) says how to supply them on your machine.

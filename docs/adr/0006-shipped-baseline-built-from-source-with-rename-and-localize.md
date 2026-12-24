@@ -1,0 +1,51 @@
+---
+status: accepted
+---
+
+# Shipped baseline built from source through a rename-and-localize pipeline
+
+The **Shipped baseline** is built from a pinned OpenBLAS release, the latest one when each BLASius release is cut. The pin (`ext/baseline/openblas.pin`) is a tag plus a SHA-256, and a bump lands only after the real-provider tests pass on every platform. Developers can override the version by hand, for example to a GitHub tag with `-DBLASIUS_OPENBLAS_VERSION`, which logs a Warning.
+
+- **Corrections.** Where the pinned release has a defect that OpenBLAS has already fixed after it, BLASius applies that fix to the source it builds (`ext/baseline/openblas_fixes.cmake`), in the build directory and never in the downloaded or given source. There is one: `?gemmtr` built from the wrong file in 0.3.34. A correction goes when the pin reaches a release that has the fix.
+- **Platforms.** The same pipeline on Linux x86_64, Linux aarch64 and macOS arm64; macOS x86_64 builds from the sdist. Accelerate is an opt-in provider on macOS, not the baseline.
+- **Widths.** LP64 and ILP64 always ship. `BLASIUS_BASELINE_WIDTHS=lp64|ilp64|both` (default `both`) is a developer opt-in; wheels always use `both`.
+- **Python.** The baselines ship inside the single `blasius` wheel.
+- **Standalone CMake.** FetchContent downloads the pinned source and builds it by default. `BLASIUS_BASELINE_DIR` points at a prebuilt baseline, and `BLASIUS_OPENBLAS_SRC` at a local copy of the source (an archive or an unpacked folder). The FetchContent dependency is named `blasius_openblas`, so a parent project's own `openblas` dependency can't win the first-declaration rule and hand its source and version to BLASius. `FetchContent_MakeAvailable` can't add OpenBLAS twice, because target names clash across widths, so one source tree feeds a separate nested build per width.
+- **LAPACK flavour.** Per platform (`ext/baseline/lapack/platform_defaults.txt`): on Linux, Fortran LAPACK built with LLVM Flang (ADR 0011); on macOS and any unlisted platform, OpenBLAS's f2c translation, `C_LAPACK`. `-DBLASIUS_LAPACK_FLAVOUR=C|Fortran` and `-DBLASIUS_FORTRAN_COMPILER=gfortran|flang` choose explicitly. Both flavours are supported and gated by the LAPACK test suite.
+- **Build flags.** One pinned OpenBLAS flag set for every build (wheel, sdist, CMake install): `DYNAMIC_ARCH`, an ISA floor per processor (`NEHALEM` on x86_64, `ARMV8` on arm64), `NUM_THREADS=64` as a cap, never the build host's core count, and the threading from `BLASIUS_BASELINE_THREADING=pthreads|openmp|serial` (default `pthreads`). `BLASIUS_OPENBLAS_FLAGS` is the expert override for everything else.
+- **One symbol pipeline.** Every link mode goes: static archive, rename and localize per width, final link. The outputs are `libblasius_openblas_lp64` and `libblasius_openblas_ilp64`, with BLASius-owned names and SONAMEs and the mangling presets `blasius_lp64_` and `blasius_ilp64_`. The Shipped baseline exports only its API, so it leaks no internal symbol and carries no interposable LAPACK helper such as `dlarf1f_`.
+- **Link modes.** `BLASIUS_SHARED` covers `libblasius` and `BLASIUS_BASELINE_LINK` covers the baseline:
+
+| libblasius | Baseline | Use | Status |
+|---|---|---|---|
+| shared | `shared` | Files in `<libdir>/blasius/`, opened lazily, found via `dladdr` | Default, used by wheels |
+| shared | `embedded` | One self-contained `.so`, exporting only `blasius_` names | Opt-in |
+| static | `embedded` | One self-contained binary | Opt-in, and the default when `libblasius` is static |
+| either | `none` | Packagers or vendor-only builds; drops the guarantee, must name a provider | Opt-in |
+| static | `shared` | No way to locate the files | Rejected at configure time unless `BLASIUS_BASELINE_DIR` gives an explicit path |
+
+- **Embedded.** Each width's renamed baseline is merged with its registration object (ADR 0003) into one object in which every baseline symbol is local. It is the `shipped-baseline` provider under static link. Its thread pools start at load and sit idle until used; that is documented, not patched.
+- **Baseline field.** `baseline = <provider>`, per Surface and width, uses the normal source precedence. Default search and Gaps use it. If it can't load, BLASius logs a Warning and uses the Shipped baseline. Sparse keeps the built-in reference code unless configured.
+- **Netlib** stays out of the wheel. It is reached at run time with `baseline=netlib` and a library the developer has. A build-time netlib baseline (`-DBLASIUS_BASELINE_IMPL=netlib`) is rejected at configure time, since it needs Fortran. Netlib has no threads, so the thread endpoint is a no-op for it, and that is documented.
+- **Licensing.** With `C_LAPACK` the shipped code is BSD only, with notices for OpenBLAS, LAPACK and GotoBLAS. A Flang-built baseline also embeds `flang_rt` (Apache-2.0 WITH LLVM-exception, ADR 0011), listed in the acknowledgements. A gfortran-built baseline depends on gfortran's runtime, whose obligations fall on whoever opts in; `BLASIUS_LGPL_DEPS=warn|quiet|refuse` is the build's policy when that closure contains `libquadmath`. SPDX tags and acknowledgements go everywhere. This is a reading of the licences, not legal advice.
+- **sdist.** It doesn't bundle OpenBLAS. It fetches the pinned tag at build time and checks its SHA-256. Offline builds pass `BLASIUS_OPENBLAS_SRC` or `BLASIUS_BASELINE_DIR`, and `BLASIUS_LAPACK_SRC` for the Adapters' sources (ADR 0012), through scikit-build-core's `SKBUILD_CMAKE_DEFINE`. Unsupported platforms fail at configure time with a clear message (ADR 0005).
+
+## Considered options
+
+- **A pip dependency on scipy-openblas, located at run time.** Upstream asks projects other than NumPy and SciPy not to add a run-time dependency on it, warning of breakage and symbol conflicts. Its versions are `develop` snapshots (25 releases in about 14 months, one yanked), and NumPy and SciPy pin different exact versions.
+- **Repackaging scipy-openblas binaries into the wheel.** The wheel build deletes the static archives, so there is nothing to rename and embed. 78 names escape the `scipy_` prefix on Linux x86_64 and 9088 on aarch64, some of them interposable LAPACK helpers called through `JUMP_SLOT` relocations. The x86_64 and macOS wheels bundle `libquadmath` (LGPL-2.1-or-later, no runtime exception).
+- **NumPy's private OpenBLAS copy.** It is ILP64 only on these platforms, is Accelerate on macOS arm64 from macOS 14, has a hashed file name, and offers nothing to non-Python Consumers.
+- **OpenBLAS's `SYMBOLPREFIX`.** It is not applied to static archives: all 14,564 globals stayed unprefixed and both widths shared every name.
+- **Fortran LAPACK nowhere by default.** `C_LAPACK` needs only a C compiler and matched Fortran-built scipy-openblas 0.3.34 on speed (`dgesdd`, `dgeqrf`, `dgetrf` and 8-thread `dsyevd` at n = 1200, best of 3, LP64; single-thread `dsyevd` about 9% slower). But it fails the LAPACK test suite where Fortran passes, so Linux defaults to Fortran (ADR 0011).
+- **Baseline `shared` with a static `libblasius`.** A static `libblasius` has no file of its own from which to locate the baseline files.
+
+## Consequences
+
+- Both widths link into one binary with no duplicate symbols, and give correct `ddot` and `dgesv`. The build of OpenBLAS 0.3.34 (`DYNAMIC_ARCH`, `C_LAPACK`, no Fortran, static archives) on Linux x86_64 with 16 CPUs took 310 s for LP64 and 301 s for ILP64. A Flang-built x86_64 baseline took 14 min 46 s for both widths, cold, at `-j8` on 8 physical cores.
+- The embedded test program was 84 MB stripped and depended only on libc, libm and the loader. With both widths embedded and never called, it started 31 threads (15 per width) with 16 CPUs, mapped 4.5 GB of virtual memory and used about 6 MB more resident memory. `OPENBLAS_NUM_THREADS` in the environment before start caps both pools.
+- Coverage: all 14 TMGLIB generators (`{s,d,c,z}lagge`, `{s,d,c,z}lagsy`, `{s,d,c,z}latms`, `{c,z}laghe`) are present in both widths; there is no `dlaghe`, since the Hermitian generators are complex only. Only the XBLAS family is absent: the 54 `*svxx`, `*rfsx` and `*_extended` routines such as `dgesvxx` and `dla_gerfsx_extended_` (`ext/baseline/lapack/known_absent.txt`). Those stay Unserved routines on every platform, returning `BLASIUS_LAPACK_INFO_UNSERVED` (ADR 0008). Present is not the same as correct: under `C_LAPACK` on x86_64 the four complex-dot generators (`claghe`, `clagsy`, `zlaghe`, `zlagsy`) crash, because the f2c code passes a hidden result pointer to a `cdotc_` that returns by value.
+- The Mach-O rename step needs no GNU `objcopy`: either `ld -r -all_load libopenblas.a -alias_list … -exported_symbols_list …` with Apple's linker, or `llvm-objcopy --redefine-syms` followed by `ld -r -exported_symbols_list`. Xcode 26's `ld` requires `-platform_version` on a raw `ld -r`, so the step is driven through `clang`; `-ld_classic` is deprecated and isn't depended on. Standalone probes of both methods (not BLASius's build) on GitHub-hosted macOS 15 (Xcode 16, ld-1167) and macOS 26 (Xcode 26, ld-1267) arm64 runners, virtual machines with SIP disabled, left 0 unprefixed globals and gave correct `ddot`, `dgemm` and `dgesv` in each width, also concurrently, at about 3 minutes per width on 3 cores. BLASius's own pipeline has run on an Intel Mac (macOS 15.8.5, ld-1167), where OpenBLAS's x86_64 kernels needed one more step: they are marked as splittable although their code falls through labels, so the linker merged equal pieces and left holes. The rename step now keeps each object whole. The pipeline has not run on Apple Silicon.
+- The aarch64 baseline and its LAPACK test-suite results come from emulated runs; they have not yet run on aarch64 hardware.
+- A `none` build gives up what the pipeline provides: rename-and-localize isolation, a private instance, control of the LAPACK flavour and build flags, and the choice of threading.
+
+Evidence: [scipy-openblas wheel contents and redistribution](../findings/scipy-openblas-wheels.md), [macOS arm64 smoke test](../findings/macos-arm64-smoke.md), [Conda distribution for Consumers](../findings/conda-distribution.md), [gfortran or LLVM Flang for the Fortran LAPACK baseline](../findings/gfortran-vs-flang.md).

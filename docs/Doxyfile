@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Doxygen settings for the API reference. Doxygen only parses the public headers
+# into XML; Sphinx (through Breathe) renders the pages. docs/conf.py runs
+# `doxygen -` from the repository root with this file plus an OUTPUT_DIRECTORY
+# line, so paths here are relative to the repository root.
+#
+# It is also the strict check of the public headers' documentation comments
+# (style in docs/DEVELOPMENT.md, "Documentation comments"):
+# every declaration documented, every parameter too, and any warning fails, so
+# `doxygen docs/Doxyfile` from the repository root reports nothing. The
+# docs.doxygen CTest test and the `blasius_doxygen` target run it
+# (cmake/docs_doxygen.cmake), and the docs.build test fails on it too.
+#
+# The generated per-routine tables (*.inc, blasius_name_macros.h) are left out:
+# they hold one entry per BLAS/LAPACKE routine and are documented in prose.
+# redirect.h is generated too, but a user includes it by hand, so its file
+# block (how to use it) is rendered; its pragmas are not declarations. The build
+# generates it, so docs/conf.py and cmake/docs_doxygen.cmake add it to INPUT.
+
+PROJECT_NAME           = BLASius
+INPUT                  = include/blasius/blasius.h \
+                         include/blasius/blasius_config.h \
+                         include/blasius/blasius_runtime.h \
+                         include/blasius/blasius_provider_spec.h \
+                         include/blasius/blasius_status.h \
+                         include/blasius/blasius_lapack_info.h \
+                         include/blasius/blasius_types.h \
+                         include/blasius/blasius_int.h \
+                         include/blasius/blasius_width.h \
+                         include/blasius/blasius_sparse.h \
+                         include/blasius/blasius_export.h \
+                         include/blasius/register_provider.h \
+                         include/blasius/blasius.hpp \
+                         include/blasius/blasius_expected.hpp \
+                         include/blasius/abi
+STRIP_FROM_PATH        = include
+STRIP_FROM_INC_PATH    = include
+FULL_PATH_NAMES        = YES
+OPTIMIZE_OUTPUT_FOR_C  = YES
+
+# EXTRACT_ALL would turn WARN_IF_UNDOCUMENTED off; every name is documented.
+EXTRACT_ALL            = NO
+EXTRACT_STATIC         = YES
+# Every block states its @brief; the first sentence is not taken as one.
+JAVADOC_AUTOBRIEF      = NO
+MARKDOWN_SUPPORT       = YES
+
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
+SEARCH_INCLUDES        = NO
+# explicit(cond) is C++20's conditional explicit, which Doxygen's parser does
+# not know: read as plain explicit.
+PREDEFINED             = BLASIUS_API= BLASIUS_DOXYGEN "explicit(...)=explicit"
+
+# Internal: names ending in `_` (helper macros, static assertions), the
+# wrapper's implementation namespace, and the X-macro hooks BL_FN and
+# BLASIUS_INT, which each header defines and #undefs around every expansion of
+# the routine tables (documented once, at the first definition, in prose), and
+# the BLASIUS_USE_RESULT_<type> traits blasius.h pastes onto a return type.
+EXCLUDE_SYMBOLS        = *_ blasius::wrapper_detail BL_FN BLASIUS_INT BLASIUS_USE_RESULT_* \
+                         BL_PTR_FN BLASIUS_INT64_PTR BLASIUS_CONST_INT64_PTR
+
+GENERATE_HTML          = NO
+GENERATE_LATEX         = NO
+GENERATE_XML           = YES
+XML_PROGRAMLISTING     = NO
+
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_IF_INCOMPLETE_DOC = YES
+WARN_NO_PARAMDOC       = YES
+WARN_AS_ERROR          = FAIL_ON_WARNINGS
