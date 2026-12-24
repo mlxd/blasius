@@ -289,6 +289,12 @@ def test_key_names_the_release_and_the_sysroot() -> None:
     assert "libc6-dev" in inputs["stage_packages"], "OpenBLAS's AVX-512 check needs C headers"
 
 
+def test_stage_packages() -> None:
+    mod = tool()
+    assert "libquadmath0" in mod.stage_packages("x86_64").split()
+    assert "libquadmath0" not in mod.stage_packages("aarch64"), "Ubuntu has no such package for aarch64"
+
+
 @linux_wheel
 def test_key_does_not_depend_on_the_machine_compilers(tmp_path) -> None:
     # The wheel container has no Flang and the stage container has no PATH one:

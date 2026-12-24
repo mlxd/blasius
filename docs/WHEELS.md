@@ -263,7 +263,7 @@ its output.
 - **Cache key.** The key of `tools/ci/baseline.py` carries the LLVM version and
   SHA-256 and the sysroot image digest in place of a compiler path, so the wheel
   container (which has no Flang) derives the same key as the stage.
-- **Tool dependency, not shipped.** The release `flang` binary itself loads
+- **Tool dependency, not shipped.** On x86_64 the release `flang` binary itself loads
   `libquadmath.so.0` when it runs; the stage container installs it as a build
   tool. It reaches no object or wheel (`wheels.audit` and
   `BLASIUS_LGPL_DEPS=refuse` check the closure).
