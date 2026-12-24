@@ -446,6 +446,7 @@ def test_stage(a) -> None:
     cache_mount = f"{CONTAINER_CACHE}:/root/.cache/blasius:ro"
     base = f"/root/.cache/blasius/baseline/{key}"
     image = f"quay.io/pypa/manylinux_2_28_{ARCH}:latest"
+    run(["docker", "pull", "--quiet", image])  # else the first `docker run` mixes its progress into the output
     record = json.loads(run(["docker", "run", "--rm", "--name", "blasius-wheels-record", "-v", cache_mount, image,
                              "cat", f"{base}/lib/blasius/baseline-build.json"], quiet=True))
     assert record["lapack_flavour"] == "Fortran" and record["fortran_compiler"] == "flang", (

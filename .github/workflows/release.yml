@@ -64,8 +64,12 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build pkgconf gfortran
+          sudo apt-get install -y ninja-build pkgconf gfortran flang-20
           python tools/ci/bootstrap.py
+          # The tests that build from the sdist compile the baseline on this machine.
+          mkdir -p ~/.local/bin
+          ln -s /usr/bin/flang-20 ~/.local/bin/flang
+          echo ~/.local/bin >> "$GITHUB_PATH"
           # The offline test cuts the network with a user namespace, which Ubuntu 24.04 restricts.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Build and check
