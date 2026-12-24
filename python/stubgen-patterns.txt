@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# nanobind.stubgen pattern file for python/blasius/_blasius.pyi
+# (tools/gen_python_stub.py). Stubs are generated with -P (include private
+# members), because the enumerators `auto_` and `global_` end in an underscore
+# and stubgen counts them as private. That also brings in the _sunder_
+# attributes enum.Flag computes for itself (`_flag_mask_`, `_boundary_`, ...),
+# which are not API and which a class body may not assign: delete them.
+\._[a-z][a-z_]*[a-z]_$:
+
+# stubgen leaves __version__ out of every stub; blasius/__init__.py re-exports
+# it, so declare it.
+\._blasius\.__suffix__$:
+    __version__: str

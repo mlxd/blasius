@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The `blasius` wheel (ADR 0005): libblasius, its -lblasius shims, the Shipped
+# baseline, headers, the CMake package and a nanobind extension module, all
+# under site-packages/blasius/. `pip wheel .` builds a cp312-abi3 wheel under a
+# regular CPython >= 3.12 and a free-threaded wheel under a free-threaded one.
+#
+# The sdist carries no OpenBLAS or Reference-LAPACK: a build from it downloads
+# the pinned releases (ext/baseline/openblas.pin, ext/ref-lapack.pin) and checks
+# their SHA-256. To build offline, download the two archives first
+# (docs/BUILDING.md, "Building offline") and pass them through scikit-build-core:
+#   SKBUILD_CMAKE_DEFINE="BLASIUS_LAPACK_SRC=<archive>;BLASIUS_OPENBLAS_SRC=<archive>"
+# A prebuilt baseline (BLASIUS_BASELINE_DIR=<lib/blasius dir>) replaces the second.
+# (or -Ccmake.define.<NAME>=<value>). docs/WHEELS.md has the wheel set, the
+# local `wheels` preset and the release checks.
+
+[build-system]
+requires = ["scikit-build-core>=1.1.2,<2", "nanobind>=3.1,<4"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "blasius"
+dynamic = ["version"]
+description = "BLAS and LAPACK dynamic dispatch"
+requires-python = ">=3.12"
+# What a wheel ships: BLASius (Apache-2.0) and, in the Shipped baseline and the
+# LAPACKE Adapter, OpenBLAS (BSD-3-Clause), reference LAPACK and LAPACKE
+# (BSD-3-Clause-Open-MPI) and GotoBLAS (BSD-2-Clause-Views), and the LLVM Flang
+# runtime a Linux baseline embeds (Apache-2.0 WITH LLVM-exception, ADR 0011).
+# docs/LICENSING.md.
+license = "Apache-2.0 AND BSD-3-Clause AND BSD-3-Clause-Open-MPI AND BSD-2-Clause-Views AND Apache-2.0 WITH LLVM-exception"
+license-files = ["LICENSE", "NOTICE", "LICENSES/*.txt"]
+
+# A Consumer with `blasius` in build-system.requires gets site-packages/blasius on
+# CMAKE_PREFIX_PATH, so find_package(BLASius) finds lib/cmake/BLASius.
+# The blasius command (`blasius info`, `blasius bench`); runs blasius/bin/blasius.
+[project.scripts]
+blasius = "blasius._command:main"
+
+[project.entry-points."cmake.root"]
+blasius = "blasius"
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.version = ">=3.24"
+# The CMake install prefix is site-packages/blasius.
+wheel.install-dir = "blasius"
+# cp312-abi3 (nanobind STABLE_ABI). A free-threaded interpreter gets its own
+# cp3XYt tag instead: abi3 doesn't serve free-threaded builds.
+wheel.py-api = "cp312"
+wheel.packages = ["python/blasius"]
+
+[tool.scikit-build.metadata.version]
+provider = "scikit_build_core.metadata.regex"
+input = "CMakeLists.txt"
+regex = 'project\("blasius"\s+VERSION\s+(?P<value>[0-9]+\.[0-9]+\.[0-9]+)'
+
+[tool.scikit-build.cmake.define]
+# manylinux defaults to lib64; the wheel layout and the helpers need lib.
+CMAKE_INSTALL_LIBDIR = "lib"
+# One real libblasius.so.0.N named after the SONAME, the text shims, no symlinks.
+BLASIUS_WHEEL_LAYOUT = "ON"
+# Static is never in a wheel, and every wheel carries both Shipped baselines as
+# shared files. Under scikit-build-core, CMakeLists.txt rejects other values.
+BLASIUS_SHARED = "ON"
+BLASIUS_BASELINE_LINK = "shared"
+BLASIUS_BASELINE_WIDTHS = "both"
+BLASIUS_PYTHON = "ON"
+BLASIUS_TESTS = "OFF"
+BLASIUS_EXAMPLES = "OFF"
+
+# ---- cibuildwheel -----------------------------------------------------------
+#
+# The wheel set: cp312-abi3, plus one free-threaded wheel per free-threaded
+# CPython that cibuildwheel supports (cp314t; cibuildwheel 4 and the current
+# manylinux images dropped 3.13t), for manylinux_2_28 x86_64 and aarch64 and for
+# macOS 15 arm64. Each runner builds its own architecture, never under
+# emulation. Build from the sdist (`cibuildwheel dist/blasius-<v>.tar.gz`), so
+# every wheel also proves the sdist complete. Locally, on Linux x86_64:
+# `cmake --workflow --preset wheels` (tests/wheels/). docs/WHEELS.md.
+
+# The Python tests (docs/DEVELOPMENT.md, "Python tests"). CTest runs each on its
+# file or node id (cmake/Pytest.cmake); a bare `python -m pytest` at the root
+# runs the unit tests that need no build. No .pytest_cache in the tree, and each
+# skip reason is printed (CTest reads BLASIUS_SKIP from it).
+[tool.pytest.ini_options]
+addopts = ["-p", "no:cacheprovider", "-rfEs"]
+testpaths = ["tools/ci", "src/cblas_adapter"]
+
+[tool.cibuildwheel]
+build = ["cp312-*", "cp314t-*"]
+skip = ["*-musllinux_*"]
+build-verbosity = 1
+# The Shipped baseline comes from the tools/ci/baseline.py cache: before-all
+# builds or reuses it and links it here.
+config-settings = { "cmake.define.BLASIUS_BASELINE_DIR" = "{project}/build/cibw-baseline" }
+# abi3audit on the extension module only: it can't read the -lblasius shims,
+# which are linker scripts named *.so.
+audit-command = "python tests/wheels/abi3_audit.py {abi3_wheel}"
+# The repaired wheel imports, and a BLAS call loads its Shipped baseline
+# (pytest; the wheels checks pin it from tools/ci/requirements-dev.txt through
+# CIBW_TEST_REQUIRES and install it offline, CIBW_TEST_ENVIRONMENT).
+test-requires = ["pytest"]
+test-command = "python -I -B -m pytest -s {project}/tests/wheels/smoke.py"
+
+[tool.cibuildwheel.linux]
+archs = ["native"]
+manylinux-x86_64-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"
+# The Linux baseline is Fortran LAPACK built with the pinned LLVM release against
+# a manylinux_2_28 sysroot, in a stage outside this container (the release
+# compiler needs glibc 2.34). `tools/ci/baseline.py
+# --manylinux-flang` builds it on a host with docker; here it is only reused
+# (--reuse-only) from the shared cache, and a missing stage output is an error.
+before-all = "mkdir -p {project}/build && d=$(/opt/python/cp312-cp312/bin/python {project}/tools/ci/baseline.py --manylinux-flang --reuse-only) && ln -sfn \"$d\" {project}/build/cibw-baseline"
+# libblasius is inside the wheel (the extension's RUNPATH is $ORIGIN/lib), so
+# repair grafts nothing and keeps the -lblasius shims unchanged.
+repair-wheel-command = "auditwheel repair -w {dest_dir} {wheel}"
+
+[tool.cibuildwheel.macos]
+archs = ["arm64"]
+environment = { MACOSX_DEPLOYMENT_TARGET = "15.0" }
+before-all = "mkdir -p {project}/build && d=$(python3 {project}/tools/ci/baseline.py) && ln -sfn \"$d\" {project}/build/cibw-baseline"
+# delocate signs (ad hoc codesign) what it rewrites. libblasius and the .tbd
+# shim are inside the wheel, so nothing is copied in.
+repair-wheel-command = "delocate-wheel --require-archs {delocate_archs} -w {dest_dir} -v {wheel}"

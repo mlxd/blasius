@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The fake Consumer wheel: a Consumer extension that links libblasius from the
+# `blasius` wheel, kept as small as the linking contract allows.
+#
+# - `blasius` is in build-system.requires (its cmake.root entry point gives
+#   find_package(BLASius)) and in dependencies, pinned >=0.N.P,<0.(N+1): the
+#   SONAME libblasius.so.0.N changes at every 0.x minor.
+# - The extension links libblasius dynamically and gets its rpath from
+#   blasius_wheel_rpath.
+# - Repair leaves libblasius out: `auditwheel repair --exclude libblasius.so.0.N`,
+#   and on macOS `delocate-wheel --exclude libblasius` with the blasius lib dir
+#   on DYLD_LIBRARY_PATH (delocate still resolves the @rpath dependency).
+#
+# tests/wheels/wheels_check.py builds it with cibuildwheel and checks it;
+# wheels.config keeps the pins and the --exclude name in step with the project
+# version.
+
+[build-system]
+requires = ["scikit-build-core>=1.1.2,<2", "blasius>=0.1.0,<0.2"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "blasius-fake-consumer"
+version = "0.0.0"
+description = "Test-only Consumer wheel of the blasius wheel"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = ["blasius>=0.1.0,<0.2"]
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.version = ">=3.24"
+wheel.py-api = "cp312"
+wheel.packages = ["src/blasius_fake_consumer"]
+
+[tool.cibuildwheel]
+build = ["cp312-*"]
+skip = ["*-musllinux_*"]
+build-verbosity = 1
+
+[tool.cibuildwheel.linux]
+archs = ["native"]
+manylinux-x86_64-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"
+repair-wheel-command = "auditwheel repair --exclude libblasius.so.0.1 -w {dest_dir} {wheel}"
+
+[tool.cibuildwheel.macos]
+archs = ["arm64"]
+environment = { MACOSX_DEPLOYMENT_TARGET = "15.0" }
+# The repair step must find libblasius to leave it out: install the blasius
+# wheel into the build environment and put its lib dir on DYLD_LIBRARY_PATH.
+before-build = "python -m pip install \"blasius>=0.1.0,<0.2\""
+repair-wheel-command = "DYLD_LIBRARY_PATH=\"$(python -c 'import blasius; print(blasius.get_lib_dir())')\" delocate-wheel --exclude libblasius --require-archs {delocate_archs} -w {dest_dir} -v {wheel}"
