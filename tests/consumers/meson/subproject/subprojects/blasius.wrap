@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The wrap a meson Consumer ships to build BLASius from source (docs/CONSUMING.md,
+# "Build from source in meson"). The test puts the subproject directory in
+# place and configures with --wrap-mode=nodownload, so nothing is fetched.
+[wrap-git]
+url = https://github.com/mlxd/blasius.git
+revision = main
+depth = 1
+
+[provide]
+dependency_names = blasius, blasius-compat, blasius-compat64, blasius-fortran, blasius-fortran64, blasius-override

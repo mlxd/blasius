@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Tests of pull requests and of every merge to main. OFF until the repository variable BLASIUS_CI
+# is `on`:
+#
+#   gh variable set BLASIUS_CI --body on --repo mlxd/blasius
+#
+# A pull request and a merge run the presets default, clang, lint and tsan. The label `ci:all`, or
+# a start by hand, runs everything a release runs. docs/RELEASING.md.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces the run of the last one. Runs on main finish, and another
+# label on a pull request, which starts nothing, stops nothing either.
+concurrency:
+  group: ci-${{ (github.event.action != 'labeled' || github.event.label.name == 'ci:all') && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    # Only this repository, not a fork or a private copy. Of the labels, only ci:all starts a run.
+    if: >-
+      github.repository == 'mlxd/blasius' && vars.BLASIUS_CI == 'on'
+      && (github.event.action != 'labeled' || github.event.label.name == 'ci:all')
+    uses: ./.github/workflows/tests.yml
+    with:
+      full: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci:all') }}

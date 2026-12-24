@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# A Consumer extension wheel of the `blasius` wheel: blasius in
+# build-system.requires (its cmake.root entry point gives find_package), a
+# nanobind module linking libblasius, and blasius_wheel_rpath for the rpath.
+# Built and imported by tests/python/wheel_check.py.
+
+[build-system]
+requires = ["scikit-build-core>=1.1.2,<2", "nanobind>=3.1,<4", "blasius"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "blasius-consumer-probe"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = ["blasius"]
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+wheel.py-api = "cp312"
