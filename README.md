@@ -108,3 +108,20 @@ BLASius builds on the work of these projects:
 - [GotoBLAS2](https://github.com/OpenMathLib/OpenBLAS/blob/develop/GotoBLAS_00License.txt), by Kazushige Goto and The University of Texas at Austin: OpenBLAS is based on GotoBLAS2 1.13.
 - [Reference LAPACK](https://github.com/Reference-LAPACK/lapack) and its C interface [LAPACKE](https://www.netlib.org/lapack/lapacke.html): the LAPACK inside OpenBLAS, the LAPACKE sources behind the LAPACKE Adapter, and the reference headers the generated function tables are read from.
 - [scipy-openblas](https://github.com/MacPython/openblas-libs): the OpenBLAS builds for NumPy and SciPy, which BLASius can use as a provider and studied when designing the Shipped baseline ([findings](docs/findings/scipy-openblas-wheels.md)).
+
+### AI tools and policy
+
+By AI we mean tools built on large language models that write or review code and text.
+
+**How we used it.** Much of the code, tests and documentation in BLASius was written with [Claude Code](https://claude.com/product/claude-code), using Anthropic's Claude Opus and Sonnet models. We planned the larger pieces with [wayfinder](https://github.com/mattpocock/skills/blob/main/docs/engineering/wayfinder.md), one of [Matt Pocock's skills](https://github.com/mattpocock/skills) for coding agents. It breaks a big question into a map of smaller decisions, which are settled one at a time before anything is built. The maintainer made those decisions, and the lasting ones are written up in our [decision records](docs/adr.md). The maintainer is responsible for the result, whichever tool wrote it.
+
+**If you contribute,** you are welcome to use AI tools, on these terms:
+
+* **You are responsible for what you submit.** Read it, test it, and be able to explain it in your own words.
+* **Say so.** Name the tools in the pull request, how you used them, and which parts they wrote. Spelling, grammar and translation help needs no mention.
+* **Keep a person in the loop.** An agent may not open a pull request or an issue, or post a comment, unless a person has checked it first.
+* **Speak for yourself.** Write to us in your own words, and mark any AI-written text you include.
+* **Respect licences.** Submit only what you have the right to give under the [Apache License 2.0](LICENSE), and never code that a tool has copied from an incompatible project.
+* **Make it worth the review.** We may close a pull request that takes more effort to review than it saves.
+
+We based these terms on the policies of [NumPy](https://numpy.org/devdocs/dev/ai_policy.html), [SciPy](https://scipy.github.io/devdocs/dev/conduct/ai_policy.html) and [LLVM](https://llvm.org/docs/AIToolPolicy.html), and we thank their authors.
