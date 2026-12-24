@@ -304,7 +304,7 @@ def test_key_does_not_depend_on_the_machine_compilers(tmp_path) -> None:
     # The wheel container has no Flang and the stage container has no PATH one:
     # the key comes from the pins alone.
     fake_compiler(tmp_path, "flang", "flang version 99.0.0")
-    with_flang = key("--manylinux-flang", env=dict(ENV, PATH=f"{tmp_path}:{os.environ['PATH']}"))
+    with_flang = key("--manylinux-flang", env=dict(ENV, PATH=f"{tmp_path}:{ENV['PATH']}"))
     assert with_flang["key"] == key("--manylinux-flang", env=dict(ENV, PATH="/usr/bin"))["key"]
 
 
@@ -406,7 +406,7 @@ def checkouts(tmp_path) -> Checkouts:
     (bin_ / "cmake").write_text(FAKE_CMAKE)
     (bin_ / "cmake").chmod(0o755)
     log = tmp_path / "cmake.log"
-    env = dict(ENV, PATH=f"{bin_}:{os.environ['PATH']}", FAKE_CMAKE_LOG=str(log))
+    env = dict(ENV, PATH=f"{bin_}:{ENV['PATH']}", FAKE_CMAKE_LOG=str(log))
     return Checkouts(tmp_path, log, env, str(tmp_path / "cache"))
 
 
