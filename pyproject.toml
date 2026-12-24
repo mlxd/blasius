@@ -22,6 +22,7 @@ build-backend = "scikit_build_core.build"
 name = "blasius"
 dynamic = ["version"]
 description = "BLAS and LAPACK dynamic dispatch"
+authors = [{ name = "Lee James O'Riordan" }]
 # README.md with full links (tools/pypi_readme.py).
 readme = "python/PYPI.md"
 requires-python = ">=3.12"
