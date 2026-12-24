@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Smallest valid facts file with a hand-written cell exclusion. Used by
+# check_generator.cmake to prove that exclusions reach cells.json.
+
+schema_version = 1
+
+[platforms.linux-x86_64]
+os = "linux"
+arch = "x86_64"
+
+[providers.toy]
+word = "toy"
+title = "Toy provider"
+support = "supported"
+lapacke = "native"
+cblas = "native"
+fortran_returns = "gnu"
+thread_control = "none"
+openmp_family = "none"
+openmp_families = ["none"]
+one_object_both_widths = false
+same_names_both_widths = false
+mangled_header = false
+prime = "none"
+init = "none"
+tested_version = "1"
+ci_install = "none"
+width_by = "soname"
+
+[providers.toy.platforms.linux-x86_64]
+
+[[providers.toy.artifacts]]
+width = "lp64"
+kind = "shared"
+files = ["libtoy.so"]
+
+[[providers.toy.artifacts]]
+width = "ilp64"
+kind = "shared"
+files = ["libtoy64.so"]
+c_suffix = "_64"
+
+[[exclusions]]
+id = "toy-no-prefixed-preload"
+scope = "cell"
+match = { provider = "toy", kind = "prefixed", mode = ["preload-named", "preload-global"] }
+reason = "A fixture exclusion"

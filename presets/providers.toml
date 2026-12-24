@@ -1,0 +1,779 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Provider facts file (hand-edited). tools/gen_presets.py turns it into the
+# committed outputs under presets/generated/:
+#   provider_presets.hpp   C++ presets, every fact below
+#   cells.json             supported cells computed by the rules in the generator
+#
+# Layout
+#   [platforms.<id>]                          the platforms cells are computed for
+#   [providers.<id>]                          provider-wide defaults
+#   [providers.<id>.platforms.<plat>]         present = provider exists on <plat>;
+#                                             any provider-wide key may be overridden
+#   [[providers.<id>.artifacts]]              one shared/static artifact variant per
+#                                             width, with its own mangling; `platforms`
+#                                             restricts it, default is every platform
+#   [[providers.<id>.floors]]                 version floors that become `requires`,
+#                                             each with a reason
+#   [[exclusions]]                            hand-written exclusions, each with a
+#                                             reason
+#
+# Symbol mangling (Glossary: Symbol mangling)
+#   C symbol       = c_prefix + name + c_suffix        cblas_dgemm -> scipy_cblas_dgemm64_
+#   Fortran symbol = f_prefix + name + ("_" if f_underscore) + f_suffix
+#                    dgemm -> scipy_dgemm_64_   (prefix scipy_, underscore, suffix 64_)
+#                    dgemm -> dgemm_64_         (netlib ILP64: underscore, suffix 64_)
+#                    dgemm -> dgemm_64          (MKL ILP64: no underscore, suffix _64)
+#                    dgesv -> dgesv$NEWLAPACK   (Accelerate: no underscore)
+#
+# `unverified = [...]` lists facts that no measurement or vendor documentation
+# established. Cells that depend on one are flagged `unverified` in cells.json.
+# Do not guess; mark it.
+#
+# Discovery (ADR 0007 "One-word providers", docs/PROVIDERS.md 1.2)
+#   discovery = [ { kind = ..., source = "...", unverified = <bool> }, ... ]
+#   per platform, tried in order after an explicit path (path=, or lib= on Linux,
+#   which names no word and so never reaches discovery). The first location that
+#   holds a file of the artifact wins; within it every artifact variant found is a
+#   candidate (OpenBLAS ILP64: 64_ or plain, tried at load). Kinds:
+#     env        $var[/path]       a vendor env var directory, read through secure_env,
+#                                  so a setuid or setgid process ignores it
+#     dir        path              a standard install directory, absolute or under ~/
+#                                  ($HOME, read the same way); globs allowed
+#     keg        formula           the Homebrew keg <brew prefix>/opt/<formula>/lib
+#     binding                      the lib dir the Python package hands in
+#                                  (blasius_private_set_discovery_dir)
+#     loader                       each artifact file with no glob, handed to dlopen as
+#                                  it is: a leaf name goes through the loader's search
+#                                  (Linux only, as lib= is), a path is opened as given
+#                                  and never stat'd (Accelerate's framework lives in the
+#                                  dyld shared cache). Comes last.
+#     libblasius path              <directory of libblasius>/path (the Shipped baseline)
+#   `source` says how a location was established (required, public text): a
+#   vendor-doc URL, "measured: ...", or a doc section such as ADR 0007's table or
+#   a docs/findings/ page. `unverified = true` marks a location that only general
+#   knowledge supports.
+#   An artifact's files and subdir are tried inside a location in order. A glob
+#   picks the highest version (natural order of the matched names); a glob is not a
+#   loader name. `{threading}` in a file, subdir or dir path is replaced by the
+#   provider's `threaded` text, or by `serial` under threading=serial.
+#   preload_runtime bool, default false: the provider's threaded file leaves its OpenMP
+#                   runtime undefined and has no DT_NEEDED on it (ArmPL `_mp`), so
+#                   BLASius preloads the `openmp_family` runtime RTLD_GLOBAL before it
+#                   opens the file. Never under threading=serial.
+#   serial_fallback bool, default false: where the runtime cannot be preloaded, serve the
+#                   serial file with a Warning instead (macOS ArmPL)
+#   width_by        soname | file | directory | suffix: how the two widths are told
+#                   apart (ADR 0007 "Width selected by"); checked against the artifacts
+#
+# Allowed values
+#   support          supported | pending    (pending needs support_reason: why, in words)
+#   lapacke          native | adapter | auto  the provider's default `lapacke` field:
+#                    native LAPACKE only, the BLASius LAPACKE Adapter only, or per
+#                    routine native -> Adapter -> Gap
+#   cblas            native | adapter | auto  the provider's default `cblas` field (ADR
+#                    0012), as `lapacke`: native CBLAS only, the BLASius CBLAS Adapter
+#                    only, or per routine native -> Adapter -> Gap
+#   fortran_returns  gnu | intel | f2c      how the provider's Fortran-style functions
+#                    return results (ADR 0012): gnu (gfortran, Flang) REAL as float,
+#                    COMPLEX in registers; intel COMPLEX through a hidden first
+#                    argument; f2c that, and REAL as double. Never probed.
+#   thread_control   none | openblas | mkl | aocl | accelerate | openmp
+#   openmp_family    none | gnu | llvm | intel
+#   prime            none | cblas_ddot_n1   (MKL: one cblas_ddot of length 1)
+#   layers           list of file names (shell globs allowed) of the layers the provider
+#                    loads itself at run time, default []. Rebinding owns each loaded object
+#                    of these names, with the provider's DT_NEEDED closure. With none,
+#                    it owns the objects new since the provider's load in the provider
+#                    file's own directory instead (docs/PROVIDERS.md 1.3).
+#   init             none | gotoblas_init   (OpenBLAS)
+
+schema_version = 1
+
+[platforms.linux-x86_64]
+os = "linux"
+arch = "x86_64"
+
+[platforms.linux-aarch64]
+os = "linux"
+arch = "aarch64"
+
+# The macOS floor is 15. macOS x86_64 is a tested opt-in platform.
+[platforms.macos-arm64]
+os = "macos"
+arch = "arm64"
+
+[platforms.macos-x86_64]
+os = "macos"
+arch = "x86_64"
+
+# ---------------------------------------------------------------------------
+# Shipped baseline. OpenBLAS built from a pinned release (LAPACK: Fortran
+# built with LLVM Flang on Linux, C_LAPACK elsewhere; ADR 0011), renamed and
+# localized per width, so it exports only its API.
+# ---------------------------------------------------------------------------
+[providers.shipped_baseline]
+word = "shipped-baseline"
+title = "Shipped baseline (OpenBLAS, renamed per width)"
+support = "supported"
+lapacke = "native"
+cblas = "native"
+fortran_returns = "gnu"
+# The published (pthreads) build. BLASIUS_BASELINE_THREADING=openmp|serial builds
+# another variant, and the run time overrides these two facts with the variant
+# built: serial is thread_control none; openmp is thread_control openmp with
+# family gnu or llvm, from the runtime linked.
+thread_control = "openblas"
+openmp_family = "none"                  # pthreads build; embedded thread pool
+openmp_families = ["none", "gnu", "llvm"]
+one_object_both_widths = false          # libblasius_openblas_lp64 / _ilp64
+same_names_both_widths = false          # distinct blasius_lp64_ / blasius_ilp64_ names
+mangled_header = false                  # no header of its own for the renamed names
+prime = "none"
+init = "none"                           # rename pipeline output; init hook not measured
+tested_version = "OpenBLAS 0.3.34"      # the pinned release
+ci_install = "cached baseline build (BLASIUS_BASELINE_DIR)"
+width_by = "file"                       # libblasius_openblas_lp64 / _ilp64
+# The rename pipeline names the presets blasius_lp64_ / blasius_ilp64_ but does not
+# say whether they are prefixes: prefix by analogy with scipy_. The static archive
+# names are not established either, only that both widths embed into one binary.
+unverified = ["mangling_position", "artifacts.lp64.static", "artifacts.ilp64.static", "init"]
+
+[providers.shipped_baseline.platforms.linux-x86_64]
+discovery = [{ kind = "libblasius", path = "blasius", source = "docs/PROVIDERS.md 2: staged in blasius/ beside libblasius, found through dladdr on libblasius" }]
+[providers.shipped_baseline.platforms.linux-aarch64]
+discovery = [{ kind = "libblasius", path = "blasius", source = "docs/PROVIDERS.md 2: staged in blasius/ beside libblasius, found through dladdr on libblasius" }]
+[providers.shipped_baseline.platforms.macos-arm64]
+discovery = [{ kind = "libblasius", path = "blasius", source = "docs/PROVIDERS.md 2: staged in blasius/ beside libblasius, found through dladdr on libblasius" }]
+[providers.shipped_baseline.platforms.macos-x86_64]
+discovery = [{ kind = "libblasius", path = "blasius", source = "docs/PROVIDERS.md 2: staged in blasius/ beside libblasius, found through dladdr on libblasius" }]
+
+[[providers.shipped_baseline.artifacts]]
+width = "lp64"
+kind = "shared"
+platforms = ["linux-x86_64", "linux-aarch64"]
+files = ["libblasius_openblas_lp64.so"]
+c_prefix = "blasius_lp64_"
+f_prefix = "blasius_lp64_"
+
+[[providers.shipped_baseline.artifacts]]
+width = "lp64"
+kind = "shared"
+platforms = ["macos-arm64", "macos-x86_64"]
+files = ["libblasius_openblas_lp64.dylib"]
+c_prefix = "blasius_lp64_"
+f_prefix = "blasius_lp64_"
+
+[[providers.shipped_baseline.artifacts]]
+width = "ilp64"
+kind = "shared"
+platforms = ["linux-x86_64", "linux-aarch64"]
+files = ["libblasius_openblas_ilp64.so"]
+c_prefix = "blasius_ilp64_"
+f_prefix = "blasius_ilp64_"
+
+[[providers.shipped_baseline.artifacts]]
+width = "ilp64"
+kind = "shared"
+platforms = ["macos-arm64", "macos-x86_64"]
+files = ["libblasius_openblas_ilp64.dylib"]
+c_prefix = "blasius_ilp64_"
+f_prefix = "blasius_ilp64_"
+
+# "embedded" link mode: both widths link into one binary, measured with 0 duplicate symbols.
+[[providers.shipped_baseline.artifacts]]
+width = "lp64"
+kind = "static"
+files = ["libblasius_openblas_lp64.a"]
+c_prefix = "blasius_lp64_"
+f_prefix = "blasius_lp64_"
+
+[[providers.shipped_baseline.artifacts]]
+width = "ilp64"
+kind = "static"
+files = ["libblasius_openblas_ilp64.a"]
+c_prefix = "blasius_ilp64_"
+f_prefix = "blasius_ilp64_"
+
+# ---------------------------------------------------------------------------
+# System OpenBLAS (distro or Homebrew). Supported with a libgfortran floor: a
+# libgfortran from GCC 12 and older needs libquadmath (LGPL-2.1+, no runtime
+# exception), GCC 13 and newer doesn't (measured; docs/PROVIDERS.md 4.1).
+# ---------------------------------------------------------------------------
+[providers.openblas]
+word = "openblas"
+title = "OpenBLAS (system)"
+support = "supported"
+lapacke = "native"
+cblas = "native"
+fortran_returns = "gnu"
+thread_control = "openblas"             # openblas_set_num_threads (docs/PROVIDERS.md)
+openmp_family = "none"                  # distro builds vary: pthreads, OpenMP or serial
+openmp_families = ["none", "gnu"]
+one_object_both_widths = false
+# Plain-named ILP64 builds (Arch, Debian: libopenblas_64) export the same names as
+# the LP64 library, so both widths cannot be loaded together.
+# Fedora-style SYMBOLSUFFIX=64_ builds do not, but the soname does not reveal which.
+same_names_both_widths = true
+mangled_header = false
+prime = "none"
+init = "gotoblas_init"                  # repairs a constructor hijacked during dlopen
+tested_version = "OpenBLAS 0.3.34 (Arch, LP64 and ILP64)"
+ci_install = "apt (Linux), brew (macOS)"
+width_by = "soname"                     # libopenblas.so.0 / libopenblas_64.so.0; plain or 64_ tried at load
+# Discovery on macOS (Homebrew keg) and the OpenMP/LAPACKE content of distro builds
+# are general knowledge, not measured. Only LP64 is listed on macOS.
+unverified = ["openmp_family", "openmp_families", "artifacts.lp64.static", "artifacts.ilp64.static"]
+
+[[providers.openblas.floors]]
+component = "libgfortran"
+version = "13"
+reason = "libgfortran from GCC 12 and older needs libquadmath (LGPL-2.1+, no runtime exception); GCC 13.3.1 measured clean (Fedora 39, readelf -d), so the floor is GCC 13"
+
+# The loader names carry over from the earlier provider registry. Checked on Arch
+# (openblas 0.3.34): /usr/lib/libopenblas.so.0 serves LP64, and libopenblas_64.so.0
+# (libopenblas64_.so links to it) exports plain names, so ILP64 lands on variant B.
+[providers.openblas.platforms.linux-x86_64]
+discovery = [{ kind = "loader", source = "ADR 0007 table (the earlier registry's loader names); measured: sonames of OpenBLAS 0.3.34 on Arch" }]
+[providers.openblas.platforms.linux-aarch64]
+discovery = [{ kind = "loader", source = "ADR 0007 table (the earlier registry's loader names); sonames as on linux-x86_64" }]
+[providers.openblas.platforms.macos-arm64]
+discovery = [
+  { kind = "keg", formula = "openblas", source = "ADR 0007 table; Homebrew's openblas keg, general knowledge, not measured", unverified = true },
+  { kind = "loader", source = "ADR 0007 table; general knowledge, not measured", unverified = true },
+]
+unverified = ["artifacts.ilp64.shared"]
+[providers.openblas.platforms.macos-x86_64]
+discovery = [
+  { kind = "keg", formula = "openblas", source = "ADR 0007 table; measured: Homebrew's openblas 0.3.28 keg on macOS 15.8.5 x86_64" },
+  { kind = "loader", source = "ADR 0007 table; general knowledge, not measured", unverified = true },
+]
+unverified = ["artifacts.ilp64.shared"]
+
+# The run-time soname first: libopenblas.so is only the -dev package's link.
+[[providers.openblas.artifacts]]
+width = "lp64"
+kind = "shared"
+platforms = ["linux-x86_64", "linux-aarch64"]
+files = ["libopenblas.so.0", "libopenblas.so"]
+
+[[providers.openblas.artifacts]]
+width = "lp64"
+kind = "shared"
+platforms = ["macos-arm64", "macos-x86_64"]
+files = ["libopenblas.dylib"]
+
+# ILP64 variant A: SYMBOLSUFFIX=64_ (Fedora-style), cblas_dgemm64_, dgemm_64_.
+[[providers.openblas.artifacts]]
+width = "ilp64"
+kind = "shared"
+platforms = ["linux-x86_64", "linux-aarch64"]
+files = ["libopenblas64_.so.0", "libopenblas64_.so"]
+c_suffix = "64_"
+f_suffix = "64_"
+
+# ILP64 variant B: plain names, width in the file name (Arch/Debian-style).
+[[providers.openblas.artifacts]]
+width = "ilp64"
+kind = "shared"
+platforms = ["linux-x86_64", "linux-aarch64"]
+files = ["libopenblas_64.so.0", "libopenblas_64.so", "libopenblas64_.so.0", "libopenblas64_.so"]
+
+[[providers.openblas.artifacts]]
+width = "lp64"
+kind = "static"
+files = ["libopenblas.a"]
+
+[[providers.openblas.artifacts]]
+width = "ilp64"
+kind = "static"
+platforms = ["linux-x86_64", "linux-aarch64"]
+files = ["libopenblas_64.a"]
+
+# ---------------------------------------------------------------------------
+# scipy-openblas32 / scipy-openblas64 wheels (docs/findings/scipy-openblas-wheels.md).
+# Supported on linux-aarch64 only: on linux-x86_64 and macOS the bundled libgfortran
+# needs libquadmath (LGPL-2.1+, no runtime exception); see the cell exclusion at the
+# end of this file.
+# ---------------------------------------------------------------------------
+[providers.scipy_openblas]
+word = "scipy-openblas"
+title = "scipy-openblas32 / scipy-openblas64 wheels"
+support = "supported"
+lapacke = "native"
+cblas = "native"
+fortran_returns = "gnu"
+thread_control = "openblas"             # scipy_openblas_set_num_threads[64_]
+openmp_family = "none"                  # pthreads build, NUM_THREADS=64
+openmp_families = ["none"]
+one_object_both_widths = false          # two wheels, two libraries
+# scipy_ vs scipy_..64_ names differ. The 78 leaked helpers (dlarf1f_ ...) are
+# identical in both and are handled by rebinding.
+same_names_both_widths = false
+mangled_header = true                   # wheel ships pre-mangled cblas.h/lapacke.h
+prime = "none"
+init = "gotoblas_init"                  # OpenBLAS's hook; whether it is exported under the scipy_ name is not established
+tested_version = "scipy-openblas{32,64} 0.3.34.237.0"   # upstream asks for == pins and no runtime dependency
+ci_install = "pip, == pin"
+width_by = "file"                       # separate packages: libscipy_openblas / libscipy_openblas64_
+unverified = ["init"]
+
+# Outside Python an explicit path only. `import blasius` hands in the wheels' lib
+# dirs (get_lib_dir()) through blasius_private_set_discovery_dir.
+[providers.scipy_openblas.platforms.linux-x86_64]
+discovery = [{ kind = "binding", source = "docs/findings/scipy-openblas-wheels.md (get_lib_dir names the wheel's lib dir); ADR 0007 table" }]
+[providers.scipy_openblas.platforms.linux-aarch64]
+discovery = [{ kind = "binding", source = "docs/findings/scipy-openblas-wheels.md (get_lib_dir names the wheel's lib dir); ADR 0007 table" }]
+[providers.scipy_openblas.platforms.macos-arm64]
+discovery = [{ kind = "binding", source = "docs/findings/scipy-openblas-wheels.md (get_lib_dir names the wheel's lib dir); ADR 0007 table" }]
+# The wheels unpacked were linux x86_64/aarch64, macOS arm64 and win_amd64, not macOS x86_64.
+[providers.scipy_openblas.platforms.macos-x86_64]
+discovery = [{ kind = "binding", source = "docs/findings/scipy-openblas-wheels.md (get_lib_dir names the wheel's lib dir); ADR 0007 table" }]
+unverified = ["artifacts"]
+
+[[providers.scipy_openblas.artifacts]]
+width = "lp64"
+kind = "shared"
+platforms = ["linux-x86_64", "linux-aarch64"]
+files = ["libscipy_openblas.so"]
+c_prefix = "scipy_"
+f_prefix = "scipy_"
+
+[[providers.scipy_openblas.artifacts]]
+width = "lp64"
+kind = "shared"
+platforms = ["macos-arm64", "macos-x86_64"]
+files = ["libscipy_openblas.dylib"]
+c_prefix = "scipy_"
+f_prefix = "scipy_"
+
+[[providers.scipy_openblas.artifacts]]
+width = "ilp64"
+kind = "shared"
+platforms = ["linux-x86_64", "linux-aarch64"]
+files = ["libscipy_openblas64_.so"]
+c_prefix = "scipy_"
+c_suffix = "64_"
+f_prefix = "scipy_"
+f_suffix = "64_"
+
+[[providers.scipy_openblas.artifacts]]
+width = "ilp64"
+kind = "shared"
+platforms = ["macos-arm64", "macos-x86_64"]
+files = ["libscipy_openblas64_.dylib"]
+c_prefix = "scipy_"
+c_suffix = "64_"
+f_prefix = "scipy_"
+f_suffix = "64_"
+# No static artifact on any platform: the wheel build deletes the .a files.
+
+[[providers.scipy_openblas.floors]]
+component = "glibc"
+version = "2.27"
+platforms = ["linux-x86_64", "linux-aarch64"]
+reason = "manylinux wheel glibc floor"
+
+# ---------------------------------------------------------------------------
+# Reference netlib (docs/PROVIDERS.md). Linux only.
+# ---------------------------------------------------------------------------
+[providers.netlib]
+word = "netlib"
+title = "Reference netlib BLAS/LAPACK"
+support = "supported"
+lapacke = "native"
+cblas = "native"
+fortran_returns = "gnu"
+thread_control = "none"                 # sequential; the thread-count call is a no-op
+openmp_family = "none"
+openmp_families = ["none"]
+one_object_both_widths = false
+# LAPACK >= 3.12 "64" API uses _64; the same sonames also exist unmangled
+# (registry.cpp), so the plain variant shares names with LP64.
+same_names_both_widths = true
+mangled_header = false
+prime = "none"
+init = "none"
+tested_version = "unverified"
+ci_install = "apt"
+width_by = "soname"                     # libcblas / libcblas64
+# LAPACKE for netlib normally lives in liblapacke, not libcblas; not measured.
+unverified = ["lapacke", "mangled_header", "tested_version", "artifacts.lp64.static", "artifacts.ilp64.static"]
+
+[providers.netlib.platforms.linux-x86_64]
+discovery = [{ kind = "loader", source = "ADR 0007 table (the earlier registry's loader names)" }]
+[providers.netlib.platforms.linux-aarch64]
+discovery = [{ kind = "loader", source = "ADR 0007 table (the earlier registry's loader names)" }]
+
+[[providers.netlib.floors]]
+component = "libgfortran"
+version = "13"
+reason = "libgfortran from GCC 12 and older needs libquadmath (LGPL-2.1+, no runtime exception); GCC 13.3.1 measured clean (Fedora 39, readelf -d), so the floor is GCC 13"
+
+[[providers.netlib.artifacts]]
+width = "lp64"
+kind = "shared"
+files = ["libcblas.so", "libcblas.so.3"]
+
+# LAPACK 3.12's own build renames DGEMM to DGEMM_64 (BLAS/SRC/CMakeLists.txt), so the
+# compiler's underscore comes last: dgemm_64_ in Fortran, cblas_dgemm_64 in C.
+[[providers.netlib.artifacts]]
+width = "ilp64"
+kind = "shared"
+files = ["libcblas64.so"]
+c_suffix = "_64"
+f_suffix = "64_"
+
+[[providers.netlib.artifacts]]
+width = "ilp64"
+kind = "shared"
+files = ["libcblas64.so"]
+
+# ---------------------------------------------------------------------------
+# oneMKL. Linux x86_64 only.
+# ---------------------------------------------------------------------------
+[providers.mkl]
+word = "mkl"
+title = "Intel oneMKL"
+support = "supported"
+lapacke = "native"                      # LAPACKE_dgesv_64 in libmkl_rt
+cblas = "native"
+fortran_returns = "intel"               # libmkl_rt's default (INTEL) interface layer returns COMPLEX through a hidden pointer; measured
+thread_control = "mkl"                  # MKL_Set_Num_Threads (docs/PROVIDERS.md); MKL_Set_Num_Threads_Local also exported
+openmp_family = "intel"                 # default INTEL layer = libiomp5
+openmp_families = ["intel", "gnu"]      # GNU layer (libgomp) is general knowledge: only "three threading layers" is established
+# One libmkl_rt serves both widths under distinct names (_64). ILP64 is `libmkl_rt` +
+# suffix _64; MKL_INTERFACE_LAYER is process-wide and can't serve two Slots (ADR 0007).
+one_object_both_widths = true
+same_names_both_widths = false
+mangled_header = false                  # whether MKL's own headers spell the _64 names is not stated
+prime = "cblas_ddot_n1"                 # loads the lazy layers before rebinding
+# The layers libmkl_rt loads at prime, so rebinding owns them and nothing else another
+# thread loads meanwhile (docs/PROVIDERS.md 1.3). Core, then threading (INTEL, GNU,
+# SEQUENTIAL, TBB), interface (both widths, Intel and GNU Fortran conventions), and the
+# CPU-dispatch and VML kernels. File names checked on the PyPI mkl 2026.2 wheel; `.so*`
+# covers the soname versions (.so.2, .so.3).
+layers = [
+  "libmkl_core.so*",
+  "libmkl_intel_thread.so*", "libmkl_gnu_thread.so*", "libmkl_sequential.so*", "libmkl_tbb_thread.so*",
+  "libmkl_intel_lp64.so*", "libmkl_intel_ilp64.so*", "libmkl_gf_lp64.so*", "libmkl_gf_ilp64.so*",
+  "libmkl_def.so*", "libmkl_mc3.so*", "libmkl_avx2.so*", "libmkl_avx512.so*", "libmkl_avx10.so*",
+  "libmkl_vml_def.so*", "libmkl_vml_mc3.so*", "libmkl_vml_avx2.so*", "libmkl_vml_avx512.so*",
+  "libmkl_vml_avx10.so*", "libmkl_vml_cmpt.so*",
+]
+init = "none"
+tested_version = "oneMKL 2026.2"
+ci_install = "pip (MKLROOT=.venv); weekly apt job for /opt/intel/oneapi"
+width_by = "suffix"                     # one libmkl_rt, _64 entry points for ILP64 (MKL 2022 or later)
+# Static LP64 name by symmetry only.
+unverified = ["openmp_families", "mangled_header", "artifacts.lp64.static"]
+
+# $MKLROOT/lib was checked against the PyPI mkl 2026 wheel (MKLROOT=<venv>:
+# <venv>/lib/libmkl_rt.so.3, no unversioned name). The oneAPI path is general
+# knowledge; the weekly apt job would verify it but has not run. The loader names
+# are libmkl_rt's sonames, not measured.
+[providers.mkl.platforms.linux-x86_64]
+discovery = [
+  { kind = "env", var = "MKLROOT", path = "lib", source = "ADR 0007 table; measured: the PyPI mkl 2026 wheel puts libmkl_rt.so.3 in $MKLROOT/lib" },
+  { kind = "dir", path = "/opt/intel/oneapi/mkl/latest/lib", source = "ADR 0007 table; oneAPI's default install path, general knowledge", unverified = true },
+  { kind = "loader", source = "ADR 0007 table (libmkl_rt.so); the .so.3 / .so.2 sonames are general knowledge", unverified = true },
+]
+
+# libmkl_rt.so* is matched with a glob, highest version first: the PyPI wheel ships
+# libmkl_rt.so.3 with no unversioned name. The literal names after it are what the
+# loader location hands to dlopen.
+[[providers.mkl.artifacts]]
+width = "lp64"
+kind = "shared"
+files = ["libmkl_rt.so*", "libmkl_rt.so.3", "libmkl_rt.so.2", "libmkl_rt.so"]
+
+[[providers.mkl.artifacts]]
+width = "ilp64"
+kind = "shared"
+files = ["libmkl_rt.so*", "libmkl_rt.so.3", "libmkl_rt.so.2", "libmkl_rt.so"]
+c_suffix = "_64"
+f_underscore = false
+f_suffix = "_64"
+
+[[providers.mkl.artifacts]]
+width = "lp64"
+kind = "static"
+files = ["libmkl_intel_lp64.a"]
+
+# Unmangled static ILP64 stays reachable through registration (ADR 0003).
+[[providers.mkl.artifacts]]
+width = "ilp64"
+kind = "static"
+files = ["libmkl_intel_ilp64.a"]
+
+[[providers.mkl.floors]]
+component = "mkl"
+version = "2022.2.0"
+width = "ilp64"
+artifact = "shared"
+reason = "Measured on PyPI mkl wheels: 2021.4 has no _64; 2022.0 and 2022.1 have Fortran _64 only; 2022.2.0 onward has CBLAS and LAPACKE _64"
+
+# ---------------------------------------------------------------------------
+# AMD AOCL (docs/findings/aocl-provider.md). Linux x86_64 only.
+# ---------------------------------------------------------------------------
+[providers.aocl]
+word = "aocl"
+title = "AMD AOCL (AOCL-BLAS + AOCL-LAPACK libflame)"
+support = "supported"
+lapacke = "native"                      # LAPACKE is built into libflame; dlsym on it also finds cblas_*
+cblas = "native"
+fortran_returns = "gnu"                 # the gcc build; an aocc build needs intel (measured), stated by the user
+thread_control = "aocl"                 # bli_thread_set_num_threads and fla_thread_set_num_threads, both needed
+openmp_family = "gnu"                   # the gcc build is preferred over aocc; the from-source CI build is GCC/libgomp
+openmp_families = ["gnu", "llvm"]       # AMD's AOCC binaries use LLVM libomp; LLVM + Intel in one process aborts
+one_object_both_widths = false          # lib_LP64 and lib_ILP64 directories
+# Both widths: no prefix or suffix, and both libflame link the same libblis-mt.so.5.
+same_names_both_widths = true
+mangled_header = false
+prime = "none"
+init = "none"
+tested_version = "5.3.2 (from source)"  # AMD binaries are evaluation-only
+ci_install = "source build of amd/blis and amd/libflame 5.3.2"
+width_by = "directory"                  # lib_LP64 / lib_ILP64
+# Threaded by default: AMD installs an MT and an ST tree side by side
+# (docs/findings/aocl-provider.md), MT holding libblis-mt.
+threaded = "MT"
+serial = "ST"
+# Fortran names measured on the 5.3.2 build: plain, with the trailing underscore (dgemm_).
+# Static artifact names: BLIS ships .a; libflame static is not established.
+unverified = ["artifacts.lp64.static", "artifacts.ilp64.static"]
+
+# AMD's layouts (docs/findings/aocl-provider.md): the .deb/.rpm puts
+# /opt/AMD/aocl/aocl-linux-<gcc|aocc>-<ver>/<gcc|aocc>/{MT,ST}/lib_{LP64,ILP64}, and
+# install.sh puts ~/aocl/<ver>/<gcc|aocc>/{MT,ST}. The gcc build is preferred over aocc,
+# so it is listed first. $AOCL_ROOT names one tree (amd-libs.cfg sets it to MT), so its
+# threading is whatever it names. No AOCL channel puts libraries on the loader's path,
+# and the ADR lists no loader name.
+[providers.aocl.platforms.linux-x86_64]
+discovery = [
+  { kind = "env", var = "AOCL_ROOT", source = "docs/findings/aocl-provider.md (amd-libs.cfg sets AOCL_ROOT); ADR 0007 table" },
+  { kind = "dir", path = "/opt/AMD/aocl/aocl-linux-gcc-*/gcc/{threading}", source = "docs/findings/aocl-provider.md (AMD .deb/.rpm layout); ADR 0007 table" },
+  { kind = "dir", path = "/opt/AMD/aocl/aocl-linux-aocc-*/aocc/{threading}", source = "docs/findings/aocl-provider.md (AMD .deb/.rpm layout); ADR 0007 table" },
+  { kind = "dir", path = "~/aocl/*/gcc/{threading}", source = "docs/findings/aocl-provider.md (AMD install.sh default); ADR 0007 table" },
+  { kind = "dir", path = "~/aocl/*/aocc/{threading}", source = "docs/findings/aocl-provider.md (AMD install.sh default); ADR 0007 table" },
+]
+
+# libflame.so serves both Surfaces: LAPACKE is built in, and dlsym through it finds
+# cblas_* in the BLIS it links.
+[[providers.aocl.artifacts]]
+width = "lp64"
+kind = "shared"
+subdir = "lib_LP64"
+files = ["libflame.so"]
+
+[[providers.aocl.artifacts]]
+width = "ilp64"
+kind = "shared"
+subdir = "lib_ILP64"
+files = ["libflame.so"]
+
+[[providers.aocl.artifacts]]
+width = "lp64"
+kind = "static"
+subdir = "lib_LP64"
+files = ["libblis-mt.a", "libblis.a"]
+
+[[providers.aocl.artifacts]]
+width = "ilp64"
+kind = "static"
+subdir = "lib_ILP64"
+files = ["libblis-mt.a", "libblis.a"]
+
+# ---------------------------------------------------------------------------
+# Arm Performance Libraries (docs/findings/armpl-provider.md). Never the baseline
+# (EULA).
+# ---------------------------------------------------------------------------
+[providers.armpl]
+word = "armpl"
+title = "Arm Performance Libraries"
+support = "supported"
+lapacke = "native"                      # 202 cblas_*, 2597 LAPACKE_*
+cblas = "native"
+fortran_returns = "gnu"
+thread_control = "openmp"               # no API of its own: omp_set_num_threads / OMP_NUM_THREADS
+openmp_family = "gnu"
+openmp_families = ["gnu"]
+one_object_both_widths = false          # libarmpl_lp64* and libarmpl_ilp64*
+# Plain names in both widths. Both loaded: correct with rebinding but a double free at
+# exit, because armpl has no init hook. The refusal stays.
+same_names_both_widths = true
+mangled_header = false
+prime = "none"
+init = "none"                           # ArmPL has no init hook
+tested_version = "26.07"
+ci_install = "apt (arm-performance-libraries)"
+width_by = "file"                       # libarmpl_lp64* / libarmpl_ilp64*
+# Threaded (_mp) is the default load, serial the threading=serial file.
+# _mp has no DT_NEEDED on its OpenMP runtime, so BLASius preloads the openmp_family
+# runtime before opening it; threading=serial preloads nothing.
+threaded = "_mp"
+serial = ""
+preload_runtime = true
+# The Fortran trailing underscore is implied by "plain", not stated.
+unverified = ["fortran_mangling"]
+
+# The order is the one docs/findings/armpl-provider.md gives, as in ADR 0007's table;
+# the armpl_* glob takes the highest version.
+[providers.armpl.platforms.linux-aarch64]
+openmp_family = "gnu"                   # _mp leaves GOMP_* undefined: libgomp.so.1 is preloaded
+discovery = [
+  { kind = "env", var = "ARMPL_LIBRARIES", source = "docs/findings/armpl-provider.md (set by the environment module); ADR 0007 table" },
+  { kind = "env", var = "ARMPL_DIR", path = "lib", source = "docs/findings/armpl-provider.md (set by the environment module); ADR 0007 table" },
+  { kind = "dir", path = "/opt/arm/arm-performance-libraries/lib", source = "docs/findings/armpl-provider.md (apt/rpm install); ADR 0007 table" },
+  { kind = "dir", path = "/opt/arm/armpl_*/lib", source = "docs/findings/armpl-provider.md (tarball installer); ADR 0007 table" },
+  { kind = "loader", source = "docs/findings/armpl-provider.md; ADR 0007 table" },
+]
+
+# macOS _mp needs libomp resolution, not yet measured on hardware.
+# The loader location hands only full paths to dlopen on macOS, so it adds nothing
+# here until lib= is enabled there.
+[providers.armpl.platforms.macos-arm64]
+openmp_family = "llvm"                  # _mp depends on @rpath/libomp.dylib, builds are LLVM/flang only
+openmp_families = ["llvm"]
+serial_fallback = true                  # the bundled libomp cannot be preloaded: serve the serial file, with a Warning (not yet run on hardware)
+ci_install = "brew cask arm-performance-libraries"
+discovery = [
+  { kind = "env", var = "ARMPL_LIBRARIES", source = "docs/findings/armpl-provider.md (set by armpl_env_vars.sh); ADR 0007 table" },
+  { kind = "env", var = "ARMPL_DIR", path = "lib", source = "docs/findings/armpl-provider.md (set by armpl_env_vars.sh); ADR 0007 table" },
+  { kind = "dir", path = "/opt/arm/armpl_*/lib", source = "docs/findings/armpl-provider.md (.dmg / Homebrew cask); ADR 0007 table" },
+  { kind = "loader", source = "docs/findings/armpl-provider.md; ADR 0007 table" },
+]
+unverified = ["fortran_mangling", "openmp_family"]
+
+[[providers.armpl.artifacts]]
+width = "lp64"
+kind = "shared"
+platforms = ["linux-aarch64"]
+files = ["libarmpl_lp64{threading}.so"]
+
+[[providers.armpl.artifacts]]
+width = "lp64"
+kind = "shared"
+platforms = ["macos-arm64"]
+files = ["libarmpl_lp64{threading}.dylib"]
+
+[[providers.armpl.artifacts]]
+width = "ilp64"
+kind = "shared"
+platforms = ["linux-aarch64"]
+files = ["libarmpl_ilp64{threading}.so"]
+
+[[providers.armpl.artifacts]]
+width = "ilp64"
+kind = "shared"
+platforms = ["macos-arm64"]
+files = ["libarmpl_ilp64{threading}.dylib"]
+
+[[providers.armpl.artifacts]]
+width = "lp64"
+kind = "static"
+files = ["libarmpl_lp64_mp.a", "libarmpl_lp64.a"]
+
+[[providers.armpl.artifacts]]
+width = "ilp64"
+kind = "static"
+files = ["libarmpl_ilp64_mp.a", "libarmpl_ilp64.a"]
+
+# ---------------------------------------------------------------------------
+# Apple Accelerate (docs/findings/accelerate-provider.md). Dynamic only; no static
+# library.
+# ---------------------------------------------------------------------------
+[providers.accelerate]
+word = "accelerate"
+title = "Apple Accelerate"
+support = "supported"
+lapacke = "auto"                        # no LAPACKE symbols in any SDK 12.3 to 26.5: lands on the Adapter
+cblas = "native"
+fortran_returns = "intel"               # $NEWLAPACK: REAL as float, COMPLEX through a hidden first pointer (docs/findings/accelerate-provider.md)
+thread_control = "accelerate"           # BLASSetThreading: two states, per calling thread, macOS >= 15
+openmp_family = "none"
+openmp_families = ["none"]
+one_object_both_widths = true           # $NEWLAPACK and $NEWLAPACK$ILP64 from one load
+same_names_both_widths = false
+mangled_header = true                   # -DACCELERATE_NEW_LAPACK [-DACCELERATE_LAPACK_ILP64] apply __asm renames
+prime = "none"
+init = "none"
+tested_version = "macOS 15 / 26"
+ci_install = "built in"
+width_by = "suffix"                     # $NEWLAPACK / $NEWLAPACK$ILP64 from one load
+unverified = []
+
+[[providers.accelerate.floors]]
+component = "macos"
+version = "15.0"
+reason = "BLASSetThreading needs macOS 15, which is also BLASius's macOS floor; the $NEWLAPACK families alone need 13.3"
+
+# The framework path is probed with dlopen, never stat: since macOS 11 the
+# system libraries live in the dyld shared cache, not on disk. The artifact files
+# are full paths, which the loader location opens as given.
+[providers.accelerate.platforms.macos-arm64]
+discovery = [{ kind = "loader", source = "docs/findings/accelerate-provider.md (probe with dlopen, never stat); ADR 0007 table" }]
+
+[providers.accelerate.platforms.macos-x86_64]
+discovery = [{ kind = "loader", source = "ADR 0007 table; measured: BLASius's Accelerate tests on macOS 15.8.5 x86_64, both widths" }]
+
+# CBLAS: prefix "" suffix $NEWLAPACK[$ILP64]; new LAPACK drops the Fortran trailing underscore.
+[[providers.accelerate.artifacts]]
+width = "lp64"
+kind = "shared"
+files = [
+  "/System/Library/Frameworks/Accelerate.framework/Accelerate",
+  "/System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libBLAS.dylib",
+  "/System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libLAPACK.dylib",
+]
+c_suffix = "$NEWLAPACK"
+f_underscore = false
+f_suffix = "$NEWLAPACK"
+
+[[providers.accelerate.artifacts]]
+width = "ilp64"
+kind = "shared"
+files = [
+  "/System/Library/Frameworks/Accelerate.framework/Accelerate",
+  "/System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libBLAS.dylib",
+  "/System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libLAPACK.dylib",
+]
+c_suffix = "$NEWLAPACK$ILP64"
+f_underscore = false
+f_suffix = "$NEWLAPACK$ILP64"
+
+# ---------------------------------------------------------------------------
+# Hand-written exclusions. Each has a reason. Rebinding adds none. The licence-rule
+# removals are the cell exclusion at the end.
+# ---------------------------------------------------------------------------
+
+# A provider whose two widths export the same names cannot be used in both width
+# slots of one process. Kept after rebinding: ArmPL ILP64 + LP64 gives correct
+# results but a double free at exit.
+[[exclusions]]
+id = "same-names-both-widths"
+scope = "width-pair"
+match = { same_names_both_widths = true }
+reason = "Both widths export the same names, so the second width's Swap fails in prepare; AOCL cross-binds libblis-mt.so.5, ArmPL double-frees at exit even with rebinding"
+
+# Swap prepare refuses an LLVM and an Intel OpenMP runtime family in one process
+# (AMD-binary AOCL with MKL INTEL aborts with OMP: Error #15 in either order).
+[[exclusions]]
+id = "openmp-llvm-with-intel"
+scope = "provider-pair"
+match = { families = ["llvm", "intel"] }
+reason = "LLVM libomp and Intel libiomp5 in one process abort with OMP: Error #15 in either load order"
+
+# Cell exclusions use scope = "cell" with a match table whose keys are cell axes
+# (platform, provider, width, kind, mode), each a string or a list of strings.
+# They govern declared support only (cells, tests, docs): naming the provider still
+# loads it (docs/PROVIDERS.md 4.1).
+
+# The scipy-openblas wheels bundle a libgfortran that needs the bundled libquadmath
+# (LGPL-2.1+, no runtime exception) on linux-x86_64 and macOS. The linux-aarch64
+# wheel bundles libgfortran only, so it stays supported.
+[[exclusions]]
+id = "scipy-openblas-libquadmath"
+scope = "cell"
+match = { provider = "scipy_openblas", platform = ["linux-x86_64", "macos-arm64", "macos-x86_64"] }
+reason = "The bundled libgfortran needs libquadmath, LGPL-2.1+ with no runtime exception; re-measure when openblas-libs#281 drops libgfortran"
