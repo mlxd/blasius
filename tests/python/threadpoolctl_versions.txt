@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# The threadpoolctl versions the controller is checked against, oldest first:
+# 3.2.0 is the first with threadpoolctl.register; 3.5.0 and 3.7.0 straddle the changes in how a
+# library is matched and its thread scope probed; the last is the latest and is also pinned in
+# tools/ci/requirements-dev.txt. tests/python/CMakeLists.txt reads the lines that start with a digit.
+3.2.0
+3.5.0
+3.7.0
+3.8.0

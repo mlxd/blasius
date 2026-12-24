@@ -1,0 +1,376 @@
+! SPDX-License-Identifier: Apache-2.0
+! Every whole-array call of module blasius for one type, against the intrinsics. Configured once per
+! type by CMakeLists.txt.
+module operations_@P@
+  use blasius
+  implicit none
+  private
+  public :: check_operations_@P@
+
+  integer, parameter :: wp = kind(@ONE@)
+  real(wp), parameter :: near = 2000*epsilon(1.0_wp)
+  ! What a triangle that must not be read holds.
+  real(wp), parameter :: poison = 1.0e30_wp
+
+contains
+
+  subroutine expect(ok, what)
+    logical, intent(in) :: ok
+    character(len=*), intent(in) :: what
+
+    if (.not. ok) then
+      print '(4a)', 'FAILED: @P@', what
+      error stop 1
+    end if
+  end subroutine expect
+
+  function noise(m, n) result(a)
+    integer, intent(in) :: m, n
+    @TYPE@(wp) :: a(m, n)
+    real(wp) :: re(m, n)
+    @COMPLEX_ONLY@ real(wp) :: im(m, n)
+
+    call random_number(re)
+    a = re - 0.5_wp
+    @COMPLEX_ONLY@ call random_number(im)
+    @COMPLEX_ONLY@ a = cmplx(re - 0.5_wp, im - 0.5_wp, wp)
+  end function noise
+
+  elemental function conj(x) result(y)
+    @TYPE@(wp), intent(in) :: x
+    @TYPE@(wp) :: y
+
+    y = x
+    @COMPLEX_ONLY@ y = conjg(x)
+  end function conj
+
+  function op(a, trans) result(b)
+    @TYPE@(wp), intent(in) :: a(:, :)
+    character, intent(in) :: trans
+    @TYPE@(wp), allocatable :: b(:, :)
+
+    select case (trans)
+    case ('N')
+      b = a
+    case ('T')
+      b = transpose(a)
+    case default
+      b = conj(transpose(a))
+    end select
+  end function op
+
+  ! The uplo triangle of a, with `other` in the rest.
+  function triangle(a, uplo, other) result(b)
+    @TYPE@(wp), intent(in) :: a(:, :)
+    character, intent(in) :: uplo
+    real(wp), intent(in) :: other
+    @TYPE@(wp) :: b(size(a, 1), size(a, 2))
+    integer :: i, j
+
+    b = other
+    do j = 1, size(a, 2)
+      do i = 1, size(a, 1)
+        if (merge(i <= j, i >= j, uplo == 'U')) b(i, j) = a(i, j)
+      end do
+    end do
+  end function triangle
+
+  function identity(n) result(a)
+    integer, intent(in) :: n
+    @TYPE@(wp) :: a(n, n)
+    integer :: i
+
+    a = 0
+    do i = 1, n
+      a(i, i) = 1
+    end do
+  end function identity
+
+  logical function same(a, b)
+    @TYPE@(wp), intent(in) :: a(:, :), b(:, :)
+
+    same = all(shape(a) == shape(b))
+    if (same) same = all(abs(a - b) < near)
+  end function same
+
+  function column(x) result(a)
+    @TYPE@(wp), intent(in) :: x(:)
+    @TYPE@(wp) :: a(size(x), 1)
+
+    a(:, 1) = x
+  end function column
+
+  subroutine check_operations_@P@()
+    call check_products()
+    call check_solvers()
+    call check_decompositions()
+    call check_sections()
+    call check_refusals()
+  end subroutine check_operations_@P@
+
+  subroutine check_products()
+    character, parameter :: letters(3) = ['N', 'T', 'C']
+    character, parameter :: uplos(2) = ['U', 'L'], sides(2) = ['L', 'R']
+    integer, parameter :: m = 4, n = 3, k = 5
+    @TYPE@(wp) :: alpha, beta, c(m, n), start(m, n), a(m, m), b(m, n), s(n, n), sym(m, m), product(m, n), x(k), y(m)
+    @TYPE@(wp), allocatable :: left(:, :), right(:, :), tall(:, :), full(:, :)
+    integer :: i, j, l, d
+    character :: diag
+
+    alpha = 2
+    beta = -0.5_wp
+    @COMPLEX_ONLY@ alpha = (2, 1)
+    @COMPLEX_ONLY@ beta = (-0.5, 0.25)
+
+    do i = 1, 3
+      do j = 1, 3
+        left = op(noise(m, k), letters(i))
+        right = op(noise(k, n), letters(j))
+        start = noise(m, n)
+        c = start
+        call gemm(left, right, c, transa=letters(i), transb=letters(j), alpha=alpha, beta=beta)
+        call expect(same(c, alpha*matmul(op(left, letters(i)), op(right, letters(j))) + beta*start), 'gemm')
+      end do
+      left = op(noise(m, k), letters(i))
+      x = reshape(noise(k, 1), [k])
+      y = 1
+      call gemv(left, x, y, letters(i), alpha, beta)
+      call expect(same(column(y), column(alpha*matmul(op(left, letters(i)), x) + beta)), 'gemv')
+    end do
+    left = noise(m, k)
+    right = noise(k, n)
+    call gemm(left, right, c)
+    call expect(same(c, matmul(left, right)), 'gemm with defaults')
+    call gemm(left, right, c, 'n', 'n')
+    call expect(same(c, matmul(left, right)), 'gemm with small letters')
+
+    do i = 1, 2
+      do j = 1, 2
+        d = merge(m, n, sides(j) == 'L')
+        b = noise(m, n)
+        start = noise(m, n)
+        full = noise(d, d)
+        full = full + transpose(full)
+        c = start
+        call symm(triangle(full, uplos(i), poison), b, c, side=sides(j), uplo=uplos(i), alpha=alpha, beta=beta)
+        if (sides(j) == 'L') product = matmul(full, b)
+        if (sides(j) == 'R') product = matmul(b, full)
+        call expect(same(c, alpha*product + beta*start), 'symm')
+        full = noise(d, d)
+        full = full + conj(transpose(full))
+        c = start
+        @COMPLEX_ONLY@ call hemm(triangle(full, uplos(i), poison), b, c, side=sides(j), uplo=uplos(i), alpha=alpha, beta=beta)
+        if (sides(j) == 'L') product = matmul(full, b)
+        if (sides(j) == 'R') product = matmul(b, full)
+        @COMPLEX_ONLY@ call expect(same(c, alpha*product + beta*start), 'hemm')
+
+        do l = 1, 3
+          diag = merge('U', 'N', l == 2)
+          full = triangle(noise(d, d), uplos(i), 0.0_wp) + 2*identity(d)
+          left = full
+          if (diag == 'U') left = full - triangle(triangle(full, 'U', 0.0_wp), 'L', 0.0_wp) + identity(d)
+          c = b
+          call trmm(full, c, side=sides(j), uplo=uplos(i), transa=letters(l), diag=diag, alpha=alpha)
+          if (sides(j) == 'L') product = matmul(op(left, letters(l)), b)
+          if (sides(j) == 'R') product = matmul(b, op(left, letters(l)))
+          call expect(same(c, alpha*product), 'trmm')
+          call trsm(full, c, side=sides(j), uplo=uplos(i), transa=letters(l), diag=diag)
+          call expect(same(c, alpha*b), 'trsm')
+        end do
+      end do
+
+      tall = noise(n, k)
+      s = noise(n, n)
+      full = s
+      call syrk(tall, s, uplo=uplos(i), alpha=alpha, beta=beta)
+      call expect(same(triangle(s, uplos(i), 0.0_wp), &
+                       triangle(alpha*matmul(tall, transpose(tall)) + beta*full, uplos(i), 0.0_wp)), 'syrk')
+      tall = noise(k, n)
+      call syrk(tall, s, uplo=uplos(i), trans='T')
+      call expect(same(triangle(s, uplos(i), 0.0_wp), triangle(matmul(transpose(tall), tall), uplos(i), 0.0_wp)), 'syrk T')
+      @COMPLEX_ONLY@ call herk(tall, s, uplo=uplos(i), trans='C', alpha=2.0_wp, beta=0.0_wp)
+      @COMPLEX_ONLY@ full = 2*matmul(conj(transpose(tall)), tall)
+      @COMPLEX_ONLY@ call expect(same(triangle(s, uplos(i), 0.0_wp), triangle(full, uplos(i), 0.0_wp)), 'herk')
+    end do
+    a = noise(m, m)
+    sym = a
+    call expect(same(a, sym), 'input unchanged')
+  end subroutine check_products
+
+  subroutine check_solvers()
+    integer, parameter :: n = 5
+    character, parameter :: uplos(2) = ['U', 'L']
+    @TYPE@(wp) :: a(n, n), lu(n, n), x(n, 2), b(n, 2), v(n), tall(7, n), wide(n, 7), r(7, 2), rv(7)
+    integer :: ipiv(n), i, stat
+
+    a = noise(n, n) + 3*identity(n)
+    x = noise(n, 2)
+    lu = a
+    b = matmul(a, x)
+    call gesv(lu, b)
+    call expect(same(b, x), 'gesv')
+    lu = a
+    v = matmul(a, x(:, 1))
+    call gesv(lu, v, ipiv, stat)
+    call expect(stat == 0 .and. same(column(v), x(:, 1:1)) .and. all(ipiv >= 1 .and. ipiv <= n), 'gesv of a vector')
+
+    lu = a
+    call getrf(lu, ipiv)
+    b = matmul(transpose(a), x)
+    call getrs(lu, ipiv, b, trans='T')
+    call expect(same(b, x), 'getrf, getrs')
+    v = matmul(a, x(:, 2))
+    call getrs(lu, ipiv, v)
+    call expect(same(column(v), x(:, 2:2)), 'getrs of a vector')
+    call getri(lu, ipiv)
+    call expect(same(matmul(lu, a), identity(n)), 'getri')
+
+    a = noise(n, n)
+    a = matmul(a, conj(transpose(a))) + identity(n)
+    do i = 1, 2
+      lu = triangle(a, uplos(i), poison)
+      b = matmul(a, x)
+      call posv(lu, b, uplo=uplos(i))
+      call expect(same(b, x), 'posv')
+      lu = triangle(a, uplos(i), poison)
+      call potrf(lu, uplo=uplos(i))
+      b = matmul(a, x)
+      call potrs(lu, b, uplo=uplos(i))
+      call expect(same(b, x), 'potrf, potrs')
+      v = matmul(a, x(:, 1))
+      call potrs(lu, v, uplos(i))
+      call expect(same(column(v), x(:, 1:1)), 'potrs of a vector')
+      lu = triangle(a, uplos(i), poison)
+      v = matmul(a, x(:, 1))
+      call posv(lu, v, uplos(i))
+      call expect(same(column(v), x(:, 1:1)), 'posv of a vector')
+    end do
+
+    tall = noise(7, n)
+    wide = conj(transpose(tall))
+    r = matmul(tall, x)
+    call gels(tall, r)
+    call expect(same(r(:n, :), x), 'gels')
+    rv = 0
+    v = x(:, 1)
+    rv(:n) = v
+    tall = conj(transpose(wide))
+    call gels(wide, rv)
+    call expect(same(column(matmul(conj(transpose(tall)), rv)), column(v)), 'gels of a vector, least norm')
+  end subroutine check_solvers
+
+  subroutine check_decompositions()
+    integer, parameter :: m = 6, n = 4
+    @TYPE@(wp) :: a(n, n), v(n, n), g(m, n), work(m, n), u(m, n), vt(n, n), whole(m, m), sigma(m, n)
+    real(wp) :: w(n), again(n), s(n), t(n)
+    integer :: i
+
+    a = noise(n, n)
+    a = a + conj(transpose(a))
+    v = triangle(a, 'L', poison)
+    @REAL_ONLY@ call syev(v, w, jobz='V', uplo='L')
+    @COMPLEX_ONLY@ call heev(v, w, jobz='V', uplo='L')
+    do i = 1, n
+      call expect(same(column(matmul(a, v(:, i))), column(w(i)*v(:, i))), 'eigenvectors')
+    end do
+    @REAL_ONLY@ call syev(a, again)
+    @COMPLEX_ONLY@ call heev(a, again)
+    call expect(all(abs(again - w) < near), 'eigenvalues only')
+
+    g = noise(m, n)
+    work = g
+    call gesdd(work, s, u, vt)
+    do i = 1, n
+      u(:, i) = s(i)*u(:, i)
+    end do
+    call expect(same(matmul(u, vt), g), 'thin gesdd')
+    work = g
+    call gesdd(work, t, whole, vt)
+    sigma = 0
+    do i = 1, n
+      sigma(i, i) = s(i)
+    end do
+    call expect(same(matmul(whole, matmul(sigma, vt)), g), 'whole gesdd')
+    work = g
+    call gesdd(work, t)
+    call expect(all(abs(s - t) < near), 'singular values only')
+  end subroutine check_decompositions
+
+  ! Sections of every kind, with and without a copy, read and written.
+  subroutine check_sections()
+    @TYPE@(wp) :: big(12, 12), other(12, 12), before(12, 12), empty(0, 3), nothing(3, 0), c(3, 3), x(12), w(12)
+    integer :: i
+
+    big = noise(12, 12)
+    other = noise(12, 12)
+    before = noise(12, 12)
+    do i = 1, 5
+      other = before
+      select case (i)
+      case (1)
+        call gemm(big(2:4, 1:4), big(5:8, 3:5), other(3:5, 7:9))
+        call expect(same(other(3:5, 7:9), matmul(big(2:4, 1:4), big(5:8, 3:5))), 'columns')
+        other(3:5, 7:9) = before(3:5, 7:9)
+      case (2)
+        call gemm(big(1:9:4, 1:4), big(5:8, 1:12:5), other(2:12:5, 1:3))
+        call expect(same(other(2:12:5, 1:3), matmul(big(1:9:4, 1:4), big(5:8, 1:12:5))), 'strides')
+        other(2:12:5, 1:3) = before(2:12:5, 1:3)
+      case (3)
+        call gemm(big(4:2:-1, 1:4), big(5:8, 5:3:-1), other(1:3, 9:5:-2))
+        call expect(same(other(1:3, 9:5:-2), matmul(big(4:2:-1, 1:4), big(5:8, 5:3:-1))), 'backwards')
+        other(1:3, 9:5:-2) = before(1:3, 9:5:-2)
+      case (4)
+        call gemm(big(3:3, 1:12:3), big(1:12:3, 3:3), other(7:7, 7:7))
+        call expect(same(other(7:7, 7:7), matmul(big(3:3, 1:12:3), big(1:12:3, 3:3))), 'one row')
+        other(7:7, 7:7) = before(7:7, 7:7)
+      case (5)
+        call gemv(big(1:3, 1:3), big(1, 1:9:4), other(2, 4:6))
+        call expect(same(transpose(other(2:2, 4:6)), matmul(big(1:3, 1:3), transpose(big(1:1, 1:9:4)))), 'vectors')
+        other(2, 4:6) = before(2, 4:6)
+      end select
+      call expect(all(other == before), 'the rest of a section unchanged')
+    end do
+
+    c = 1
+    call gemm(nothing, empty, c)
+    call expect(all(c == 0), 'an empty product')
+    call gemm(empty, big(1:3, 1:2), other(1:0, 1:2))
+
+    ! A solver writes a strided right-hand side back.
+    big = big + 5*identity(12)
+    x = reshape(noise(12, 1), [12])
+    other = before
+    w = matmul(big, x)
+    other(7, :) = w
+    before = big
+    call gesv(before, other(7, :))
+    call expect(same(column(other(7, :)), column(x)), 'a strided right-hand side')
+  end subroutine check_sections
+
+  subroutine check_refusals()
+    @TYPE@(wp) :: a(3, 3), c(3, 3), v(2), wrong(2, 3)
+    real(wp) :: s(3)
+    integer :: stat, ipiv(2)
+
+    a = identity(3)
+    c = 7
+    wrong = 0
+    v = 0
+    call gemm(a, wrong, c, stat=stat)
+    call expect(stat == BLASIUS_STATUS_BAD_VALUE .and. all(c == 7), 'gemm refuses the shapes')
+    call gemm(a, a, c, transa='X', stat=stat)
+    call expect(stat == BLASIUS_STATUS_BAD_VALUE .and. all(c == 7), 'gemm refuses an option')
+    call gemm(a, a, c, stat=stat)
+    call expect(stat == BLASIUS_STATUS_OK .and. all(c == a), 'gemm reports success')
+    call gesv(a, v, stat=stat)
+    call expect(stat == -1, 'gesv refuses the shapes')
+    call getrf(a, ipiv, stat)
+    call expect(stat == -1, 'getrf refuses the pivots')
+    call gesdd(a, s, u=c, stat=stat)
+    call expect(stat == -1, 'gesdd refuses u without vt')
+    a(:, 2) = 0
+    call gesv(a, c, stat=stat)
+    call expect(stat == 2, 'gesv says which pivot is zero')
+  end subroutine check_refusals
+
+end module operations_@P@

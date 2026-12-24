@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# What the blasius.dropin tests run on (python.dropin_*, dropin.suite.*): the NumPy and SciPy wheels
+# from PyPI as they are, threadpoolctl, and what the two test suites need beside pytest. Installed
+# into a directory of the build (pip --target), never into the tooling venv.
+#
+# blasius.dropin depends on the names these wheels look for, which are no promise of theirs. When
+# raising a version, python.dropin_bindings says whether a new name is missing.
+numpy==2.5.5
+scipy==1.18.1
+threadpoolctl==3.8.0
+hypothesis==6.177.3
+sortedcontainers==2.4.0

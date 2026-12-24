@@ -1,0 +1,87 @@
+! SPDX-License-Identifier: Apache-2.0
+! Module @MODULE@: the usual names, called the Fortran 77 way. Its integers have a kind of
+! their own, so it is also compiled where a default INTEGER is of the other width.
+! Usage: names <spec>
+program names
+  use blasius_config
+  use @MODULE@, only: chla_transtype, ddot, dgees, dgemm, dgesv, dlamch, ilaenv, lsame, sdot, zdotc, zgesv, zladiv
+  use, intrinsic :: iso_c_binding, only: @KIND@
+  implicit none
+  integer, parameter :: ik = @KIND@, dp = kind(1d0)
+  integer, parameter :: slot = merge(BLASIUS_DENSE_LP64, BLASIUS_DENSE_ILP64, ik == 4)
+  type(blasius_slot_info) :: info
+  character(len=200) :: spec
+  real(dp) :: a(4, 4), b(4, 4), c(4, 4), t(3, 3), wr(3), wi(3), vs(3, 3), work(30)
+  complex(dp) :: z(2, 2), y(2)
+  logical(ik) :: bwork(3), selected
+  integer(ik) :: ipiv(4), stat, chosen
+  integer :: i
+
+  call get_command_argument(1, spec)
+  call blasius_set_provider(slot, spec)
+  a = reshape([(real(i, dp), i=1, 16)], [4, 4])
+  b = 1
+  c = -1
+
+  ! An element stands for the array that starts there.
+  call dgemm('N', 'N', 2_ik, 2_ik, 4_ik, 1d0, a(2, 1), 4_ik, b(1, 1), 4_ik, 0d0, c(2, 2), 4_ik)
+  call expect(all(c(2, 2:3) == 32) .and. all(c(3, 2:3) == 36) .and. count(c == -1) == 12, 'dgemm')
+  call expect(ddot(4_ik, a, 1_ik, b, 1_ik) == 10, 'ddot, of matrices')
+  call expect(sdot(2_ik, [1.0, 2.0], 1_ik, [3.0, 4.0], 1_ik) == 11, 'sdot')
+
+  ! COMPLEX results come back as C returns them.
+  y = [(1, 2), (3, 4)]
+  call expect(zdotc(2_ik, y, 1_ik, [(5d0, 6d0), (7d0, 8d0)], 1_ik) == (70, -8), 'zdotc')
+  call expect(abs(zladiv((1d0, 2d0), (3d0, 4d0)) - (0.44d0, 0.08d0)) < 1d-15, 'zladiv')
+
+  a = 0
+  do i = 1, 4
+    a(i, i) = i
+  end do
+  call dgesv(4_ik, 1_ik, a, 4_ik, ipiv, b, 4_ik, stat)
+  call expect(stat == 0 .and. all(abs(b(:, 1)*[1, 2, 3, 4] - 1) < 1d-15), 'dgesv')
+  z = reshape([(1, 0), (0, 0), (0, 0), (0, 2)], [2, 2])
+  call zgesv(2_ik, 1_ik, z, 2_ik, ipiv, y, 2_ik, stat)
+  call expect(stat == 0 .and. all(abs(y - [(1, 2), (2.0, -1.5)]) < 1d-15), 'zgesv')
+
+  ! A LOGICAL function as an argument: eigenvalues above 1 come first.
+  t = 0
+  t(1, 1) = 1
+  t(2, 2) = 3
+  t(3, 3) = 2
+  call dgees('V', 'S', above_one, 3_ik, t, 3_ik, chosen, wr, wi, vs, 3_ik, work, 30_ik, bwork, stat)
+  call expect(stat == 0 .and. chosen == 2 .and. abs(wr(3) - 1) < 1d-14, 'dgees with a callback')
+
+  ! CHARACTER arguments of any length, a CHARACTER result, a LOGICAL one.
+  call expect(ilaenv(1_ik, 'DGETRF', ' ', 100_ik, 100_ik, -1_ik, -1_ik) > 0, 'ilaenv')
+  call expect(chla_transtype(112_ik) == 'T', 'chla_transtype')
+  selected = lsame('u', 'U')
+  call expect(logical(selected), 'lsame, true')
+  selected = lsame('u', 'L')
+  call expect(.not. logical(selected), 'lsame, false')
+  call expect(dlamch('E') < 1d-15, 'dlamch')
+
+  call blasius_get_slot_info(slot, info)
+  call expect(info%active == 1 .and. info%swap_count == 1, 'one provider served the calls')
+  call blasius_get_slot_info(BLASIUS_DENSE_ILP64 - slot, info)
+  call expect(info%active == 0, 'the other width is untouched')
+  print '(a)', 'ok'
+
+contains
+
+  logical(ik) function above_one(re, im)
+    real(dp), intent(in) :: re, im
+
+    above_one = re > 1.5 .and. abs(im) < 1
+  end function above_one
+
+  subroutine expect(ok, what)
+    logical, intent(in) :: ok
+    character(len=*), intent(in) :: what
+
+    if (ok) return
+    print '(2a)', 'FAILED: ', what
+    error stop 1
+  end subroutine expect
+
+end program names

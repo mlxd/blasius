@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The test jobs, called by ci.yml and release.yml; nothing starts this file by itself. A job
+# installs tools and runs CMake presets, so `cmake --workflow --preset <name>` gives the same run
+# on your machine (docs/RELEASING.md).
+name: Tests
+
+on:
+  workflow_call:
+    inputs:
+      full:
+        description: Every preset, Linux aarch64 and macOS, not only the presets of a pull request
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  # GitHub's machines have four processors.
+  JOBS: 4
+
+jobs:
+  # The Shipped baseline of the wheels (Flang, both widths), built once and used by the other jobs.
+  baseline:
+    name: baseline (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.full && '["ubuntu-24.04", "ubuntu-24.04-arm"]' || '["ubuntu-24.04"]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache
+        with:
+          path: ~/.cache/blasius/baseline
+          key: baseline-${{ matrix.runner }}-${{ hashFiles('ext/baseline/**', 'tools/ci/baseline.py') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: python3 tools/ci/baseline.py --manylinux-flang --stage-cpus "0-$((JOBS - 1))" --jobs "$JOBS"
+
+  linux:
+    name: ${{ matrix.preset }} (${{ matrix.runner }})
+    needs: baseline
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04]
+        preset: ${{ fromJSON(inputs.full && '["default", "clang", "lint", "tsan", "asan", "slow", "python", "lapack", "openmp", "openmp-clang", "serial", "serial-tsan"]' || '["default", "clang", "lint", "tsan"]') }}
+        # On aarch64, in a full run only: `include` adds these to the matrix above.
+        include: ${{ fromJSON(inputs.full && '[{"runner":"ubuntu-24.04-arm","preset":"default"}, {"runner":"ubuntu-24.04-arm","preset":"lapack"}]' || '[]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkgconf gfortran flang-20 \
+            libopenblas-dev libopenblas64-dev libopenblas0-openmp
+          python tools/ci/bootstrap.py
+          mkdir -p ~/.local/bin
+          ln -s /usr/bin/flang-20 ~/.local/bin/flang
+          # Ubuntu's Doxygen is too old, and upstream has no aarch64 binary: the docs tests are skipped there.
+          if [ "$(uname -m)" = x86_64 ]; then python tools/ci/get_doxygen.py ~/.local/bin; fi
+          echo ~/.local/bin >> "$GITHUB_PATH"
+      # The openmp and serial presets build a baseline of their own.
+      - if: ${{ !startsWith(matrix.preset, 'openmp') && !startsWith(matrix.preset, 'serial') }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/blasius/baseline
+          key: baseline-${{ matrix.runner }}-${{ hashFiles('ext/baseline/**', 'tools/ci/baseline.py') }}
+          fail-on-cache-miss: true
+      - name: Configure, build and test
+        env:
+          PRESET: ${{ matrix.preset }}
+        run: |
+          options=(-DBLASIUS_TEST_OPENBLAS_OPENMP="/usr/lib/$(uname -m)-linux-gnu/openblas-openmp/libopenblas.so.0")
+          case "$PRESET" in
+            openmp*) ;;
+            serial*) options+=(-DBLASIUS_FORTRAN_COMPILER=gfortran) ;;
+            *) baseline=$(python3 tools/ci/baseline.py --manylinux-flang --reuse-only)
+               export BLASIUS_BASELINE_DIR="$baseline"
+               options+=(-DBLASIUS_BASELINE_DIR="$baseline") ;;
+          esac
+          # `slow` and `python` are test presets of the default build.
+          case "$PRESET" in slow | python) build=default ;; *) build=$PRESET ;; esac
+          cmake --preset "$build" "${options[@]}"
+          cmake --build --preset "$build" -j "$JOBS"
+          ctest --preset "$PRESET" -j "$JOBS"
+
+  macos:
+    name: default (${{ matrix.runner }})
+    if: inputs.full
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install tools
+        run: |
+          brew install ninja doxygen pkgconf
+          python tools/ci/bootstrap.py
+      - name: Configure, build and test
+        run: |
+          cmake --preset default
+          cmake --build --preset default -j "$JOBS"
+          ctest --preset default -j "$JOBS"

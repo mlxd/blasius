@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Publishing a GitHub release tests the tagged commit, builds the sdist and the wheels, checks them
+# and uploads them to PyPI. OFF until the repository variable BLASIUS_RELEASE is `on`:
+#
+#   gh variable set BLASIUS_RELEASE --body on --repo mlxd/blasius
+#
+# docs/RELEASING.md has what PyPI and GitHub need before the first release. A start by hand does
+# everything except the upload.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  JOBS: 4
+
+jobs:
+  version:
+    name: The tag names this version
+    if: github.repository == 'mlxd/blasius' && vars.BLASIUS_RELEASE == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: github.event_name == 'release'
+        run: python3 tools/ci/check_release.py tag "$GITHUB_REF_NAME"
+
+  tests:
+    needs: version
+    uses: ./.github/workflows/tests.yml
+    with:
+      full: true
+
+  # The `wheels` preset builds the sdist and the manylinux wheels, and checks them (docs/WHEELS.md).
+  # Nothing here comes from a cache: what is published is built in this run.
+  linux-wheels:
+    name: wheels (${{ matrix.runner }})
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkgconf gfortran
+          python tools/ci/bootstrap.py
+          # The offline test cuts the network with a user namespace, which Ubuntu 24.04 restricts.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Build and check
+        run: |
+          export BLASIUS_WHEEL_JOBS="$JOBS" BLASIUS_WHEEL_CPUS="0-$((JOBS - 1))"
+          cmake --workflow --preset wheels
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ matrix.runner }}
+          # The sdist is the same on both; the one from x86_64 is published.
+          path: |
+            build/wheels/tests/wheels/work/wheelhouse/*.whl
+            ${{ matrix.runner == 'ubuntu-24.04' && 'build/wheels/tests/wheels/work/dist/*.tar.gz' || '' }}
+          if-no-files-found: error
+
+  macos-wheels:
+    name: wheels (macos-15)
+    needs: version
+    runs-on: macos-15
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Build and check
+        run: |
+          brew install ninja
+          python tools/ci/bootstrap.py
+          .venv/bin/python -m build --sdist --outdir dist .
+          CMAKE_BUILD_PARALLEL_LEVEL="$JOBS" .venv/bin/cibuildwheel --platform macos --output-dir wheelhouse dist/blasius-*.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-macos-15
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  files:
+    name: Every file is there
+    needs: [linux-wheels, macos-wheels]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - run: python3 tools/ci/check_release.py files dist
+
+  pypi:
+    name: Upload to PyPI
+    if: github.event_name == 'release'
+    needs: [tests, files]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # The environment asks a person to approve, when it is set up so. PyPI trusts this workflow in
+    # this environment (a trusted publisher), so there is no password or token to keep.
+    environment:
+      name: pypi
+      url: https://pypi.org/p/blasius
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
