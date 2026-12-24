@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# clang-tidy configuration for the pinned clang-tidy 23.1
+# (tools/ci/requirements-dev.txt). lint.clang-tidy runs it over src/ and
+# include/ as a hard gate, and lint.clang-tidy-config fails when
+# `clang-tidy --verify-config` warns (a glob that matches no check, an
+# unknown check or option).
+#
+# Check families:
+#   clang-diagnostic-*, clang-analyzer-*   compiler warnings and the analyzer
+#   bugprone-*                             minus easily-swappable-parameters
+#                                          (BLAS signatures are all ints) and
+#                                          throwing-static-initialization
+#                                          (fires on every Catch2 TEST_CASE
+#                                          registrar: 252 of 257 findings)
+#   concurrency-mt-unsafe                  getenv goes through secure_env
+#   cppcoreguidelines-                     avoid-goto, pro-type-member-init,
+#                                          pro-type-vararg, slicing,
+#                                          special-member-functions
+#   llvm-namespace-comment
+#   misc-use-internal-linkage              (misc-const-correctness and
+#                                          misc-include-cleaner stay off)
+#   modernize-*                            minus use-trailing-return-type and
+#                                          avoid-c-arrays
+#   openmp-*, performance-*, portability-*
+#   readability-*                          minus magic-numbers and
+#                                          identifier-length
+#
+# CheckOptions holds only options for enabled checks that differ from the
+# clang-tidy 23 defaults.
+#
+# A deliberate exception is a NOLINT(<check>) or NOLINTNEXTLINE(<check>) with
+# the reason on the same line; never a bare NOLINT.
+---
+Checks: >-
+  -*,
+  clang-diagnostic-*,
+  clang-analyzer-*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-throwing-static-initialization,
+  concurrency-mt-unsafe,
+  cppcoreguidelines-avoid-goto,
+  cppcoreguidelines-pro-type-member-init,
+  cppcoreguidelines-pro-type-vararg,
+  cppcoreguidelines-slicing,
+  cppcoreguidelines-special-member-functions,
+  llvm-namespace-comment,
+  misc-use-internal-linkage,
+  modernize-*,
+  -modernize-avoid-c-arrays,
+  -modernize-use-trailing-return-type,
+  openmp-*,
+  performance-*,
+  portability-*,
+  readability-*,
+  -readability-identifier-length,
+  -readability-magic-numbers
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*'
+# Third-party code, build trees, and the research prototype walker copied
+# verbatim into the isolation tests as their oracle.
+ExcludeHeaderFilterRegex: '(/_deps/|/ext/|/[Bb]uild[^/]*/|/isolation/tests/prototype/)'
+FormatStyle:     none
+CheckOptions:
+  # A positive literal operand (`h << 4`, `x & 0xff`) is well defined; signed
+  # variables in bitwise expressions are still reported.
+  bugprone-signed-bitwise.IgnorePositiveIntegerLiterals: true
+  readability-function-cognitive-complexity.Threshold: 100
+  readability-function-cognitive-complexity.IgnoreMacros: true
+  # Default Remove: 23.1.4 takes the comma after an empty `T{}` argument for
+  # that list's trailing comma, and its fix deletes it (`f(T{}, x)` ->
+  # `f(T{} x)`). Multi-line lists still get a trailing comma.
+  readability-trailing-comma.SingleLineCommaPolicy: Ignore
+...

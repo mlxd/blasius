@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Files clang-format leaves alone. clang-format reads this file itself, so
+# `clang-format -i` and `git clang-format` skip them too, and lint.format
+# (tools/ci/run_clang_format.py) never checks them.
+
+# Third-party code and the frozen research prototypes.
+ext/**
+docs/research/**
+
+# Committed generator output keeps the generator's bytes; lint.codegen and the
+# presets tests check it.
+**/generated/**

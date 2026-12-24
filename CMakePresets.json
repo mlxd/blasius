@@ -1,0 +1,319 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": { "BLASIUS_TESTS": "ON", "BLASIUS_EXAMPLES": "ON", "CMAKE_POSITION_INDEPENDENT_CODE": "ON" }
+    },
+    {
+      "name": "default",
+      "displayName": "gcc",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "gcc",
+        "CMAKE_CXX_COMPILER": "g++"
+      }
+    },
+    {
+      "name": "clang",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "BLASIUS_WARN_DOCUMENTATION": "ON",
+        "BLASIUS_AUTO_ORDER": "aocl,mkl"
+      }
+    },
+    {
+      "name": "tsan",
+      "inherits": "clang",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_C_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer",
+        "CMAKE_CXX_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer"
+      }
+    },
+    {
+      "name": "asan",
+      "inherits": "clang",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_C_FLAGS": "-fsanitize=address,undefined -fno-sanitize-recover=enum -fno-omit-frame-pointer",
+        "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-sanitize-recover=enum -fno-omit-frame-pointer"
+      }
+    },
+    {
+      "name": "lint",
+      "inherits": "clang",
+      "description": "C++20, the lowest standard BLASius builds as: clang-tidy then never proposes C++23-only fixes (std::println, #elifdef) and analyses BLASius's own expected type",
+      "cacheVariables": {
+        "BLASIUS_ENABLE_LINT": "ON",
+        "BLASIUS_CXX_STANDARD": "20",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "lapack",
+      "displayName": "LAPACK test suite gate (needs a Fortran compiler as a tool)",
+      "inherits": "default",
+      "cacheVariables": {
+        "BLASIUS_TESTS": "OFF",
+        "BLASIUS_LAPACK_TESTS": "ON",
+        "BLASIUS_BASELINE_DIR": { "type": "PATH", "value": "$env{BLASIUS_BASELINE_DIR}" }
+      }
+    },
+    {
+      "name": "openmp",
+      "displayName": "Opt-in: OpenMP Shipped baseline, gcc + gfortran (libgomp)",
+      "inherits": "default",
+      "cacheVariables": { "BLASIUS_BASELINE_THREADING": "openmp", "BLASIUS_FORTRAN_COMPILER": "gfortran" }
+    },
+    {
+      "name": "openmp-clang",
+      "displayName": "Opt-in: OpenMP Shipped baseline, clang (libomp), C_LAPACK",
+      "inherits": "clang",
+      "cacheVariables": { "BLASIUS_BASELINE_THREADING": "openmp", "BLASIUS_LAPACK_FLAVOUR": "C" }
+    },
+    {
+      "name": "serial",
+      "displayName": "Opt-in: serial Shipped baseline (USE_LOCKING)",
+      "inherits": "default",
+      "cacheVariables": { "BLASIUS_BASELINE_THREADING": "serial" }
+    },
+    {
+      "name": "serial-tsan",
+      "displayName": "Opt-in: serial Shipped baseline under TSan",
+      "inherits": "tsan",
+      "cacheVariables": { "BLASIUS_BASELINE_THREADING": "serial" }
+    },
+    {
+      "name": "wheels",
+      "displayName": "Wheels, sdist and fake Consumer wheel (manylinux_2_28 x86_64 in docker)",
+      "inherits": "default",
+      "cacheVariables": {
+        "BLASIUS_TESTS": "OFF",
+        "BLASIUS_EXAMPLES": "OFF",
+        "BLASIUS_BASELINE_LINK": "none",
+        "BLASIUS_WHEEL_TESTS": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "default", "configurePreset": "default", "jobs": 8 },
+    { "name": "clang", "configurePreset": "clang", "jobs": 8 },
+    { "name": "tsan", "configurePreset": "tsan", "jobs": 8 },
+    { "name": "asan", "configurePreset": "asan", "jobs": 8 },
+    { "name": "lint", "configurePreset": "lint", "jobs": 8 },
+    { "name": "lapack", "configurePreset": "lapack", "jobs": 8 },
+    { "name": "openmp", "configurePreset": "openmp", "jobs": 8 },
+    { "name": "openmp-clang", "configurePreset": "openmp-clang", "jobs": 8 },
+    { "name": "serial", "configurePreset": "serial", "jobs": 8 },
+    { "name": "serial-tsan", "configurePreset": "serial-tsan", "jobs": 8 }
+  ],
+  "testPresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "output": { "outputOnFailure": true },
+      "execution": { "jobs": 8, "noTestsAction": "error" }
+    },
+    {
+      "name": "default",
+      "inherits": "base",
+      "configurePreset": "default",
+      "filter": { "exclude": { "label": "lint|slow|python" } }
+    },
+    {
+      "name": "clang",
+      "inherits": "base",
+      "configurePreset": "clang",
+      "filter": { "exclude": { "label": "lint|slow|python" } }
+    },
+    {
+      "name": "tsan",
+      "inherits": "base",
+      "configurePreset": "tsan",
+      "filter": { "exclude": { "label": "lint|slow|python" } },
+      "environment": { "TSAN_OPTIONS": "halt_on_error=1:second_deadlock_stack=1" }
+    },
+    {
+      "name": "asan",
+      "inherits": "base",
+      "configurePreset": "asan",
+      "filter": { "exclude": { "label": "lint|slow|python" } }
+    },
+    {
+      "name": "lint",
+      "inherits": "base",
+      "configurePreset": "lint",
+      "filter": { "include": { "label": "lint" } }
+    },
+    {
+      "name": "lapack",
+      "inherits": "base",
+      "configurePreset": "lapack",
+      "filter": { "include": { "label": "lapack" } }
+    },
+    {
+      "name": "slow",
+      "inherits": "base",
+      "configurePreset": "default",
+      "filter": { "include": { "label": "slow" } }
+    },
+    {
+      "name": "python",
+      "inherits": "base",
+      "configurePreset": "default",
+      "filter": { "include": { "label": "python" } }
+    },
+    {
+      "name": "openmp",
+      "inherits": "base",
+      "configurePreset": "openmp",
+      "filter": { "exclude": { "label": "lint|slow|python" } }
+    },
+    {
+      "name": "openmp-clang",
+      "inherits": "base",
+      "configurePreset": "openmp-clang",
+      "description": "Leaves out the cases that put an Intel-runtime stand-in (omp=intel, MKL; also the bench MKL stand-in) beside the Shipped baseline: an llvm-family baseline refuses it by design (ADR 0001), and test_shipped_baseline.cpp checks that refusal",
+      "filter": {
+        "exclude": {
+          "label": "lint|slow|python",
+          "name": "^(auto: widths resolve independently|set_provider\\(auto\\) after resolution Swaps to the best available provider|capi_config_swap|cxx_config_swap|bench\\.(rank|threads|write))$"
+        }
+      }
+    },
+    {
+      "name": "serial",
+      "inherits": "base",
+      "configurePreset": "serial",
+      "filter": { "exclude": { "label": "lint|slow|python" } }
+    },
+    {
+      "name": "serial-tsan",
+      "inherits": "base",
+      "configurePreset": "serial-tsan",
+      "filter": { "exclude": { "label": "lint|slow|python" } },
+      "environment": { "TSAN_OPTIONS": "halt_on_error=1:second_deadlock_stack=1" }
+    },
+    {
+      "name": "wheels",
+      "inherits": "base",
+      "configurePreset": "wheels",
+      "filter": { "include": { "name": "^wheels\\." } }
+    }
+  ],
+  "workflowPresets": [
+    {
+      "name": "default",
+      "steps": [
+        { "type": "configure", "name": "default" },
+        { "type": "build", "name": "default" },
+        { "type": "test", "name": "default" }
+      ]
+    },
+    {
+      "name": "full",
+      "steps": [
+        { "type": "configure", "name": "default" },
+        { "type": "build", "name": "default" },
+        { "type": "test", "name": "default" },
+        { "type": "test", "name": "slow" },
+        { "type": "test", "name": "python" }
+      ]
+    },
+    {
+      "name": "python",
+      "steps": [
+        { "type": "configure", "name": "default" },
+        { "type": "build", "name": "default" },
+        { "type": "test", "name": "python" }
+      ]
+    },
+    {
+      "name": "clang",
+      "steps": [
+        { "type": "configure", "name": "clang" },
+        { "type": "build", "name": "clang" },
+        { "type": "test", "name": "clang" }
+      ]
+    },
+    {
+      "name": "tsan",
+      "steps": [
+        { "type": "configure", "name": "tsan" },
+        { "type": "build", "name": "tsan" },
+        { "type": "test", "name": "tsan" }
+      ]
+    },
+    {
+      "name": "asan",
+      "steps": [
+        { "type": "configure", "name": "asan" },
+        { "type": "build", "name": "asan" },
+        { "type": "test", "name": "asan" }
+      ]
+    },
+    {
+      "name": "lint",
+      "steps": [
+        { "type": "configure", "name": "lint" },
+        { "type": "build", "name": "lint" },
+        { "type": "test", "name": "lint" }
+      ]
+    },
+    {
+      "name": "wheels",
+      "steps": [
+        { "type": "configure", "name": "wheels" },
+        { "type": "test", "name": "wheels" }
+      ]
+    },
+    {
+      "name": "lapack",
+      "steps": [
+        { "type": "configure", "name": "lapack" },
+        { "type": "build", "name": "lapack" },
+        { "type": "test", "name": "lapack" }
+      ]
+    },
+    {
+      "name": "openmp",
+      "steps": [
+        { "type": "configure", "name": "openmp" },
+        { "type": "build", "name": "openmp" },
+        { "type": "test", "name": "openmp" }
+      ]
+    },
+    {
+      "name": "openmp-clang",
+      "steps": [
+        { "type": "configure", "name": "openmp-clang" },
+        { "type": "build", "name": "openmp-clang" },
+        { "type": "test", "name": "openmp-clang" }
+      ]
+    },
+    {
+      "name": "serial",
+      "steps": [
+        { "type": "configure", "name": "serial" },
+        { "type": "build", "name": "serial" },
+        { "type": "test", "name": "serial" }
+      ]
+    },
+    {
+      "name": "serial-tsan",
+      "steps": [
+        { "type": "configure", "name": "serial-tsan" },
+        { "type": "build", "name": "serial-tsan" },
+        { "type": "test", "name": "serial-tsan" }
+      ]
+    }
+  ]
+}

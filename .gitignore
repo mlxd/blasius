@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+# Build trees
+[Bb]uild*/
+BuildT/
+
+# IDE / tooling
+.vscode/
+.idea/
+.cache/
+compile_commands.json
+CMakeUserPresets.json
+__pycache__/
+
+# Examples scratch (build*/ already covered above)
+.venv/
+examples/.venv/
+examples/install/
+
+# Local agent worktrees, settings and scratch checkouts
+.claude/
+.ext/
+.tmp/

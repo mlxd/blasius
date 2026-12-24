@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Generated and upstream files. GitHub folds them in a diff and leaves them out of the
+# language statistics. docs/DEVELOPMENT.md, "Generated files", says what writes each one.
+**/generated/**                        linguist-generated
+include/blasius/fortran_functions.inc  linguist-generated
+include/ref_headers/**                 linguist-vendored

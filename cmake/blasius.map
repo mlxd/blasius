@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: Apache-2.0
+ *
+ * ELF export list for libblasius. Compiling with default-hidden visibility is
+ * not enough on its own: libstdc++ headers mark their templates default
+ * visibility, so std:: instantiations would leak. Only the C API is global.
+ *
+ * Everything exported is `blasius_`-prefixed: the dispatch stubs are
+ * `blasius_cblas_*` / `blasius_LAPACKE_*` (and the `_64` forms), strong
+ * (ADR 0002), and the Fortran entry points `blasius_dgemm_` and
+ * `blasius_dgemm_64_` (ADR 0014). No unprefixed CBLAS, LAPACKE or Fortran name
+ * leaves the library; the plain ones live in separate opt-in libraries.
+ */
+{
+  global:
+    blasius_*;
+  local:
+    *;
+};

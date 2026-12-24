@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# REUSE (https://reuse.software) licensing data; `reuse lint` checks it through
+# the licensing.reuse CTest test. docs/LICENSING.md has the rules for new files.
+#
+# When several annotations match a file, the last one wins, so the general
+# ones come first and the third-party ones last.
+version = 1
+
+# Copyright for every BLASius file. It carries no licence on purpose: each
+# source file states its own licence with an SPDX-License-Identifier line, so a
+# new source file without one fails `reuse lint`.
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = ["Lee James O'Riordan", "The BLASius contributors"]
+
+# BLASius files that can't carry an SPDX comment, or that are licensed here so
+# their bytes stay as they are: documentation (Markdown, including front-matter
+# files like the ADRs), JSON, the logo files, the parser test corpus and
+# golden output (whose exact bytes are the test input), the research
+# evidence under docs/research (logs, results and frozen prototypes), and the
+# empty PEP 561 marker of the Python package.
+[[annotations]]
+path = [
+    "**/*.md",
+    "**/*.json",
+    "docs/logo/**",
+    "python/blasius/py.typed",
+    "src/config/corpus/**",
+    "src/config/golden/**",
+    "docs/research/**",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Lee James O'Riordan", "The BLASius contributors"]
+SPDX-License-Identifier = "Apache-2.0"
+
+# These generators carry their own tag, but also emit the tag line from Python
+# string literals that reuse misreads as an expression ('Apache-2.0\n"').
+[[annotations]]
+path = [
+    "tools/gen_cblas_inc.py",
+    "tools/gen_lapacke_inc.py",
+    "tools/gen_name_macros.py",
+    "tools/gen_redirect.py",
+]
+precedence = "override"
+SPDX-FileCopyrightText = ["Lee James O'Riordan", "The BLASius contributors"]
+SPDX-License-Identifier = "Apache-2.0"
+
+# NOTICE reproduces each upstream notice verbatim next to BLASius's own lines,
+# so it carries all of their licences.
+[[annotations]]
+path = "NOTICE"
+precedence = "override"
+SPDX-FileCopyrightText = [
+    "Lee James O'Riordan",
+    "The BLASius contributors",
+    "2011-2014 The OpenBLAS Project",
+    "1992-2023 The University of Tennessee and The University of Tennessee Research Foundation",
+    "2000-2023 The University of California Berkeley",
+    "2006-2023 The University of Colorado Denver",
+    "2012 Intel Corporation",
+    "2009, 2010 The University of Texas at Austin",
+]
+SPDX-License-Identifier = "Apache-2.0 AND BSD-3-Clause AND BSD-3-Clause-Open-MPI AND BSD-2-Clause-Views AND Apache-2.0 WITH LLVM-exception"
+
+# Third-party files keep their original notices byte for byte; these
+# annotations add only their SPDX licence IDs.
+#
+# Reference headers the generators read (tools/gen_*_inc.py). lapacke.h and
+# clapack.h are LAPACKE's lapacke.h and lapack.h, under the LAPACKE licence
+# (Intel Corp.); lapacke.h keeps that notice in the file. cblas.h is the netlib
+# CBLAS header, part of Reference LAPACK, under the LAPACK licence.
+[[annotations]]
+path = ["include/ref_headers/lapacke.h", "include/ref_headers/clapack.h"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2010-2022 Intel Corporation",
+    "1992-2023 The University of Tennessee and The University of Tennessee Research Foundation",
+]
+SPDX-License-Identifier = "BSD-3-Clause"
+
+[[annotations]]
+path = "include/ref_headers/cblas.h"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "1992-2023 The University of Tennessee and The University of Tennessee Research Foundation",
+    "2000-2023 The University of California Berkeley",
+    "2006-2023 The University of Colorado Denver",
+]
+SPDX-License-Identifier = "BSD-3-Clause-Open-MPI"
+
+# The LLVM Flang runtime's licence (flang-rt/LICENSE.TXT from llvm-project
+# 23.1.5, verbatim), installed with a Flang-built Shipped baseline (ADR 0011).
+[[annotations]]
+path = "ext/baseline/licenses/flang-rt-LICENSE.TXT"
+precedence = "override"
+SPDX-FileCopyrightText = "LLVM Project contributors"
+SPDX-License-Identifier = "Apache-2.0 WITH LLVM-exception"
