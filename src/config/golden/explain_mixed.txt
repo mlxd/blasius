@@ -1,0 +1,67 @@
+process-wide [resolved]
+  default_width = lp64
+    source: default_search
+  threads = 4
+    source: env at BLASIUS_THREADS
+    shadowed: file '8' at <injected>:7: lower_tier (outranked by env (BLASIUS_THREADS))
+  on_missing = baseline
+    source: default_search
+  sparse.on_missing = (unset)
+    source: default_search
+  fortran.unserved = info
+    source: default_search
+  nancheck = off
+    source: file at <injected>:8
+  row_major = fast
+    source: application from app
+  load = lazy
+    source: default_search
+    shadowed: env 'never' at BLASIUS_LOAD: rejected (expected one of: lazy eager)
+  log = (unset)
+    source: default_search
+  preload = named
+    source: file at <injected>:9
+  adapter_pin_libs = (none)
+    source: default_search
+dense.lp64 [resolved]
+  provider = scipy-openblas,threading=serial
+    source: env at BLASIUS_DENSE_LP64_PROVIDER
+    shadowed: consumer_default 'accelerate' from liblinked.so: lower_tier (outranked by env (BLASIUS_DENSE_LP64_PROVIDER))
+    shadowed: consumer_default 'openblas' from libother.so: conflict (the Consumer default from liblinked.so ('accelerate') came first)
+    shadowed: env '/opt/lib/libx.so' at BLASIUS_DENSE_ALL_PROVIDER: rejected (a path names one library, so it can not serve both widths with one mangling; set the LP64 and ILP64 providers separately)
+    shadowed: env '' at BLASIUS_BLAS_SUFFIX: rejected (BLASIUS_BLAS_LIB is not set, so the identity is incomplete)
+    shadowed: file 'mkl' at <injected>:2: lower_tier (outranked by env (BLASIUS_DENSE_LP64_PROVIDER))
+    shadowed: consumer_default 'aocl' from libLate.so: late (arrived after the configuration resolved)
+    effective: scipy-openblas,prefix=scipy_,fortran_prefix=scipy_,lapacke=native,omp=none,threading=serial,fortran_returns=gnu,cblas=native
+  baseline = shipped-baseline
+    source: default_search
+    effective: shipped-baseline,prefix=blasius_lp64_,fortran_prefix=blasius_lp64_,lapacke=native,omp=none,fortran_returns=gnu,cblas=native
+  auto_order = mkl,openblas
+    source: file at <injected>:5
+dense.ilp64 [not resolved]
+  provider = openblas,suffix=64_
+    source: file at <injected>:3
+    shadowed: consumer_default 'netlib' from mypkg (/site/mypkg/__init__.py): lower_tier (outranked by file (<injected>:3))
+    shadowed: env '/opt/lib/libx.so' at BLASIUS_DENSE_ALL_PROVIDER: rejected (a path names one library, so it can not serve both widths with one mangling; set the LP64 and ILP64 providers separately)
+    effective: openblas,suffix=64_,fortran_suffix=64_,lapacke=native,omp=none,fortran_returns=gnu,cblas=native
+  baseline = netlib
+    source: file at <injected>:4
+    effective: netlib,suffix=_64,fortran_suffix=64_,lapacke=native,omp=none,fortran_returns=gnu,cblas=native
+  auto_order = aocl,mkl
+    source: auto
+sparse.lp64 [not resolved]
+  provider = reference
+    source: file at <injected>:6
+  baseline = reference
+    source: default_search
+  auto_order = (empty)
+    source: auto
+sparse.ilp64 [not resolved]
+  provider = (default search)
+    source: default_search
+  baseline = reference
+    source: default_search
+  auto_order = (empty)
+    source: auto
+notes
+  config text from an unknown caller ignored: set after first use
