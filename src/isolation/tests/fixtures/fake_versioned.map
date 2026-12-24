@@ -1,0 +1,5 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+VER_1 {
+    global: fake_call_hidden; fake_hidden;
+    local: *;
+};

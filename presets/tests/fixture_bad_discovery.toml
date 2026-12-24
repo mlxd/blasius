@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Like fixture_exclusion.toml, but the discovery list puts the loader location
+# before an install directory. The generator must refuse it: what the loader
+# finds is known only at load, so nothing after it could ever be reached
+# (ADR 0007).
+
+schema_version = 1
+
+[platforms.linux-x86_64]
+os = "linux"
+arch = "x86_64"
+
+[providers.toy]
+word = "toy"
+title = "Toy provider"
+support = "supported"
+lapacke = "native"
+cblas = "native"
+fortran_returns = "gnu"
+thread_control = "none"
+openmp_family = "none"
+openmp_families = ["none"]
+one_object_both_widths = false
+same_names_both_widths = false
+mangled_header = false
+prime = "none"
+init = "none"
+tested_version = "1"
+ci_install = "none"
+width_by = "soname"
+
+[providers.toy.platforms.linux-x86_64]
+discovery = [
+  { kind = "loader", source = "a fixture" },
+  { kind = "dir", path = "/opt/toy/lib", source = "a fixture" },
+]
+
+[[providers.toy.artifacts]]
+width = "lp64"
+kind = "shared"
+files = ["libtoy.so"]
+
+[[providers.toy.artifacts]]
+width = "ilp64"
+kind = "shared"
+files = ["libtoy64.so"]
+c_suffix = "_64"

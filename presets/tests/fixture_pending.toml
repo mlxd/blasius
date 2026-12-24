@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Like fixture_exclusion.toml with no exclusion, but the provider is
+# support = "pending": its cells stay in cells.json as pending and carry the
+# support_reason. No shipped provider is pending, so this fixture keeps the rule
+# tested.
+
+schema_version = 1
+
+[platforms.linux-x86_64]
+os = "linux"
+arch = "x86_64"
+
+[providers.toy]
+word = "toy"
+title = "Toy provider"
+support = "pending"
+support_reason = "A fixture: waits on a licence measurement"
+lapacke = "native"
+cblas = "native"
+fortran_returns = "gnu"
+thread_control = "none"
+openmp_family = "none"
+openmp_families = ["none"]
+one_object_both_widths = false
+same_names_both_widths = false
+mangled_header = false
+prime = "none"
+init = "none"
+tested_version = "1"
+ci_install = "none"
+width_by = "soname"
+
+[providers.toy.platforms.linux-x86_64]
+
+[[providers.toy.artifacts]]
+width = "lp64"
+kind = "shared"
+files = ["libtoy.so"]
+
+[[providers.toy.artifacts]]
+width = "ilp64"
+kind = "shared"
+files = ["libtoy64.so"]
+c_suffix = "_64"
