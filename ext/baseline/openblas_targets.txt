@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# OpenBLAS TARGET of the Shipped baseline per processor: the ISA floor its
+# common code is compiled for. DYNAMIC_ARCH still
+# picks the compute kernels at run time; TARGET only stops the build host's ISA
+# (AVX2, FMA3 on a modern x86_64) leaking into the code every CPU runs. A CPU
+# below the floor gets SIGILL, not a clean refusal.
+#
+# ext/baseline/CMakeLists.txt and tools/ci/baseline.py (the cache key) both
+# read this file. One line per processor:
+#
+#   <processor> <TARGET>
+#
+# <processor> is lower case, as CMake's CMAKE_SYSTEM_PROCESSOR (or a single
+# CMAKE_OSX_ARCHITECTURES) and Python's platform.machine() spell it. A
+# processor not listed gets OpenBLAS's own choice, the build host's CPU. A
+# TARGET=... item in BLASIUS_OPENBLAS_FLAGS overrides this file.
+
+# x86-64-v2 covers every x86_64 from about 2011 on (Linux and macOS).
+x86_64  NEHALEM
+amd64   NEHALEM
+# Every arm64 platform: Linux, macOS, cross builds.
+aarch64 ARMV8
+arm64   ARMV8

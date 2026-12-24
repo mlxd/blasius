@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Known LAPACK gate failures: linux-aarch64, OpenBLAS 0.3.34 Fortran baseline
+# built with gfortran (here the cross compiler aarch64-linux-gnu-gfortran,
+# whose file name is not "gfortran"; fortran.cmake passes its flags by
+# compiler ID). The same list holds for
+# both widths: ILP64 fails the same 9 runs as LP64, not the 90 the research
+# recorded before the gfortran flags were passed by compiler ID. Format and
+# matching: run_driver.cmake. Generated from a gate run under
+# qemu-aarch64-static with no list (18 failing runs, 9 per width) and checked
+# by a second run against this file: Debian trixie gfortran 14.2 cross
+# compiler, tools/ci/baseline_aarch64.sh then tools/ci/lapack_aarch64.sh with
+# BLASIUS_AARCH64_LAPACK=Fortran and OPENBLAS_CORETYPE=NEOVERSEN1. The list is
+# the same as fortran_flang.txt.
+#
+# QEMU ONLY: a LAPACK gate run on real arm64 hardware must confirm this list
+# before the first release.
+#
+# *SYEVD_2STAGE / *HEEVD_2STAGE INFO 8 vs 10: the test's ILAENV2STAGE override
+#   doesn't reach the localized library (ADR 0006), so LWORK fails before
+#   LIWORK. Gate artefact, the same as on linux-x86_64.
+xeigtstc_se2 *** XERBLA was called from CHEEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstc_sep *** XERBLA was called from CHEEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstd_se2 *** XERBLA was called from DSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstd_sep *** XERBLA was called from DSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtsts_se2 *** XERBLA was called from SSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtsts_sep *** XERBLA was called from SSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstz_se2 *** XERBLA was called from ZHEEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstz_sep *** XERBLA was called from ZHEEVD_2STAGE with INFO = 8 instead of 10 ***
+#
+# xeigtstd_nep: 1 of 2016 DHS tests over threshold (test 11, inverse iteration
+#   |HX - XW|, ratio about 20.7 against 20), both widths, aarch64 only. Not
+#   seen on x86_64; probably FMA contraction, which aarch64 always has. Needs
+#   the hardware run to tell emulation from platform.
+xeigtstd_nep DHS: 1 out of 2016 tests failed to pass the threshold

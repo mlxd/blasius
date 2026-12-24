@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Known LAPACK gate failures: linux-aarch64, OpenBLAS 0.3.34 C_LAPACK baseline
+# (the C fallback, BLASIUS_LAPACK_FLAVOUR=C; the default is Fortran+Flang). The
+# same list holds for both widths. Format and matching: run_driver.cmake.
+# Generated from a gate run under qemu-aarch64-static and checked by a second
+# run: Debian gcc 14 cross build and gfortran 14 drivers,
+# tools/ci/baseline_aarch64.sh then tools/ci/lapack_aarch64.sh, with
+# OPENBLAS_CORETYPE=NEOVERSEN1.
+#
+# QEMU ONLY: a LAPACK gate run on real arm64 hardware must confirm this list
+# before the first release.
+#
+# crash / unstable: the f2c TMGLIB generators ?laghe/?lagsy call cdotc_/zdotc_
+#   with a hidden result pointer, but the baseline's BLAS returns the complex by
+#   value, so complex test matrices read stack garbage (as on linux-x86_64). On
+#   aarch64 the garbage often reaches the numerics without a crash, and what a
+#   run reports differs between widths and runs; such runs are "unstable".
+#   xeigtstc_ced, xeigtstz_zed and xeigtstc_nep also fail with Flang-built
+#   drivers against this library, so part of it lives in the gcc-built
+#   library, not only in the drivers (docs/findings/gfortran-vs-flang.md).
+# *SYEVD_2STAGE INFO 8 vs 10: the test's ILAENV2STAGE override doesn't reach
+#   the localized library (ADR 0006). Gate artefact; same under Fortran.
+# *SYEVR_2STAGE INFO 18 vs 20, ?LATSQR / ?LASWLQ: C_LAPACK checks its
+#   arguments in a different order from the Fortran reference.
+# xeigtstc_gsv: one of 385 GSV results over threshold, as on linux-x86_64.
+xeigtstc_ced unstable
+xeigtstc_csb unstable
+xeigtstc_csg unstable
+xeigtstc_gsv GSV: 1 out of 385 tests failed to pass the threshold
+xeigtstc_nep unstable
+xeigtstc_se2 unstable
+xeigtstc_sep unstable
+xeigtstd_se2 *** XERBLA was called from DSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstd_se2 *** XERBLA was called from DSYEVR_2STAGE with INFO = 18 instead of 20 ***
+xeigtstd_sep *** XERBLA was called from DSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstd_sep *** XERBLA was called from DSYEVR_2STAGE with INFO = 18 instead of 20 ***
+xeigtsts_se2 *** XERBLA was called from SSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtsts_se2 *** XERBLA was called from SSYEVR_2STAGE with INFO = 18 instead of 20 ***
+xeigtsts_sep *** XERBLA was called from SSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtsts_sep *** XERBLA was called from SSYEVR_2STAGE with INFO = 18 instead of 20 ***
+xeigtstz_se2 unstable
+xeigtstz_sep unstable
+xeigtstz_zed unstable
+xeigtstz_zsb crash
+xeigtstz_zsg unstable
+xlintstc_ctest unstable
+xlintstd_dtest *** XERBLA was called from DLASWLQ with INFO = 4 instead of 10 ***
+xlintstd_dtest *** XERBLA was called from DLASWLQ with INFO = 4 instead of 6 ***
+xlintstd_dtest *** XERBLA was called from DLASWLQ with INFO = 4 instead of 8 ***
+xlintstd_dtest *** XERBLA was called from DLATSQR with INFO = 3 instead of 10 ***
+xlintstd_dtest *** XERBLA was called from DLATSQR with INFO = 3 instead of 4 ***
+xlintstd_dtest *** XERBLA was called from DLATSQR with INFO = 3 instead of 6 ***
+xlintstd_dtest *** XERBLA was called from DLATSQR with INFO = 3 instead of 8 ***
+xlintstrfc_ctest_rfp unstable
+xlintstrfz_ztest_rfp crash
+xlintsts_stest *** XERBLA was called from SLASWLQ with INFO = 4 instead of 10 ***
+xlintsts_stest *** XERBLA was called from SLASWLQ with INFO = 4 instead of 6 ***
+xlintsts_stest *** XERBLA was called from SLASWLQ with INFO = 4 instead of 8 ***
+xlintsts_stest *** XERBLA was called from SLATSQR with INFO = 3 instead of 10 ***
+xlintsts_stest *** XERBLA was called from SLATSQR with INFO = 3 instead of 4 ***
+xlintsts_stest *** XERBLA was called from SLATSQR with INFO = 3 instead of 6 ***
+xlintsts_stest *** XERBLA was called from SLATSQR with INFO = 3 instead of 8 ***
+xlintstzc_zctest crash
+xlintstz_ztest unstable

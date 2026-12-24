@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# Pinned OpenBLAS release for the Shipped baseline: key=value, one per line.
+# Read by ext/baseline/CMakeLists.txt and tools/ci/baseline.py.
+# A bump lands only after the real-provider checks pass on every platform.
+version=v0.3.34
+url=https://github.com/OpenMathLib/OpenBLAS/releases/download/v0.3.34/OpenBLAS-0.3.34.tar.gz
+sha256=cd7e129868320cc2d033afa920e31202dfe0b8066a5b66661900ccc0f197dfed

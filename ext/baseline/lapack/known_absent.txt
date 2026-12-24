@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Routines the Shipped baseline lacks that the reference LAPACK suite knows
+# about: the XBLAS-backed extra-precise drivers (the *svxx and *rfsx families and
+# their la_*_extended helpers, four precisions). The baseline is built without
+# XBLAS, so the drivers that call them (*drv*x, *err*xx, *ebchvxx) are not built.
+# check_absent.cmake verifies each name is still absent from the baseline, that
+# the netlib sources define no further XBLAS routine, and that nothing else the
+# built drivers need is missing. One Fortran symbol name per line.
+cgbrfsx_
+cgbsvxx_
+cgerfsx_
+cgesvxx_
+cherfsx_
+chesvxx_
+cla_gbrfsx_extended_
+cla_gerfsx_extended_
+cla_herfsx_extended_
+cla_porfsx_extended_
+cla_syrfsx_extended_
+cporfsx_
+cposvxx_
+csyrfsx_
+csysvxx_
+dgbrfsx_
+dgbsvxx_
+dgerfsx_
+dgesvxx_
+dla_gbrfsx_extended_
+dla_gerfsx_extended_
+dla_porfsx_extended_
+dla_syrfsx_extended_
+dporfsx_
+dposvxx_
+dsyrfsx_
+dsysvxx_
+sgbrfsx_
+sgbsvxx_
+sgerfsx_
+sgesvxx_
+sla_gbrfsx_extended_
+sla_gerfsx_extended_
+sla_porfsx_extended_
+sla_syrfsx_extended_
+sporfsx_
+sposvxx_
+ssyrfsx_
+ssysvxx_
+zgbrfsx_
+zgbsvxx_
+zgerfsx_
+zgesvxx_
+zherfsx_
+zhesvxx_
+zla_gbrfsx_extended_
+zla_gerfsx_extended_
+zla_herfsx_extended_
+zla_porfsx_extended_
+zla_syrfsx_extended_
+zporfsx_
+zposvxx_
+zsyrfsx_
+zsysvxx_

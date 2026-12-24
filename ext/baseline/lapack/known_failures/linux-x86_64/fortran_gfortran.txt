@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Known LAPACK gate failures: linux-x86_64, OpenBLAS 0.3.34 Fortran baseline
+# built with gfortran. The same list holds for both widths. Format and
+# matching: run_driver.cmake. Generated from a gate run
+# and checked by a second run; the gate fails only on a problem not listed here.
+#
+# *SYEVD_2STAGE / *HEEVD_2STAGE INFO 8 vs 10: the test's ILAENV2STAGE override
+#   doesn't reach the localized library (ADR 0006), so LWORK fails before
+#   LIWORK. Gate artefact, same for every flavour and compiler
+#   (docs/findings/gfortran-vs-flang.md).
+xeigtstc_se2 *** XERBLA was called from CHEEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstc_sep *** XERBLA was called from CHEEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstd_se2 *** XERBLA was called from DSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstd_sep *** XERBLA was called from DSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtsts_se2 *** XERBLA was called from SSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtsts_sep *** XERBLA was called from SSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstz_se2 *** XERBLA was called from ZHEEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstz_sep *** XERBLA was called from ZHEEVD_2STAGE with INFO = 8 instead of 10 ***

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The kernel tables a DYNAMIC_ARCH OpenBLAS must have, per processor: OpenBLAS
+# 0.3.34's default list (DYNAMIC_OLDER=OFF). A build whose compiler cannot make
+# the AVX-512 kernels leaves the last three out without a message, and such
+# CPUs then run the AVX2 ones. Read by tests.cmake (check_target_floor.cmake),
+# tools/ci/baseline.py (the wheel baseline) and tests/wheels.
+#
+#   <processor> <core>...
+#
+# Processors not listed are not checked.
+
+x86_64 PRESCOTT CORE2 NEHALEM BARCELONA SANDYBRIDGE BULLDOZER PILEDRIVER STEAMROLLER EXCAVATOR HASWELL ZEN SKYLAKEX COOPERLAKE SAPPHIRERAPIDS

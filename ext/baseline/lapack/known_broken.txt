@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Baseline routines the LAPACK gate does not take from the baseline because the
+# baseline's own is wrong. The gate substitutes a correct one (xerbla_shim.c) so
+# the rest of the suite can run, and probe_broken.c (test blasius_lapack_<w>_broken)
+# checks each is still broken, so the entry goes away when upstream is fixed.
+# Format: <symbol> <reason>
+lsamen_ OpenBLAS 0.3.34 C_LAPACK lsamen.c initialises both string lengths to 0, so it returns false for every input (the hidden Fortran lengths are dropped)
