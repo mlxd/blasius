@@ -386,11 +386,17 @@ endif()
 if(_baseline_threading STREQUAL "openmp")
     find_package(OpenMP COMPONENTS C)
     if(NOT OpenMP_C_FOUND OR NOT OpenMP_C_LIBRARIES)
+        if(APPLE)
+            set(_omp_remedy "Apple clang has none of its own: install libomp (brew install libomp) and "
+                            "configure with -DOpenMP_ROOT=$(brew --prefix libomp).")
+        else()
+            set(_omp_remedy "GCC has its own. For clang, install libomp (Debian and Ubuntu: libomp-dev, "
+                            "Fedora: libomp-devel, Arch: openmp).")
+        endif()
+        string(CONCAT _omp_remedy ${_omp_remedy})
         message(FATAL_ERROR "BLASIUS_BASELINE_THREADING=openmp links the C compiler's own OpenMP "
                 "runtime, and CMake found none for ${CMAKE_C_COMPILER_ID} ${CMAKE_C_COMPILER_VERSION} "
-                "(${CMAKE_C_COMPILER}). Apple clang has no OpenMP runtime of its own: install libomp "
-                "(brew install libomp) and configure with -DOpenMP_ROOT=$(brew --prefix libomp). Or "
-                "choose -DBLASIUS_BASELINE_THREADING=pthreads or serial.")
+                "(${CMAKE_C_COMPILER}). ${_omp_remedy} Or choose -DBLASIUS_BASELINE_THREADING=pthreads or serial.")
     endif()
     if("gomp" IN_LIST OpenMP_C_LIB_NAMES)
         set(_baseline_omp gnu)

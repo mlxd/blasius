@@ -82,7 +82,7 @@ The last line leaves out the `package` tests, many of which build a second BLASi
 | `default` | gcc | configure, build, run the tests |
 | `clang` | clang | the same, with `-Wdocumentation` |
 | `tsan` | clang | the same with `-fsanitize=thread` |
-| `asan` | clang | the same with `-fsanitize=address,undefined` |
+| `asan` | clang | the same with `-fsanitize=address,undefined`; C programs link UBSan's C++ part too, which the C++ in libblasius needs |
 | `lint` | clang | build as C++20, then run the `lint` tests ([Lint](#lint)) |
 | `python` | gcc | build the `blasius` wheel and run the `python` tests ([Python package](#python-package)) |
 | `full` | gcc | `default`, then the `slow` and the `python` tests |
