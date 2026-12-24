@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Libraries that are LGPL without a runtime exception.
+# The one place the list lives: ext/baseline/closure.cmake reads it at configure
+# time (BLASIUS_LGPL_DEPS) and in the licensing.closure test.
+#
+# One entry per line, three fields separated by '|':
+#
+#   <library stem> | <SPDX licence id> | <why it is listed>
+#
+# <library stem> is the file name up to the version suffix: libquadmath matches
+# libquadmath.so.0 and libquadmath.0.dylib. The last field goes into the
+# configure message as is.
+
+libquadmath | LGPL-2.1-or-later | no runtime exception

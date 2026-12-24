@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Known LAPACK gate failures: linux-aarch64, OpenBLAS 0.3.34 Fortran baseline
+# built with LLVM Flang (the platform default, ADR 0011). The same list holds
+# for both widths. Format and matching: run_driver.cmake. Generated from a gate
+# run under qemu-aarch64-static and checked by a second run:
+# host clang + Flang 23.1.1 cross-compiling with tools/ci/aarch64_llvm_setup.sh,
+# run by tools/ci/lapack_aarch64_flang.sh with OPENBLAS_CORETYPE=NEOVERSEN1.
+#
+# QEMU ONLY: a LAPACK gate run on real arm64 hardware must confirm this list
+# before the first release. Under qemu the research measured
+# the same 9 failing runs per width (docs/findings/gfortran-vs-flang.md).
+#
+# *SYEVD_2STAGE / *HEEVD_2STAGE INFO 8 vs 10: the test's ILAENV2STAGE override
+#   doesn't reach the localized library (ADR 0006), so LWORK fails before
+#   LIWORK. Gate artefact, the same as on linux-x86_64.
+xeigtstc_se2 *** XERBLA was called from CHEEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstc_sep *** XERBLA was called from CHEEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstd_se2 *** XERBLA was called from DSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstd_sep *** XERBLA was called from DSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtsts_se2 *** XERBLA was called from SSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtsts_sep *** XERBLA was called from SSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstz_se2 *** XERBLA was called from ZHEEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstz_sep *** XERBLA was called from ZHEEVD_2STAGE with INFO = 8 instead of 10 ***
+#
+# xeigtstd_nep: 1 of 2016 DHS tests over threshold (test 11, inverse iteration
+#   |HX - XW|, ratio about 20.7 against 20), both widths, aarch64 only. Not
+#   seen on x86_64; probably FMA contraction, which aarch64 always has. Needs
+#   the hardware run to tell emulation from platform.
+xeigtstd_nep DHS: 1 out of 2016 tests failed to pass the threshold

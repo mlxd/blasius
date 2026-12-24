@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Per-platform defaults for the Shipped baseline's LAPACK flavour and Fortran
+# compiler (ADR 0006). ext/baseline/CMakeLists.txt
+# (BLASIUS_LAPACK_FLAVOUR, BLASIUS_FORTRAN_COMPILER) and tools/ci/baseline.py
+# (--lapack, --fortran-compiler) both default from this file.
+#
+# One line per platform:
+#
+#   <platform> <flavour> [<fortran compiler>]
+#
+# <platform> is <system>-<machine>, lower case, as CMake's
+# CMAKE_SYSTEM_NAME-CMAKE_SYSTEM_PROCESSOR and Python's
+# sys.platform-platform.machine() both give it: linux-x86_64, linux-aarch64,
+# darwin-arm64. <flavour> is C (C_LAPACK) or Fortran. <fortran compiler> is
+# gfortran or flang (LLVM Flang); it is the compiler a Fortran build uses when
+# none is chosen, whatever the default flavour.
+#
+# A platform not listed defaults to C, and to gfortran when Fortran is chosen.
+#
+# ADR 0011: Linux builds Fortran LAPACK with LLVM
+# Flang, for CMake, sdist and wheel builds alike. A missing or too old Flang is
+# a configure error, never a fallback: gfortran (BLASIUS_FORTRAN_COMPILER) and
+# C_LAPACK (BLASIUS_LAPACK_FLAVOUR) are chosen explicitly. darwin-arm64 stays
+# unlisted, so on C, until Fortran+Flang is measured on a Mac.
+# linux-aarch64 rests on qemu gate runs until a native arm64 run confirms
+# lapack/known_failures/linux-aarch64/.
+
+linux-x86_64 Fortran flang
+linux-aarch64 Fortran flang

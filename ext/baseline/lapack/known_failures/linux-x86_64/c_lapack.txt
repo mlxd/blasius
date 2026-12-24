@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Known LAPACK gate failures: linux-x86_64, OpenBLAS 0.3.34 C_LAPACK baseline.
+# The same list holds for both widths. Format and matching: run_driver.cmake.
+# Generated from a gate run and checked by a second run;
+# the gate fails only on a problem not listed here.
+#
+# crash: the f2c TMGLIB generators ?laghe/?lagsy call cdotc_/zdotc_ with a
+#   hidden result pointer, but the baseline's BLAS returns the complex by value,
+#   so the first complex test matrix reads stack garbage and the run dies at a
+#   varying point. Test tooling only: no computational routine calls those.
+# *SYEVD_2STAGE / *HEEVD_2STAGE INFO 8 vs 10: the test's ILAENV2STAGE override
+#   doesn't reach the localized library (ADR 0006), so LWORK fails before
+#   LIWORK. Gate artefact; same under the Fortran flavour.
+# *SYEVR_2STAGE INFO 18 vs 20, ?LATSQR / ?LASWLQ: C_LAPACK checks its
+#   arguments in a different order from the Fortran reference (wrong INFO for
+#   a call that is still rejected).
+# xeigtstc_gsv: one of 385 GSV results over threshold under C_LAPACK only.
+xeigtstc_csb crash
+xeigtstc_csg crash
+xeigtstc_gsv GSV: 1 out of 385 tests failed to pass the threshold
+xeigtstc_se2 crash
+xeigtstc_sep crash
+xeigtstd_se2 *** XERBLA was called from DSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstd_se2 *** XERBLA was called from DSYEVR_2STAGE with INFO = 18 instead of 20 ***
+xeigtstd_sep *** XERBLA was called from DSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtstd_sep *** XERBLA was called from DSYEVR_2STAGE with INFO = 18 instead of 20 ***
+xeigtsts_se2 *** XERBLA was called from SSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtsts_se2 *** XERBLA was called from SSYEVR_2STAGE with INFO = 18 instead of 20 ***
+xeigtsts_sep *** XERBLA was called from SSYEVD_2STAGE with INFO = 8 instead of 10 ***
+xeigtsts_sep *** XERBLA was called from SSYEVR_2STAGE with INFO = 18 instead of 20 ***
+xeigtstz_se2 crash
+xeigtstz_sep crash
+xeigtstz_zsb crash
+xeigtstz_zsg crash
+xlintstc_ctest crash
+xlintstd_dtest *** XERBLA was called from DLASWLQ with INFO = 4 instead of 10 ***
+xlintstd_dtest *** XERBLA was called from DLASWLQ with INFO = 4 instead of 6 ***
+xlintstd_dtest *** XERBLA was called from DLASWLQ with INFO = 4 instead of 8 ***
+xlintstd_dtest *** XERBLA was called from DLATSQR with INFO = 3 instead of 10 ***
+xlintstd_dtest *** XERBLA was called from DLATSQR with INFO = 3 instead of 4 ***
+xlintstd_dtest *** XERBLA was called from DLATSQR with INFO = 3 instead of 6 ***
+xlintstd_dtest *** XERBLA was called from DLATSQR with INFO = 3 instead of 8 ***
+xlintstrfc_ctest_rfp crash
+xlintstrfz_ztest_rfp crash
+xlintsts_stest *** XERBLA was called from SLASWLQ with INFO = 4 instead of 10 ***
+xlintsts_stest *** XERBLA was called from SLASWLQ with INFO = 4 instead of 6 ***
+xlintsts_stest *** XERBLA was called from SLASWLQ with INFO = 4 instead of 8 ***
+xlintsts_stest *** XERBLA was called from SLATSQR with INFO = 3 instead of 10 ***
+xlintsts_stest *** XERBLA was called from SLATSQR with INFO = 3 instead of 4 ***
+xlintsts_stest *** XERBLA was called from SLATSQR with INFO = 3 instead of 6 ***
+xlintsts_stest *** XERBLA was called from SLATSQR with INFO = 3 instead of 8 ***
+xlintstz_ztest crash
+xlintstzc_zctest crash
