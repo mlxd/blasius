@@ -1,0 +1,124 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+#
+# Cross toolchain for a Linux aarch64 Shipped baseline built with LLVM Flang
+# (the linux-aarch64 default, ADR 0011), from the host's LLVM: its clang and
+# flang with --target=aarch64-linux-gnu. Run once; the build then needs only the
+# toolchain file it prints. Binaries run under qemu-aarch64-static.
+#
+#   tools/ci/aarch64_llvm_setup.sh <dir> <llvm-project source>
+#
+# <llvm-project source> is the llvm-project source tree the host's flang was
+# built from (Apache-2.0 WITH LLVM-exception): the aarch64 Flang runtime must
+# match the compiler, so it is built from the same source. What a cross Flang
+# build needs beyond the host compilers (docs/findings/gfortran-vs-flang.md):
+#   1. a Debian trixie aarch64 sysroot (libc, libgcc, libstdc++), copied out of
+#      a debian:trixie-slim container;
+#   2. flang-rt (libflang_rt.runtime.a and the intrinsic modules) and the
+#      compiler-rt builtins for aarch64: Flang's link adds
+#      libclang_rt.builtins.a even with -rtlib=libgcc;
+#   3. a clang resource directory holding both, used through wrapper scripts
+#      (the nested OpenBLAS builds and the LAPACK gate's link step call the
+#      compilers directly), which also add -fuse-ld=lld for cross ld -r.
+# Everything lands in <dir>: sysroot/, resource/, bin/aarch64-{clang,clang++,
+# flang} and aarch64-llvm.cmake, all with absolute paths, so no environment is
+# needed afterwards. Host tools: clang, flang, ld.lld, llvm-ar, llvm-ranlib,
+# llvm-nm, llvm-objcopy, cmake, ninja, docker, qemu-aarch64-static. About 15
+# minutes on 8 cores; the intermediate build trees are removed at the end.
+set -eu
+[ $# -eq 2 ] || { echo "usage: $0 <dir> <llvm-project source>" >&2; exit 2; }
+mkdir -p "$1"
+D=$(cd "$1" && pwd)
+LLVM=$(cd "$2" && pwd)
+[ -d "$LLVM/flang-rt" ] || { echo "$LLVM has no flang-rt/: not an llvm-project source tree" >&2; exit 2; }
+HOST_RES=$(clang -print-resource-dir)
+JOBS=${BLASIUS_BASELINE_JOBS:-8}
+QEMU=$(command -v qemu-aarch64-static)
+ROOT=$D/sysroot RES=$D/resource BLD=$D/build
+TRIPLE=aarch64-linux-gnu
+
+echo "== sysroot (Debian trixie aarch64 cross packages)"
+mkdir -p "$ROOT"
+docker run --rm --network host --cpuset-cpus=0-7 -v "$ROOT":/out debian:trixie-slim bash -c '
+  set -e; export DEBIAN_FRONTEND=noninteractive; apt-get update -qq >/dev/null
+  apt-get install -y -qq --no-install-recommends libc6-dev-arm64-cross libgcc-14-dev-arm64-cross \
+      libstdc++-14-dev-arm64-cross >/dev/null
+  mkdir -p /out/usr/lib && cp -a /usr/aarch64-linux-gnu /out/usr/ && cp -a /usr/lib/gcc-cross /out/usr/lib/
+  chown -R '"$(id -u):$(id -g)"' /out'
+
+echo "== flang-rt and compiler-rt builtins for aarch64 (from $LLVM)"
+mkdir -p "$BLD"
+TC=$BLD/runtimes.toolchain.cmake
+cat > "$TC" <<EOF
+set(CMAKE_SYSTEM_NAME Linux)
+set(CMAKE_SYSTEM_PROCESSOR aarch64)
+set(CMAKE_SYSROOT $ROOT)
+set(CMAKE_C_COMPILER clang)
+set(CMAKE_CXX_COMPILER clang++)
+set(CMAKE_Fortran_COMPILER flang)
+set(CMAKE_C_COMPILER_TARGET $TRIPLE)
+set(CMAKE_CXX_COMPILER_TARGET $TRIPLE)
+set(CMAKE_Fortran_COMPILER_TARGET $TRIPLE)
+set(CMAKE_ASM_COMPILER_TARGET $TRIPLE)
+set(CMAKE_AR llvm-ar)
+set(CMAKE_RANLIB llvm-ranlib)
+set(CMAKE_EXE_LINKER_FLAGS_INIT -fuse-ld=lld)
+set(CMAKE_SHARED_LINKER_FLAGS_INIT -fuse-ld=lld)
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+EOF
+cmake -G Ninja -S "$LLVM/runtimes" -B "$BLD/flang-rt" -DCMAKE_TOOLCHAIN_FILE="$TC" \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_Fortran_COMPILER_WORKS=yes \
+    -DFLANG_RT_INCLUDE_TESTS=OFF -DLLVM_ENABLE_RUNTIMES=flang-rt \
+    -DLLVM_DEFAULT_TARGET_TRIPLE=$TRIPLE -DLLVM_INCLUDE_TESTS=OFF >/dev/null
+taskset -c 0-7 cmake --build "$BLD/flang-rt" -j"$JOBS"
+cmake -G Ninja -S "$LLVM/compiler-rt/lib/builtins" -B "$BLD/builtins" -DCMAKE_TOOLCHAIN_FILE="$TC" \
+    -DCMAKE_BUILD_TYPE=Release -DCOMPILER_RT_DEFAULT_TARGET_ONLY=ON \
+    -DCMAKE_C_COMPILER_WORKS=ON -DCMAKE_ASM_COMPILER_WORKS=ON >/dev/null
+taskset -c 0-7 cmake --build "$BLD/builtins" -j"$JOBS"
+
+echo "== resource directory"
+RT=$(find "$BLD/flang-rt" -name libflang_rt.runtime.a -path "*$TRIPLE*" | head -1)
+MODS=$(find "$BLD/flang-rt" -type d -path "*finclude/flang/$TRIPLE" | head -1)
+BUILTINS=$(find "$BLD/builtins" -name 'libclang_rt.builtins-aarch64.a' | head -1)
+[ -n "$RT" ] && [ -n "$MODS" ] && [ -n "$BUILTINS" ] || { echo "runtime build outputs not found" >&2; exit 1; }
+rm -rf "$RES"
+mkdir -p "$RES/lib/aarch64-unknown-linux-gnu" "$RES/finclude/flang"
+ln -s "$HOST_RES/include" "$RES/include"
+cp "$RT" "$RES/lib/aarch64-unknown-linux-gnu/libflang_rt.runtime.a"
+cp "$BUILTINS" "$RES/lib/aarch64-unknown-linux-gnu/libclang_rt.builtins.a"
+cp -r "$MODS" "$RES/finclude/flang/aarch64-unknown-linux-gnu"
+ln -s aarch64-unknown-linux-gnu "$RES/finclude/flang/$TRIPLE"
+
+echo "== wrappers and toolchain file"
+mkdir -p "$D/bin"
+for c in clang clang++ flang; do
+    cat > "$D/bin/aarch64-$c" <<EOF
+#!/bin/sh
+# Generated by tools/ci/aarch64_llvm_setup.sh: host $c for Linux aarch64.
+exec $(command -v $c) --target=$TRIPLE --sysroot="$ROOT" -resource-dir="$RES" -fuse-ld=lld "\$@"
+EOF
+    chmod +x "$D/bin/aarch64-$c"
+done
+cat > "$D/aarch64-llvm.cmake" <<EOF
+# Generated by tools/ci/aarch64_llvm_setup.sh: Linux aarch64 with the host's LLVM
+# (clang, flang) through the wrappers in $D/bin; binaries run under qemu.
+set(CMAKE_SYSTEM_NAME Linux)
+set(CMAKE_SYSTEM_PROCESSOR aarch64)
+set(CMAKE_SYSROOT $ROOT)
+set(CMAKE_C_COMPILER $D/bin/aarch64-clang)
+set(CMAKE_CXX_COMPILER $D/bin/aarch64-clang++)
+set(CMAKE_Fortran_COMPILER $D/bin/aarch64-flang)
+set(CMAKE_AR $(command -v llvm-ar))
+set(CMAKE_RANLIB $(command -v llvm-ranlib))
+set(CMAKE_NM $(command -v llvm-nm))
+set(CMAKE_OBJCOPY $(command -v llvm-objcopy))
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_CROSSCOMPILING_EMULATOR $QEMU -L $ROOT/usr/$TRIPLE)
+EOF
+rm -rf "$BLD"
+"$D/bin/aarch64-flang" --version | head -1
+echo "toolchain: -DCMAKE_TOOLCHAIN_FILE=$D/aarch64-llvm.cmake"

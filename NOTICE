@@ -1,0 +1,221 @@
+BLASius
+Copyright Lee James O'Riordan and The BLASius contributors
+
+BLASius is licensed under the Apache License, Version 2.0: see LICENSE (the
+same text is LICENSES/Apache-2.0.txt).
+
+BLASius builds and ships code from the third-party projects below. Each section
+names the project, its version, where it comes from, where it ends up, and its
+SPDX licence ID (the full licence text is LICENSES/<ID>.txt), then reproduces
+the project's own notice verbatim. Redistributing a BLASius binary that contains
+this code means carrying these notices with it; docs/LICENSING.md says which
+binaries contain what.
+
+==============================================================================
+OpenBLAS 0.3.34
+https://github.com/OpenMathLib/OpenBLAS (tarball and SHA-256 pinned in
+ext/baseline/openblas.pin)
+SPDX licence ID: BSD-3-Clause
+In: the Shipped baseline (libblasius_openblas_lp64, libblasius_openblas_ilp64),
+built from the pinned source with one line of its build files corrected, as
+OpenBLAS itself did later (ext/baseline/openblas_fixes.cmake).
+Notice: OpenBLAS LICENSE, verbatim.
+------------------------------------------------------------------------------
+Copyright (c) 2011-2014, The OpenBLAS Project
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   1. Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+
+   2. Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in
+      the documentation and/or other materials provided with the
+      distribution.
+   3. Neither the name of the OpenBLAS project nor the names of 
+      its contributors may be used to endorse or promote products 
+      derived from this software without specific prior written 
+      permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
+USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+==============================================================================
+Reference LAPACK
+https://github.com/Reference-LAPACK/lapack and https://www.netlib.org/lapack/
+Versions: the copy OpenBLAS 0.3.34 bundles as lapack-netlib (3.12 series), and
+Reference-LAPACK 3.12.1 (fetched at configure time, pinned in
+ext/ref-lapack.pin).
+SPDX licence ID: BSD-3-Clause-Open-MPI
+In: the Shipped baseline (OpenBLAS builds its LAPACK from lapack-netlib), the
+LAPACKE Adapter in libblasius, the CBLAS Adapter in libblasius (C++ generated
+from Reference-LAPACK 3.12.1's CBLAS), and
+include/ref_headers/cblas.h, a copy of the netlib CBLAS header the generated
+function tables are read from.
+Notice: LAPACK LICENSE, verbatim (identical in both copies).
+------------------------------------------------------------------------------
+Copyright (c) 1992-2023 The University of Tennessee and The University
+                        of Tennessee Research Foundation.  All rights
+                        reserved.
+Copyright (c) 2000-2023 The University of California Berkeley. All
+                        rights reserved.
+Copyright (c) 2006-2023 The University of Colorado Denver.  All rights
+                        reserved.
+
+$COPYRIGHT$
+
+Additional copyrights may follow
+
+$HEADER$
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+- Redistributions of source code must retain the above copyright
+  notice, this list of conditions and the following disclaimer.
+
+- Redistributions in binary form must reproduce the above copyright
+  notice, this list of conditions and the following disclaimer listed
+  in this license in the documentation and/or other materials
+  provided with the distribution.
+
+- Neither the name of the copyright holders nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+The copyright holders provide no reassurances that the source code
+provided does not infringe any patent, copyright, or any other
+intellectual property rights of third parties.  The copyright holders
+disclaim any liability to any recipient for claims brought against
+recipient by any third party for infringement of that parties
+intellectual property rights.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+==============================================================================
+LAPACKE, the C interface to LAPACK (Intel Corporation)
+Distributed with Reference LAPACK: https://www.netlib.org/lapack/lapacke.html
+Versions: Reference-LAPACK 3.12.1 (fetched at configure time, pinned in
+ext/ref-lapack.pin), and the copy in OpenBLAS 0.3.34's lapack-netlib.
+SPDX licence ID: BSD-3-Clause
+In: the LAPACKE Adapter compiled into libblasius, the Shipped baseline, and
+include/ref_headers/lapacke.h and clapack.h (copies of the LAPACKE headers).
+Notice: LAPACKE/LICENSE, verbatim (identical in both copies).
+------------------------------------------------------------------------------
+  Copyright (c) 2012, Intel Corp.
+  All rights reserved.
+
+  Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright notice,
+      this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in the
+      documentation and/or other materials provided with the distribution.
+    * Neither the name of Intel Corporation nor the names of its contributors
+      may be used to endorse or promote products derived from this software
+      without specific prior written permission.
+
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+  AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+  IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+  ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+  LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+  CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+  SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+  INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+  CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+  ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+  THE POSSIBILITY OF SUCH DAMAGE.
+==============================================================================
+GotoBLAS2 1.13 (BSD version), The University of Texas at Austin
+Originally distributed by the Texas Advanced Computing Center; OpenBLAS is
+based on it and carries its notice: https://github.com/OpenMathLib/OpenBLAS
+SPDX licence ID: BSD-2-Clause-Views
+In: the Shipped baseline, through OpenBLAS 0.3.34.
+Notice: OpenBLAS GotoBLAS_00License.txt, verbatim.
+------------------------------------------------------------------------------
+
+Copyright 2009, 2010 The University of Texas at Austin.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   1. Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+
+   2. Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in
+      the documentation and/or other materials provided with the
+      distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE UNIVERSITY OF TEXAS AT AUSTIN ``AS IS''
+AND ANY  EXPRESS OR IMPLIED  WARRANTIES, INCLUDING, BUT NOT  LIMITED TO,
+THE IMPLIED  WARRANTIES OF MERCHANTABILITY AND FITNESS  FOR A PARTICULAR
+PURPOSE ARE  DISCLAIMED.  IN NO EVENT  SHALL THE UNIVERSITY  OF TEXAS AT
+AUSTIN OR  CONTRIBUTORS BE LIABLE FOR ANY  DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+TO, PROCUREMENT OF  SUBSTITUTE GOODS OR SERVICES; LOSS  OF USE, DATA, OR
+PROFITS; OR BUSINESS  INTERRUPTION) HOWEVER CAUSED AND ON  ANY THEORY OF
+LIABILITY,  WHETHER IN  CONTRACT, STRICT  LIABILITY, OR  TORT (INCLUDING
+NEGLIGENCE  OR OTHERWISE)  ARISING IN  ANY WAY  OUT OF  THE USE  OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+The views and conclusions contained in the software and documentation
+are those of the authors and should not be interpreted as representing
+official policies, either expressed or implied, of The University of
+Texas at Austin.
+==============================================================================
+LLVM Flang runtime (flang-rt), part of the LLVM Project
+https://github.com/llvm/llvm-project (flang-rt/), shipped with the LLVM Flang
+compiler that builds the baseline; no version is pinned for source builds
+SPDX licence ID: Apache-2.0 WITH LLVM-exception
+In: the Shipped baseline when its LAPACK is Fortran built with LLVM Flang, the
+default on Linux (ADR 0011). The compiler links its runtime statically into
+libblasius_openblas_lp64 and libblasius_openblas_ilp64, so they embed
+flang-rt object code. The LLVM exception below lets that embedded object code
+be redistributed without the Apache-2.0 notice conditions (Sections 4(a), 4(b)
+and 4(d)); it is listed here as an acknowledgement. The full licence is
+flang-rt/LICENSE.TXT in llvm-project (copied, from llvm-project 23.1.5, to
+ext/baseline/licenses/flang-rt-LICENSE.TXT and installed with a Flang-built
+baseline); the Apache-2.0 text is LICENSES/Apache-2.0.txt.
+Notice: the LLVM exception from flang-rt/LICENSE.TXT, verbatim.
+------------------------------------------------------------------------------
+---- LLVM Exceptions to the Apache 2.0 License ----
+
+As an exception, if, as a result of your compiling your source code, portions
+of this Software are embedded into an Object form of such source code, you
+may redistribute such embedded portions in such Object form without complying
+with the conditions of Sections 4(a), 4(b) and 4(d) of the License.
+
+In addition, if you combine or link compiled forms of this Software with
+software that is licensed under the GPLv2 ("Combined Software") and if a
+court of competent jurisdiction determines that the patent provision (Section
+3), the indemnity provision (Section 9) or other Section of the License
+conflicts with the conditions of the GPLv2, you may retroactively and
+prospectively choose to deem waived or otherwise exclude such Section(s) of
+the License, but only in their entirety and only with respect to the Combined
+Software.

@@ -10,11 +10,11 @@
 #include "lapacke_config.h"
 #endif
 
-#include "lapacke_mangling.h"
-
 #include <inttypes.h>
 #include <stdarg.h>
 #include <stdlib.h>
+
+#include "lapacke_mangling.h"
 
 /* It seems all current Fortran compilers put strlen at end.
  *  Some historical compilers put strlen after the str argument

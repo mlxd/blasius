@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# Pinned Reference-LAPACK release, for its C interfaces (LAPACKE and CBLAS) and
+# the names of its Fortran BLAS and LAPACK routines: key=value, one per line. Read by
+# cmake/BlasiusRefLapack.cmake and tools/ref_lapack.py. After a bump, rerun
+# tools/gen_lapacke_adapter.py, tools/gen_cblas_adapter.py and
+# tools/gen_fortran_names.py (docs/DEVELOPMENT.md, "Fortran Adapters").
+version=v3.12.1
+url=https://github.com/Reference-LAPACK/lapack/archive/refs/tags/v3.12.1.tar.gz
+sha256=2ca6407a001a474d4d4d35f3a61550156050c48016d949f0da0529c0aa052422

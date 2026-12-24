@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The one BLASius option of the meson wrapper (meson.build). Everything else is
+# a CMake cache entry, passed through here: for example, from a parent project,
+#   meson setup build -Dblasius:cmake_args=-DBLASIUS_BASELINE_DIR=/path/lib/blasius
+option('cmake_args', type: 'array', value: [],
+       description: 'Extra arguments for the BLASius CMake configure (-D<VAR>=<value> ...)')

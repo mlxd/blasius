@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+# Pinned developer tooling for the local lint harness (clang-format,
+# clang-tidy, reuse) and the Python wheel build and checks (see
+# docs/DEVELOPMENT.md).
+# Install with: /usr/bin/python3 tools/ci/bootstrap.py
+clang-tidy==23.1.4
+clang-format==23.1.5
+reuse==6.3.0
+# The libclang path of the public C header generator (tools/gen_c_headers.py).
+libclang==18.1.1
+scikit-build-core==1.1.2
+nanobind==3.1.0
+# The threadpoolctl controller checks (tests/python/threadpoolctl_versions.txt lists every
+# version they run against; each is fetched into its own directory, this is the latest).
+threadpoolctl==3.8.0
+# Python unit tests (pytest only).
+pytest==9.2.0
+# Wheels and sdist (tests/wheels, the `wheels` preset; docs/WHEELS.md).
+build==1.6.1
+cibuildwheel==4.3.5
+auditwheel==6.8.2
+# meson Consumers of an installed BLASius (tests/consumers/meson) and of the blasius wheel
+# (tests/wheels/meson_consumer, through meson-python); pkg-config is the system pkgconf.
+meson==1.12.1
+ninja==1.13.2
+meson-python==0.22.1
+# Documentation toolchain, also read directly by Read the Docs.
+-r ../../docs/requirements.txt

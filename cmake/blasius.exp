@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+# Mach-O export list for libblasius (see blasius.map). Names carry the
+# leading underscore.
+_blasius_*

@@ -1,5 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
 ---
-# CF 14 compatible rules only
+# clang-format 23.1 (pinned in tools/ci/requirements-dev.txt). Every option is
+# written in the spelling `clang-format --dump-config` prints, so none is a
+# deprecated alias. The lint.format CTest test (cmake/Lint.cmake) checks the
+# tree against this file; .clang-format-ignore lists what it leaves alone.
 
 # Generic definitions
 Language: Cpp
@@ -7,56 +11,99 @@ BasedOnStyle: LLVM
 PointerAlignment: Left
 IndentWidth: 4
 TabWidth: 4
+UseTab: Never
 Standard: Latest
+LineEnding: LF
+InsertNewlineAtEOF: true
+
+# A clang-tidy NOLINT comment keeps its check list and reason on one line
+# (DEVELOPMENT.md, clang-tidy), so it is never reflowed.
+CommentPragmas: '^ (IWYU pragma:|NOLINT)'
 
 # Identify common pointer style, and use throughout.
 DerivePointerAlignment: false
 
-AlignAfterOpenBracket: Align
+AlignAfterOpenBracket: true
 
 # For AOS/multi-dim array structures, align assignment values
 AlignArrayOfStructures: Left
 
-# Ensure ease of readabiility through appropriate alignments
-AlignConsecutiveAssignments: None
-AlignConsecutiveBitFields: AcrossEmptyLines
-AlignConsecutiveMacros: AcrossEmptyLines
+# Ensure ease of readability through appropriate alignments
+AlignConsecutiveAssignments:
+  Enabled: false
+AlignConsecutiveBitFields:
+  Enabled: true
+  AcrossEmptyLines: true
+AlignConsecutiveMacros:
+  Enabled: true
+  AcrossEmptyLines: true
 AlignEscapedNewlines: Left
-AlignOperands: false
-AlignTrailingComments: true
+AlignOperands: DontAlign
+AlignTrailingComments:
+  Kind: Always
 
 # Allow single-line definitions and contracted definitions
 AllowShortBlocksOnASingleLine: Always
 AllowShortCaseLabelsOnASingleLine: true
-AllowShortFunctionsOnASingleLine: All
+AllowShortFunctionsOnASingleLine:
+  Empty: true
+  Inline: true
+  Other: true
 AllowShortIfStatementsOnASingleLine: WithoutElse
 AllowShortLambdasOnASingleLine: All
 
 # Add appropriate line-breaks and spacing
-AlwaysBreakTemplateDeclarations: true
+BreakTemplateDeclarations: Yes
 BitFieldColonSpacing: Both
 BreakBeforeBraces: Attach
-BreakBeforeConceptDeclarations: true
+BreakBeforeConceptDeclarations: Always
 BreakConstructorInitializers: AfterColon
 BreakInheritanceList: AfterComma
 BreakStringLiterals: true
 
+# Attributes stay on the line they annotate: `[[nodiscard]] int f();`, never
+# `[[nodiscard]]` on a line of its own.
+BreakAfterAttributes: Never
+
+# A requires clause goes on its own line after the template head, indented one
+# level, as in include/blasius/blasius.hpp:
+#   template <class F>
+#       requires std::is_invocable_v<F&, const log_record&>
+#   [[nodiscard]] inline expected<status, status> set_log_sink(F&& fn);
+RequiresClausePosition: OwnLine
+IndentRequiresClause: true
+
 # Match Python code column limit
 ColumnLimit: 140
-Cpp11BracedListStyle: true
+Cpp11BracedListStyle: AlignFirstComment
 
 FixNamespaceComments: true
 
-# Include structure rules for ordering. 
-# System, then user-defined system, then local.
+# Blank lines: at most one in a row; drop them at the end of a file, keep them
+# at the start of a file or block.
+MaxEmptyLinesToKeep: 1
+KeepEmptyLines:
+  AtEndOfFile: false
+  AtStartOfBlock: true
+  AtStartOfFile: true
+
+# Include structure rules for ordering. After the main header, three groups:
+# system and third-party headers (<vector>, <dlfcn.h>, <catch2/...>), then the
+# project's public headers (<blasius/...>), then local "..." headers. The first
+# matching regex wins, so <blasius/ comes before the catch-all <.
+#
+# Regroup sorts every run of #include lines separated only by blank lines as
+# one block. An X-macro or generated .inc include depends on what comes before
+# it, so it must not share a block with headers: put a comment (or any other
+# line) right above it, as src/compat/override.c does.
 IncludeBlocks: Regroup
 IncludeCategories:
-  - Regex:           '<[[:alnum:]]+?\.*>'
-    Priority:        3
-  - Regex:           '<[[:alnum:]].+(hpp|hh|h|cuh)>'
-    Priority:        2
-  - Regex:           '\"[[:alnum:]].+(hpp|hh|h|cuh)\"'
-    Priority:        1
+  - Regex: '^<blasius/'
+    Priority: 2
+  - Regex: '^<'
+    Priority: 1
+  - Regex: '^"'
+    Priority: 3
 
 IndentCaseLabels: true
 IndentPPDirectives: None
@@ -71,12 +118,10 @@ QualifierAlignment: Left
 ReferenceAlignment: Left
 
 # Sorting rules
-SortIncludes: true
-#SortIncludesOptions: "CaseInsensitive"
-SortUsingDeclarations: true
+SortIncludes:
+  Enabled: true
+SortUsingDeclarations: LexicographicNumeric
 
 SpaceAfterLogicalNot: false
 SpaceBeforeAssignmentOperators: true
-
-UseTab: Never
 ...

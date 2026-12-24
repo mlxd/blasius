@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# pkg-config file for BLASius::blasius, written by cmake/BLASiusPkgConfig.cmake.
+prefix=@PC_PREFIX@
+libdir=@PC_LIBDIR@
+includedir=@PC_INCLUDEDIR@
+# The objcopy --redefine-syms map that moves a stock-header object onto the prefixed names.
+redirect_syms=${libdir}/cmake/BLASius/blasius-redirect.syms
+# The Fortran modules, as source: compile blasius_config.f90, then blasius.f90.
+fortrandir=@PC_FORTRANDIR@
+
+Name: blasius
+Description: BLAS and LAPACK dynamic dispatch: prefixed CBLAS/LAPACKE names, provider chosen at run time
+Version: @PROJECT_VERSION@
+Cflags: -I${includedir}@PC_CFLAGS_EXTRA@
+Libs: -L${libdir} -lblasius
+@PC_LIBS_PRIVATE_LINE@

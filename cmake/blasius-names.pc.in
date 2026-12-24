@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# pkg-config file for @PC_TARGET@, one of the standard-name libraries, written by
+# cmake/BLASiusPkgConfig.cmake. The include directory and libblasius come from Requires.
+prefix=@PC_PREFIX@
+libdir=@PC_LIBDIR@
+
+Name: @PC_NAME@
+Description: BLASius @PC_DESCRIPTION@
+Version: @PROJECT_VERSION@
+Requires: blasius = @PROJECT_VERSION@
+Libs: -L${libdir} -l@PC_LIBRARY@
