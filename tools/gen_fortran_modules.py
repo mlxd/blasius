@@ -1,0 +1,1076 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Generate the Fortran modules a Consumer compiles, under DIR/src/fortran/generated/:
+
+  blasius_config.f90  constants, Provider choice and Swap, threads, one Slot's state.
+  blasius.f90         gemm, gesv and other calls on whole arrays, over the C names, and everything
+                      of blasius_config.
+  blasius_lp64.f90    an explicit interface to every Fortran name, 32-bit integers: dgemm, dgesv.
+  blasius_ilp64.f90   the same with 64-bit integers.
+
+What each part is read from, so that nothing is typed twice:
+
+  constants, types and prototypes  the generated C headers (HEADERS), and blasius.h
+  C prototypes of BLAS and LAPACK  cblas_functions.inc and lapacke_functions.inc
+  CBLAS's own enumerators          include/ref_headers/cblas.h
+  the routines of the two widths   the table of gen_fortran_names.py, whose sources in
+                                   Reference-LAPACK give each argument's type
+
+A function of the C headers gets its Fortran form from its parameter types. One of a shape this
+script does not know, and that LEFT_OUT does not name, fails the generation, so a new function
+is never dropped in silence. Which routines have a whole-array form is OPS, below.
+
+The two C tables are read from DIR, where their generators wrote them. --without-names leaves out the
+two width modules, the only ones that need Reference-LAPACK.
+
+Standard Fortran 2018, lines of at most 132 characters. Output is deterministic.
+
+Usage: python3 tools/gen_fortran_modules.py --out DIR [--ref-lapack DIR | --without-names]
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+import textwrap
+from pathlib import Path
+from typing import NamedTuple
+
+# No __pycache__ beside the tools: the import is only for the shared readers.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gen_fortran_names as names  # noqa: E402
+import generated_tree  # noqa: E402
+import ref_lapack  # noqa: E402
+from gen_fortran_names import GenError  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+INC = ROOT / "include" / "blasius"
+TABLES = Path("include/blasius")
+OUT = Path("src/fortran/generated")
+MODULES = ("blasius_config", "blasius", "blasius_lp64", "blasius_ilp64")
+
+# The licence tag is split so `reuse lint` reads only this file's own tag.
+SPDX = "! SPDX-" "License-Identifier: Apache-2.0\n"
+WIDTH = 120
+
+# The generated C headers whose constants and functions the configuration module has. Sparse is not
+# among them: the modules cover the dense Surface.
+HEADERS = ("blasius_status", "blasius_width", "blasius_provider_spec", "blasius_config", "blasius_runtime", "blasius_lapack_info")
+
+# Functions with no Fortran form, and why. The C interface serves a program that needs one.
+_POINTER = "hands out a C function pointer"
+_REPORT = "fills a C array of structs"
+LEFT_OUT = {
+    "blasius_provider_spec_parse": "every procedure takes a Provider spec as text",
+    "blasius_provider_spec_format": "every procedure takes a Provider spec as text",
+    "blasius_set_log_sink": "takes a C callback",
+    "blasius_default_log_sink": "takes a C callback",
+    "blasius_lookup": _POINTER, "blasius_lookup_raw": _POINTER, "blasius_lookup_named": _POINTER,
+    "blasius_get_coverage": _REPORT, "blasius_get_route": _REPORT, "blasius_get_bypasses": _REPORT,
+    "blasius_scan_bypasses": _REPORT,
+    "blasius_explain": _REPORT, "blasius_load_all": _REPORT, "blasius_get_build_info": _REPORT,
+    "blasius_register_provider": "takes a C symbol table",
+}
+# Functions whose status is the answer to a question, not the outcome of the call.
+ANSWERS = {"blasius_lapack_info_status"}
+# Not BLASIUS_STATUS_OK, and not a failure either (blasius_status.h).
+NOT_ERRORS = ("BLASIUS_STATUS_OK", "BLASIUS_STATUS_SHADOWED", "BLASIUS_STATUS_SWAPPED_WITH_BYPASS")
+
+
+# ------------------------------------------------------------------ Fortran text
+
+
+def wrap(line: str) -> str:
+    """One statement, continued with `&` after a comma where it would pass WIDTH."""
+    indent = re.match(r" *", line)[0]
+    out = []
+    while len(line) > WIDTH:
+        cut = line.rfind(", ", len(indent) + 8, WIDTH)
+        if cut < 0:
+            raise GenError(f"no place to break: {line}")
+        out.append(line[:cut + 2] + "&")
+        line = indent + "    " + line[cut + 2:]
+    return "\n".join([*out, line]) + "\n"
+
+
+def comment(text: str, indent: str = "") -> str:
+    """A comment block, one `!` paragraph per paragraph of `text`."""
+    out = ""
+    for i, para in enumerate(text.split("\n\n")):
+        out += f"{indent}!\n" if i else ""
+        out += "".join(f"{indent}! {line}\n" for line in textwrap.wrap(" ".join(para.split()), 98 - len(indent)))
+    return out
+
+
+def banner(module: str, text: str, source: str) -> str:
+    return (SPDX + comment(text) + "!\n"
+            + comment(f"GENERATED by tools/gen_fortran_modules.py from {source}. Do not edit; regenerate instead.")
+            + f"module {module}\n")
+
+
+# ------------------------------------------------------------------ the C headers
+
+
+class Constant(NamedTuple):
+    name: str
+    value: int
+
+
+class Function(NamedTuple):
+    name: str
+    returns: str
+    params: list[tuple[str, str]]  # (C type, name)
+    doc: str
+
+
+def plain(doc: str) -> str:
+    """A doc comment's first paragraph as plain text."""
+    text = re.sub(r"^\s*/\*\*<?|\*/\s*$", "", doc.strip())
+    text = "\n".join(re.sub(r"^\s*\* ?", "", line) for line in text.splitlines()).replace("@brief", "").strip()
+    text = " ".join(re.split(r"\n\s*\n|\n@", text)[0].split())
+    return re.sub(r"::(?=\w)|`", "", text)
+
+
+COMMENT = r"/\*\*(?:[^*]|\*(?!/))*\*/"
+
+
+def c_half(stem: str) -> str:
+    """The declarations a C compiler reads: a generated header's part for C, or all of blasius.h."""
+    text = (INC / f"{stem}.h").read_text()
+    return text.split("\n#else\n", 1)[1] if stem != "blasius" else text
+
+
+def constants(stem: str) -> list[tuple[str, list[Constant]]]:
+    """The enumerators, per enum: (the enum's doc, its constants)."""
+    out = []
+    for doc, body in re.findall(rf"(?:({COMMENT})\s*)?(?:typedef )?enum\s*\w*\s*{{(.*?)}}\s*\w*;", c_half(stem), re.S):
+        body = re.sub(COMMENT, "", body)
+        rows = [Constant(name, int(value, 0)) for name, value in re.findall(r"\b(BLASIUS_\w+)\s*=\s*(-?\w+)", body)]
+        if len(rows) != body.count("="):
+            raise GenError(f"{stem}.h: an enum was not read whole:\n{body}")
+        out.append((plain(doc), rows))
+    return out
+
+
+def enum_types() -> set[str]:
+    return {n for s in HEADERS for n in re.findall(r"typedef enum (\w+)", c_half(s))}
+
+
+def functions(stem: str) -> list[Function]:
+    out = []
+    for doc, returns, name, params in re.findall(rf"(?:({COMMENT})\s*)?BLASIUS_API ([\w ]+\*?)\s*\b(blasius_\w+)\(([^;]*)\);", c_half(stem)):
+        rows = []
+        for p in [] if params.strip() == "void" else names_split(params):
+            m = re.fullmatch(r"(.*?)(\w+)", " ".join(p.split()))
+            rows.append((m[1].strip(), m[2]) if m and m[1] else (" ".join(p.split()), ""))
+        out.append(Function(name, returns.strip(), rows, plain(doc)))
+    return out
+
+
+def names_split(text: str) -> list[str]:
+    """`text` split at its top-level commas."""
+    out, depth = [""], 0
+    for ch in text:
+        depth += (ch == "(") - (ch == ")")
+        if ch == "," and depth == 0:
+            out.append("")
+        else:
+            out[-1] += ch
+    return [s.strip() for s in out]
+
+
+def struct_fields(stem: str, name: str) -> list[tuple[str, str, str]]:
+    """(C type, field, doc) of a struct, in order."""
+    m = re.search(rf"typedef struct {name} {{(.*?)}} {name};", c_half(stem), re.S)
+    if not m:
+        raise GenError(f"{stem}.h: no struct {name}")
+    fields = [(" ".join(t.split()), f, plain(before or after)) for before, t, f, after in
+              re.findall(rf"(?:({COMMENT})\s*)?((?:const )?\w+\s?\*?)\s*(\w+);[ \t]*({COMMENT.replace('/**', '/**<', 1)})?", m[1])]
+    if len(fields) != re.sub(COMMENT, "", m[1]).count(";"):
+        raise GenError(f"{stem}.h: struct {name} was not read whole")
+    return fields
+
+
+# ------------------------------------------------------------------ blasius_config
+
+CONFIG_DOC = """\
+Module blasius_config: which library serves BLAS and LAPACK, and how, from Fortran.
+
+call blasius_set_provider(BLASIUS_DENSE_ALL, "mkl")
+
+Before a Slot's first use this is configuration; later it is a Swap, which C and Fortran callers see
+alike. A Provider spec is the text that the environment variables and blasius.toml take
+("openblas", "/opt/lib/libblas.so,threading=serial").
+
+Errors: every subroutine has an optional last argument stat, which receives a BLASIUS_STATUS_
+constant. Without it a failure is an `error stop` that names the call and the status.
+BLASIUS_STATUS_SHADOWED and BLASIUS_STATUS_SWAPPED_WITH_BYPASS are not failures.
+
+Integers are of default kind, so the module follows the compiler options of the program it is
+compiled with. An argument that names a choice takes the constants of that choice."""
+
+CONFIG_USE = """\
+  use, intrinsic :: iso_c_binding, only: c_associated, c_char, c_f_pointer, c_int, c_int64_t, c_loc, c_null_char, &
+    c_null_ptr, c_ptr, c_size_t
+"""
+
+# Before the procedures that call it: gfortran 11 to 14 crash on a call above the definition of a function.
+CONFIG_TEXT = """\
+  ! The text at a C address; empty for a null one.
+  function fortran_text(at) result(text)
+    type(c_ptr), intent(in) :: at
+    character(len=:), allocatable :: text
+    character(kind=c_char), pointer :: chars(:)
+    integer :: i, length
+
+    length = 0
+    if (c_associated(at)) length = int(c_strlen(at))
+    allocate (character(len=length) :: text)
+    if (length == 0) return
+    call c_f_pointer(at, chars, [length])
+    do i = 1, length
+      text(i:i) = chars(i)
+    end do
+  end function fortran_text
+
+"""
+
+CONFIG_HELPERS = """\
+  ! A failure, reported to the caller or, when it does not ask, by ending the program.
+  subroutine finish(name, status, stat)
+    character(len=*), intent(in) :: name
+    integer(c_int), intent(in) :: status
+    integer, intent(out), optional :: stat
+
+    if (present(stat)) then
+      stat = int(status)
+    else if (all(int(status) /= not_errors)) then
+      error stop name//": "//blasius_status_string(int(status))
+    end if
+  end subroutine finish
+
+  ! Words as C strings, one per column, and the address of each. Trailing blanks are not part of a word.
+  subroutine c_words(words, chars, at)
+    character(len=*), intent(in) :: words(:)
+    character(kind=c_char), intent(out), target :: chars(:, :)
+    type(c_ptr), intent(out) :: at(:)
+    integer :: i, j
+
+    chars = c_null_char
+    do j = 1, size(words)
+      do i = 1, len_trim(words(j))
+        chars(i, j) = words(j)(i:i)
+      end do
+      at(j) = c_loc(chars(1, j))
+    end do
+  end subroutine c_words
+
+"""
+
+SPEC = "const blasius_provider_spec*"
+TEXT = "const char*"
+WORDS = "const char* const*"
+
+
+def c_interface(name: str, symbol: str, returns: str, params: list[tuple[str, str]], indent: str = "    ") -> str:
+    """A bind(c) interface body; `params` as (Fortran declaration, name)."""
+    head = f"({', '.join(n for _d, n in params)}) bind(c, name=\"{symbol}\")"
+    kinds = sorted(set(re.findall(r"\bc_\w+\b", " ".join([returns, *(d for d, _n in params)]))) - {"c_provider_spec"})
+    if any("c_provider_spec" in d for d, _n in params):
+        kinds.append("c_provider_spec")
+    out = wrap(f"{indent}function {name}{head} result(answer)")
+    out += wrap(f"{indent}  import :: {', '.join(kinds)}")
+    for decl, n in params:
+        out += wrap(f"{indent}  {decl.replace('@', n)}" if "@" in decl else f"{indent}  {decl} :: {n}")
+    return out + f"{indent}  {returns} :: answer\n{indent}end function {name}\n"
+
+
+def config_procedure(f: Function, enums: set[str]) -> tuple[str, str]:
+    """(the interface to the C function, the public procedure) of one function."""
+    c = f.name.replace("blasius_", "c_", 1)
+    ints = {"int", "unsigned", *enums}
+    c_params, args, decls, before, call = [], [], [], [], []
+    params, i = f.params, 0
+    while i < len(params):
+        kind, name = params[i]
+        if kind in ints or kind == "int64_t":
+            c_kind = "c_int64_t" if kind == "int64_t" else "c_int"
+            c_params.append((f"integer({c_kind}), value", name))
+            args.append(name)
+            decls.append(f"integer, intent(in) :: {name}")
+            call.append(f"int({name}, {c_kind})")
+        elif kind == SPEC:
+            c_params.append(("type(c_provider_spec), intent(in)", name))
+            args.append(name)
+            decls += [f"character(len=*), intent(in) :: {name}", "type(c_provider_spec) :: parsed",
+                      f"character(kind=c_char), target :: storage(len({name}) + 1)"]
+            before = [f"status = c_provider_spec_parse(trim({name})//c_null_char, parsed, c_loc(storage), "
+                      "size(storage, kind=c_size_t), c_null_ptr)"]
+            call.append("parsed")
+        elif kind == TEXT:
+            c_params.append(("character(kind=c_char), intent(in) :: @(*)", name))
+            args.append(name)
+            decls.append(f"character(len=*), intent(in) :: {name}")
+            call.append(f"trim({name})//c_null_char")
+        elif kind == WORDS and i + 1 < len(params) and params[i + 1] == ("size_t", "n"):
+            c_params += [("type(c_ptr), intent(in) :: @(*)", name), ("integer(c_size_t), value", "n")]
+            args.append(name)
+            decls += [f"character(len=*), intent(in) :: {name}(:)",
+                      f"character(kind=c_char), target :: chars(len({name}) + 1, size({name}))",
+                      f"type(c_ptr) :: at(size({name}))"]
+            before = [f"call c_words({name}, chars, at)"]
+            call += ["at", "size(at, kind=c_size_t)"]
+            i += 1
+        else:
+            raise GenError(f"{f.name}: no Fortran form for the parameter `{kind} {name}`; add a rule, or name it in LEFT_OUT")
+        i += 1
+
+    doc = comment(f.doc, "  ")
+    asks = f.returns != "blasius_status" or f.name in ANSWERS
+    body = "".join(wrap(f"    {d}") for d in decls)
+    if asks:
+        if before:
+            raise GenError(f"{f.name}: a function with a text or list argument has no rule")
+        called = f"{c}({', '.join(call)})"
+        if f.returns == TEXT:
+            returns, result, value = "type(c_ptr)", "character(len=:), allocatable", f"fortran_text({called})"
+        elif f.returns in ints:
+            returns, result, value = "integer(c_int)", "integer", f"int({called})"
+        else:
+            raise GenError(f"{f.name}: no Fortran form for the result `{f.returns}`; add a rule, or name it in LEFT_OUT")
+        text = doc + wrap(f"  function {f.name}({', '.join(args)}) result(answer)") + body
+        text += f"    {result} :: answer\n\n" + wrap(f"    answer = {value}") + f"  end function {f.name}\n\n"
+        return c_interface(c, f.name, returns, c_params), text
+
+    text = doc + wrap(f"  subroutine {f.name}({', '.join([*args, 'stat'])})") + body
+    text += "    integer, intent(out), optional :: stat\n    integer(c_int) :: status\n\n"
+    text += "".join(wrap(f"    {b}") for b in before)
+    guard = "if (status == BLASIUS_STATUS_OK) " if any("parsed" in d for d in decls) else ""
+    text += wrap(f"    {guard}status = {c}({', '.join(call)})")
+    text += f"    call finish(\"{f.name}\", status, stat)\n  end subroutine {f.name}\n\n"
+    return c_interface(c, f.name, "integer(c_int)", c_params), text
+
+
+def c_component(kind: str, enums: set[str]) -> str:
+    """A struct field's type as a bind(c) component."""
+    if kind == TEXT:
+        return "type(c_ptr)"
+    if kind == "int" or kind in enums:
+        return "integer(c_int)"
+    if kind == "uint64_t":
+        return "integer(c_int64_t)"
+    if kind.startswith("blasius_"):
+        return f"type({kind.replace('blasius_', 'c_', 1)})"
+    raise GenError(f"no Fortran component for the C type `{kind}`")
+
+
+def c_struct(stem: str, name: str, enums: set[str]) -> str:
+    c = name.replace("blasius_", "c_", 1)
+    out = f"  type, bind(c) :: {c}\n"
+    for kind, field, _doc in struct_fields(stem, name):
+        start = {"type(c_ptr)": " = c_null_ptr"}.get(t := c_component(kind, enums), "" if t.startswith("type") else " = 0")
+        out += f"    {t} :: {field}{start}\n"
+    return out + f"  end type {c}\n\n"
+
+
+def slot_info(enums: set[str]) -> tuple[str, str, str]:
+    """blasius_get_slot_info: (the types, the interface, the procedure). C strings become
+    allocatable text, so the buffer the C call wants stays inside."""
+    stem, info, report = "blasius_runtime", "blasius_slot_info", "blasius_isolation_report"
+    types = c_struct(stem, report, enums) + c_struct(stem, info, enums)
+    copies = ""
+
+    def public_type(name: str, path: str) -> str:
+        nonlocal copies
+        out = f"  type, public :: {name}\n"
+        for kind, field, doc in struct_fields(stem, name):
+            c = c_component(kind, enums)
+            out += comment(doc.replace("NULL", "empty"), "    ")
+            if c == "type(c_ptr)":
+                out += f"    character(len=:), allocatable :: {field}\n"
+                copies += f"    info%{path}{field} = fortran_text(raw%{path}{field})\n"
+            elif c.startswith("type"):
+                out += f"    type({kind}) :: {field}\n"
+            else:
+                out += f"    integer{'(c_int64_t)' if 'int64' in c else ''} :: {field} = 0\n"
+                value = f"raw%{path}{field}"
+                copies += f"    info%{path}{field} = {value if 'int64' in c else f'int({value})'}\n"
+        return out + f"  end type {name}\n\n"
+
+    types += comment("The parts of a provider's first prepare.", "  ") + public_type(report, "isolation%")
+    types += comment("One Slot, as blasius_get_slot_info reports it. Text is empty where there is none.", "  ")
+    types += public_type(info, "")
+    interface = c_interface("c_get_slot_info", "blasius_get_slot_info", "integer(c_int)", [
+        ("integer(c_int), value", "slot"), ("type(c_ptr), value", "info"), ("type(c_ptr), value", "buffer"),
+        ("integer(c_size_t), value", "capacity"), ("integer(c_size_t), intent(out)", "needed")])
+    procedure = """\
+  ! Report one Slot: its Active provider, Swaps and last failure. It opens nothing.
+  subroutine blasius_get_slot_info(slot, info, stat)
+    integer, intent(in) :: slot
+    type(blasius_slot_info), intent(out) :: info
+    integer, intent(out), optional :: stat
+    type(c_slot_info), target :: raw
+    character(kind=c_char), allocatable, target :: buffer(:)
+    integer(c_size_t) :: needed
+    integer(c_int) :: status
+
+    needed = 1024
+    do
+      if (allocated(buffer)) deallocate (buffer)
+      allocate (buffer(needed))
+      status = c_get_slot_info(int(slot, c_int), c_loc(raw), c_loc(buffer), size(buffer, kind=c_size_t), needed)
+      if (status /= BLASIUS_STATUS_BUFFER_TOO_SMALL) exit
+    end do
+""" + copies + """\
+    call finish("blasius_get_slot_info", status, stat)
+  end subroutine blasius_get_slot_info
+
+"""
+    return types, interface, procedure
+
+
+def config_module() -> tuple[str, list[str]]:
+    """The text of blasius_config.f90, and its public names."""
+    enums = enum_types()
+    consts, public = "", []
+    for stem in HEADERS:
+        for doc, rows in constants(stem):
+            consts += "\n" + (comment(doc, "  ") if doc else "")
+            for c in rows:
+                consts += f"  integer, parameter, public :: {c.name} = {c.value}\n"
+                public.append(c.name)
+    if missing := set(NOT_ERRORS) - set(public):
+        raise GenError(f"NOT_ERRORS names no constant: {sorted(missing)}")
+
+    types, interfaces, procedures = slot_info(enums)
+    public += ["blasius_slot_info", "blasius_isolation_report", "blasius_get_slot_info"]
+    offered = ["blasius_get_slot_info"]
+    found = [f for stem in (*HEADERS, "blasius") for f in functions(stem)]
+    if unknown := set(LEFT_OUT) - {f.name for f in found}:
+        raise GenError(f"LEFT_OUT names no function of the headers: {sorted(unknown)}")
+    for f in found:
+        if f.name in LEFT_OUT or f.name in offered:
+            continue
+        interface, text = config_procedure(f, enums)
+        interfaces += interface
+        procedures += text
+        offered.append(f.name)
+        public.append(f.name)
+    if len({p.lower() for p in public}) != len(public):
+        raise GenError("two public names of blasius_config differ in case only")
+
+    interfaces += c_interface("c_provider_spec_parse", "blasius_provider_spec_parse", "integer(c_int)", [
+        ("character(kind=c_char), intent(in) :: @(*)", "text"), ("type(c_provider_spec), intent(out)", "spec"),
+        ("type(c_ptr), value", "storage"), ("integer(c_size_t), value", "capacity"), ("type(c_ptr), value", "needed")])
+    out = banner("blasius_config", CONFIG_DOC, "the public C headers")
+    out += CONFIG_USE + "  implicit none\n  private\n"
+    out += "".join(wrap(f"  public :: {n}") for n in offered)
+    out += consts + "\n" + wrap(f"  integer, parameter :: not_errors(*) = [{', '.join(NOT_ERRORS)}]") + "\n"
+    out += c_struct("blasius_provider_spec", "blasius_provider_spec", enums) + types
+    out += "  interface\n" + interfaces
+    out += """\
+    function c_strlen(text) bind(c, name="strlen") result(answer)
+      import :: c_ptr, c_size_t
+      type(c_ptr), value :: text
+      integer(c_size_t) :: answer
+    end function c_strlen
+"""
+    out += "  end interface\n\ncontains\n\n" + CONFIG_TEXT + procedures + CONFIG_HELPERS + "end module blasius_config\n"
+    return out, public
+
+
+# ------------------------------------------------------------------ blasius_lp64, blasius_ilp64
+
+WIDTHS = {
+    "blasius_lp64": ("", "_", "c_int", "32-bit", "BLASIUS_DENSE_LP64"),
+    "blasius_ilp64": ("_64", "_64_", "c_int64_t", "64-bit", "BLASIUS_DENSE_ILP64"),
+}
+
+
+def width_doc(module: str) -> str:
+    _tail, end, _kind, bits, slot = WIDTHS[module]
+    return f"""\
+Module {module}: an explicit interface to every Fortran BLAS and LAPACK name of BLASius, with {bits}
+integers. The names are the usual ones, and the call is an ordinary Fortran 77 one:
+
+use {module}, only: dgemm
+
+dgemm is libblasius's blasius_dgemm{end}, so the call goes to the Active provider of the Slot
+{slot}.
+
+Name what you use with `only:`; there are {{count}} names. INTEGER and LOGICAL are of the kinds this
+module declares, whatever the compiler's default is. An array argument is assumed-size, so an array
+of any rank or an array element can be passed; one that is a scalar in the caller cannot: declare it
+with one element. The interfaces state no intent, because the reference sources mostly do not."""
+
+
+KINDS = {"INTEGER": "integer(ik)", "LOGICAL": "logical(lk)", "REAL": "real(sp)", "DOUBLE PRECISION": "real(dp)",
+         "COMPLEX": "complex(sp)", "COMPLEX*16": "complex(dp)"}
+RESULTS = {names.RESULTS[k]: v for k, v in KINDS.items()} | {"CHARACTER": "character(len=1)"}
+TYPE = re.compile(r"(DOUBLE PRECISION|INTEGER|LOGICAL|CHARACTER|REAL|COMPLEX)\s*(\*\s*(?:\d+|\(\s*\*\s*\))|\([^)]*\))?\s*(.*)")
+
+
+def working_precision(body: list[str], path: Path) -> str:
+    """The kind behind WP in a file that declares REAL(WP): sp or dp."""
+    for s in body:
+        if m := re.search(r"\bWP\s*=\s*(?:KIND\(\s*1\.([ED])0\s*\)|REAL(32|64))|\bWP\s*=>\s*([SD])P\b", s):
+            return "sp" if m[1] == "E" or m[2] == "32" or m[3] == "S" else "dp"
+    raise GenError(f"{path.name}: the kind WP was not found")
+
+
+def declared_type(kind: str, size: str, body: list[str], path: Path) -> str:
+    size = re.sub(r"\s", "", size or "")
+    if kind == "CHARACTER":
+        lengths = {"": "1", "*1": "1", "(1)": "1", "*(*)": "*", "(LEN=*)": "*", "(*)": "*", "(LEN=1)": "1"}
+        if size not in lengths:
+            raise GenError(f"{path.name}: CHARACTER{size} is not a known length")
+        return f"character(len={lengths[size]})"
+    if kind in ("REAL", "COMPLEX") and size in ("(WP)", "(KIND=WP)"):
+        return f"{kind.lower()}({working_precision(body, path)})"
+    if kind + size in KINDS:
+        return KINDS[kind + size]
+    raise GenError(f"{path.name}: {kind}{size} is not a known type")
+
+
+def arguments(path: Path, name: str) -> list[tuple[str, str, bool]]:
+    """(name, Fortran type, whether it is an array) of each argument of the routine, in order."""
+    body = names.statements(path)
+    start = next((i for i, s in enumerate(body) if re.match(rf"(?!END\b).*\b(SUBROUTINE|FUNCTION)\s+{name.upper()}\s*\(", s)), None)
+    if start is None:
+        raise GenError(f"{path.name}: no declaration of {name}")
+    dummies = [a.strip() for a in re.search(rf"{name.upper()}\s*\(([^)]*)\)", body[start])[1].split(",") if a.strip()]
+    found: dict[str, tuple[str, bool]] = {}
+    external = set()
+    for s in body[start + 1:]:
+        if re.match(r"END(\s+(SUBROUTINE|FUNCTION).*)?$", s):
+            break
+        if m := re.match(r"EXTERNAL\s*(?:::)?\s*(.*)", s):
+            external |= {e.strip() for e in m[1].split(",")}
+            continue
+        m = TYPE.fullmatch(s)
+        if not m or re.match(r"\s*[=(]", m[3]):
+            continue
+        attributes, sep, entities = m[3].rpartition("::")
+        if not sep and m[3].startswith(","):
+            continue
+        for entity in names_split(entities):
+            # NAME, NAME(dimensions) or, for a CHARACTER, NAME*length.
+            e = re.fullmatch(r"(\w+)\s*(\([^*].*\)|\(\s*\*\s*\))?\s*(\*.*)?", entity)
+            if e and e[1] in dummies:
+                kind = declared_type(m[1], e[3] or m[2], body, path)
+                if e[1] in found and found[e[1]] != (kind, bool(e[2])):
+                    raise GenError(f"{path.name}: {e[1]} is declared twice")
+                found[e[1]] = (kind, bool(e[2]) or "DIMENSION" in attributes)
+    if missing := [d for d in dummies if d not in found]:
+        raise GenError(f"{path.name}: no type for the argument {', '.join(missing)}")
+    return [(d.lower(), found[d][0] + (", external" if d in external else ""), found[d][1]) for d in dummies]
+
+
+def source_of(ref: Path, name: str) -> Path:
+    """The file that declares a routine of the table."""
+    if name in names.INSTALL:
+        return ref / "INSTALL" / names.INSTALL[name]
+    for directory in (ref / "BLAS" / "SRC", ref / names.LAPACK_SRC):
+        for suffix in (".f", ".f90", ".F", ".F90"):
+            if (path := directory / (name + suffix)).exists():
+                return path
+    raise GenError(f"no source file for {name}")
+
+
+def interface_body(routine: names.Routine, args: list[tuple[str, str, bool]], tail: str, end: str) -> str:
+    """One routine's interface. The compiler adds the last underscore to an ordinary external name.
+    A COMPLEX function is bound as C instead: libblasius returns it as C does, which is not what
+    every Fortran compiler expects of its own functions."""
+    name = f"blasius_{routine.name}{tail}"
+    what = "subroutine" if routine.result == names.SUBROUTINE else "function"
+    bind = f" bind(c, name=\"blasius_{routine.name}{end}\")" if routine.result in names.TYPED else ""
+    out = wrap(f"    {what} {name}({', '.join(a for a, _t, _d in args)}){bind}")
+    lines: dict[str, list[str]] = {}
+    for a, kind, array in args:
+        lines.setdefault(kind, []).append(a + ("(*)" if array else ""))
+    result = RESULTS[routine.result] if what == "function" else ""
+    if kinds := [k for k in ("ik", "lk", "sp", "dp") if f"({k})" in " ".join([result, *lines])]:
+        out += f"      import :: {', '.join(kinds)}\n"
+    out += "".join(wrap(f"      {kind} :: {', '.join(items)}") for kind, items in lines.items())
+    if result:
+        out += f"      {result} :: {name}\n"
+    return out + f"    end {what} {name}\n"
+
+
+def width_module(module: str, rows: list[tuple[names.Routine, list]], version: str) -> str:
+    tail, end, kind, _bits, _slot = WIDTHS[module]
+    hidden = f"{module}_names"
+    out = banner(hidden, width_doc(module).format(count=len(rows))
+                 + f"\n\nThis first module holds the interfaces under the exported names. {module}, at the end, renames them;\n"
+                 "a generic name would not take an array element for an array.", f"Reference-LAPACK {version}")
+    out += "  use, intrinsic :: iso_c_binding, only: c_double, c_float, " + kind + "\n  implicit none\n  public\n"
+    out += f"  private :: c_double, c_float, {kind}, ik, lk, sp, dp\n"
+    out += f"  integer, parameter :: ik = {kind}, sp = c_float, dp = c_double\n"
+    out += "  ! A LOGICAL as wide as an INTEGER. Its kind is its size in bytes in gfortran, Flang and their like.\n"
+    out += "  integer, parameter :: lk = storage_size(0_ik)/8\n\n"
+    out += "  interface\n" + "".join(interface_body(r, a, tail, end) for r, a in rows) + "  end interface\n"
+    out += f"end module {hidden}\n\nmodule {module}\n"
+    # Several short USE statements: the standard limits how often one can be continued.
+    renames = [f"{r.name} => blasius_{r.name}{tail}" for r, _a in rows]
+    for i in range(0, len(renames), 100):
+        out += wrap(f"  use {hidden}, only: {', '.join(renames[i:i + 100])}")
+    return out + f"  implicit none\n  public\nend module {module}\n"
+
+
+# ------------------------------------------------------------------ blasius
+
+MODERN_DOC = """\
+Module blasius: BLAS and LAPACK on whole arrays, on the library BLASius has chosen.
+
+call blasius_set_provider(BLASIUS_DENSE_ALL, "openblas")
+
+call gemm(a, b, c)
+
+call gesv(a, x)
+
+The sizes come from the arrays, and what BLAS calls TRANS, UPLO, SIDE, DIAG, ALPHA and BETA are
+optional: name them (transa='T'). The defaults are 'N', 'U', 'L', 'N', 1 and 0. The module also has
+everything of module blasius_config.
+
+Width: calls use 32-bit or 64-bit integers as the compiler's default INTEGER does, so with
+-fdefault-integer-8 they go to the Slot BLASIUS_DENSE_ILP64, and to BLASIUS_DENSE_LP64 without. An
+array with more than huge(0) rows or columns is refused.
+
+Copies: a section whose columns are contiguous, such as a(1:2, :), is passed where it is. Any other
+section, and a vector that is not contiguous, is copied and copied back.
+
+Errors: stat is optional and last. Without it a failure is an `error stop`. A BLAS call sets it to a
+BLASIUS_STATUS_ constant: BLASIUS_STATUS_BAD_VALUE when the shapes do not fit together or an option
+is unknown. A LAPACK call sets it to the INFO of the LAPACKE routine it makes: 0, a positive number
+as the routine documents it (a singular matrix, say), or a negative one for a bad argument. -1 says
+that the shapes do not fit together."""
+
+# BLAS option letters to CBLAS's enumerators, which include/ref_headers/cblas.h numbers.
+CBLAS_OPTIONS = {
+    "trans": {"N": "CblasNoTrans", "T": "CblasTrans", "C": "CblasConjTrans"},
+    "uplo": {"U": "CblasUpper", "L": "CblasLower"},
+    "diag": {"N": "CblasNonUnit", "U": "CblasUnit"},
+    "side": {"L": "CblasLeft", "R": "CblasRight"},
+}
+TYPES = {"s": ("real", "sp"), "d": ("real", "dp"), "c": ("complex", "sp"), "z": ("complex", "dp")}
+
+
+class Arg(NamedTuple):
+    kind: str            # matrix, vector, rhs (a vector or a matrix), pivots, option, scalar
+    name: str
+    intent: str = "in"
+    default: str = ""    # option, scalar
+    real: bool = False   # vector, scalar: real also for a complex routine
+    optional: bool = False
+
+
+class Op(NamedTuple):
+    """One generic procedure. `sizes` and `checks` are Fortran over the arguments; `given` maps a
+    parameter of the C routine that is neither an argument nor a leading dimension to its value."""
+    name: str
+    symbol: str
+    types: str
+    args: list[Arg]
+    sizes: dict[str, str]
+    checks: list[str]
+    doc: str
+    given: dict[str, str] = {}
+    before: str = ""
+
+
+def matrix(name, intent="in", **kw):
+    return Arg("matrix", name, intent, **kw)
+
+
+def option(name, default):
+    return Arg("option", name, default=default)
+
+
+ALPHA, BETA = Arg("scalar", "alpha", default="1"), Arg("scalar", "beta", default="0")
+UPLO, SIDE, TRANS = option("uplo", "U"), option("side", "L"), option("trans", "N")
+SQUARE = "size(a, 1) == size(a, 2)"
+ORDER = {"n": "size(a, 1, long)"}
+RHS = Arg("rhs", "b", "inout")
+SVD = """\
+    ! U and VT together or not at all; their shapes say whether they are the thin ones or whole.
+    if (present(u) .and. present(vt)) then
+      jobz = merge('S', 'A', size(u, 2, long) == min(m, n))
+      fits = size(u, 1, long) == m .and. size(vt, 2, long) == n .and. &
+             size(vt, 1, long) == merge(min(m, n), n, jobz == 'S') .and. (jobz == 'S' .or. size(u, 2, long) == m)
+    else
+      fits = .not. (present(u) .or. present(vt))
+    end if
+"""
+
+
+def side_order(other: str) -> list[str]:
+    return [SQUARE, f"size(a, 1) == merge(size({other}, 1), size({other}, 2), side_ == 'L')"]
+
+
+OPS = [
+    Op("gemm", "cblas_{p}gemm", "sdcz",
+       [matrix("a"), matrix("b"), matrix("c", "inout"), option("transa", "N"), option("transb", "N"), ALPHA, BETA],
+       {"m": "size(c, 1, long)", "n": "size(c, 2, long)", "k": "columns(shape(a, long), transa_)"},
+       ["rows(shape(a, long), transa_) == m", "rows(shape(b, long), transb_) == k", "columns(shape(b, long), transb_) == n"],
+       "c = alpha*op(a)*op(b) + beta*c"),
+    Op("gemv", "cblas_{p}gemv", "sdcz",
+       [matrix("a"), Arg("vector", "x"), Arg("vector", "y", "inout"), TRANS, ALPHA, BETA],
+       {"m": "size(a, 1, long)", "n": "size(a, 2, long)"},
+       ["columns(shape(a, long), trans_) == size(x, kind=long)", "rows(shape(a, long), trans_) == size(y, kind=long)"],
+       "y = alpha*op(a)*x + beta*y", {"transa": "cblas_trans(trans_)", "incx": "1_ik", "incy": "1_ik"}),
+    *(Op(name, f"cblas_{{p}}{name}", types, [matrix("a"), matrix("b"), matrix("c", "inout"), SIDE, UPLO, ALPHA, BETA],
+         {"m": "size(c, 1, long)", "n": "size(c, 2, long)"}, [*side_order("c"), "all(shape(b) == shape(c))"],
+         f"c = alpha*a*b + beta*c, or b*a with side='R'; a is {what}, only its uplo triangle is read")
+      for name, types, what in (("symm", "sdcz", "symmetric"), ("hemm", "cz", "Hermitian"))),
+    *(Op(name, f"cblas_{{p}}{name}", types, [matrix("a"), matrix("c", "inout"), UPLO, TRANS, *scalars],
+         {"n": "size(c, 1, long)", "k": "columns(shape(a, long), trans_)"},
+         ["size(c, 1) == size(c, 2)", "rows(shape(a, long), trans_) == n"],
+         f"c = alpha*op(a)*op(a)**{h} + beta*c; only the uplo triangle of c is read and written")
+      for name, types, h, scalars in (("syrk", "sdcz", "T", [ALPHA, BETA]),
+                                      ("herk", "cz", "H", [ALPHA._replace(real=True), BETA._replace(real=True)]))),
+    *(Op(name, f"cblas_{{p}}{name}", "sdcz",
+         [matrix("a"), matrix("b", "inout"), SIDE, UPLO, option("transa", "N"), option("diag", "N"), ALPHA],
+         {"m": "size(b, 1, long)", "n": "size(b, 2, long)"}, side_order("b"), doc)
+      for name, doc in (("trmm", "b = alpha*op(a)*b, or alpha*b*op(a) with side='R'; a is triangular"),
+                        ("trsm", "solve op(a)*x = alpha*b, or x*op(a) = alpha*b with side='R'; a is triangular, x replaces b"))),
+    Op("gesv", "LAPACKE_{p}gesv", "sdcz", [matrix("a", "inout"), RHS, Arg("pivots", "ipiv", "out", optional=True)],
+       ORDER, [SQUARE, "size(b, 1) == size(a, 1)"], "solve a*x = b; x replaces b, and the LU factors replace a"),
+    Op("getrf", "LAPACKE_{p}getrf", "sdcz", [matrix("a", "inout"), Arg("pivots", "ipiv", "out")],
+       {"m": "size(a, 1, long)", "n": "size(a, 2, long)"}, ["size(ipiv) == minval(shape(a))"], "the LU factors of a, which they replace"),
+    Op("getrs", "LAPACKE_{p}getrs", "sdcz", [matrix("a"), Arg("pivots", "ipiv"), RHS, TRANS],
+       ORDER, [SQUARE, "size(ipiv) == size(a, 1)", "size(b, 1) == size(a, 1)"], "solve op(a)*x = b from the factors of getrf; x replaces b"),
+    Op("getri", "LAPACKE_{p}getri", "sdcz", [matrix("a", "inout"), Arg("pivots", "ipiv")],
+       ORDER, [SQUARE, "size(ipiv) == size(a, 1)"], "the inverse, from the factors of getrf, which it replaces"),
+    Op("posv", "LAPACKE_{p}posv", "sdcz", [matrix("a", "inout"), RHS, UPLO], ORDER, [SQUARE, "size(b, 1) == size(a, 1)"],
+       "solve a*x = b for a positive definite a; x replaces b, and the Cholesky factor replaces a"),
+    Op("potrf", "LAPACKE_{p}potrf", "sdcz", [matrix("a", "inout"), UPLO], ORDER, [SQUARE], "the Cholesky factor of a, which it replaces"),
+    Op("potrs", "LAPACKE_{p}potrs", "sdcz", [matrix("a"), RHS, UPLO], ORDER, [SQUARE, "size(b, 1) == size(a, 1)"],
+       "solve a*x = b from the factor of potrf; x replaces b"),
+    Op("gels", "LAPACKE_{p}gels", "sdcz", [matrix("a", "inout"), RHS, TRANS],
+       {"m": "size(a, 1, long)", "n": "size(a, 2, long)"}, ["size(b, 1) == maxval(shape(a))"],
+       "least squares, or least norm: b has max(shape(a)) rows and holds the right-hand side, then the solution"),
+    *(Op(name, f"LAPACKE_{{p}}{name}", types,
+         [matrix("a", "inout"), Arg("vector", "w", "out", real=True), option("jobz", "N"), UPLO],
+         ORDER, [SQUARE, "size(w) == size(a, 1)"],
+         f"the eigenvalues w of a {what} a, ascending; with jobz='V' the eigenvectors replace a")
+      for name, types, what in (("syev", "sd", "symmetric"), ("heev", "cz", "Hermitian"))),
+    Op("gesdd", "LAPACKE_{p}gesdd", "sdcz",
+       [matrix("a", "inout"), Arg("vector", "s", "out", real=True), matrix("u", "out", optional=True), matrix("vt", "out", optional=True)],
+       {"m": "size(a, 1, long)", "n": "size(a, 2, long)"}, ["fits", "size(s) == minval(shape(a))"],
+       "a = u*diag(s)*vt, thin or whole as the shapes of u and vt say; a is overwritten", {"jobz": "jobz"}, SVD),
+]
+
+MODERN_HELPERS = """\
+  ! An option's letter in upper case, or its default.
+  pure character function chosen(option, default)
+    character, intent(in), optional :: option
+    character, intent(in) :: default
+
+    chosen = default
+    if (present(option)) chosen = option
+    if (chosen >= 'a' .and. chosen <= 'z') chosen = achar(iachar(chosen) - 32)
+  end function chosen
+
+  ! The rows and the columns of op(a), from the shape of a.
+  pure integer(long) function rows(extents, trans)
+    integer(long), intent(in) :: extents(2)
+    character, intent(in) :: trans
+
+    rows = merge(extents(1), extents(2), trans == 'N')
+  end function rows
+
+  pure integer(long) function columns(extents, trans)
+    integer(long), intent(in) :: extents(2)
+    character, intent(in) :: trans
+
+    columns = merge(extents(2), extents(1), trans == 'N')
+  end function columns
+
+  ! The leading dimension with which an array can be passed where it is, from the addresses of its
+  ! elements (1,1), (2,1) and (1,2); 0 when its columns are not contiguous or run backwards.
+  integer(long) function leading(extents, first, below, beside, bytes)
+    integer(long), intent(in) :: extents(2), bytes
+    type(c_ptr), intent(in) :: first, below, beside
+    integer(long) :: step
+
+    leading = extents(1)
+    if (extents(1) > 1 .and. address(below) - address(first) /= bytes) leading = 0
+    if (extents(2) == 1 .or. leading == 0) return
+    step = address(beside) - address(first)
+    leading = step/bytes
+    if (mod(step, bytes) /= 0 .or. leading < extents(1)) leading = 0
+  end function leading
+
+  integer(long) function address(at)
+    type(c_ptr), intent(in) :: at
+
+    address = int(transfer(at, 0_c_intptr_t), long)
+  end function address
+
+  ! A BLAS call's outcome and a LAPACK call's, for the caller or, when it does not ask, as an error stop.
+  subroutine finish_blas(name, ok, stat)
+    character(len=*), intent(in) :: name
+    logical, intent(in) :: ok
+    integer, intent(out), optional :: stat
+
+    if (present(stat)) then
+      stat = merge(BLASIUS_STATUS_OK, BLASIUS_STATUS_BAD_VALUE, ok)
+    else if (.not. ok) then
+      error stop name//": the shapes do not fit together, or an option is unknown"
+    end if
+  end subroutine finish_blas
+
+  subroutine finish_lapack(name, info, stat)
+    character(len=*), intent(in) :: name
+    integer, intent(in) :: info
+    integer, intent(out), optional :: stat
+    character(len=20) :: number
+
+    if (present(stat)) then
+      stat = info
+    else if (info == wrong_shape) then
+      error stop name//": the shapes do not fit together"
+    else if (info /= 0) then
+      write (number, '(i0)') info
+      error stop name//": info = "//trim(number)
+    end if
+  end subroutine finish_lapack
+
+"""
+
+LEND = """\
+  subroutine lend_{p}(x, copy, p)
+    {type}, intent(in), target :: x(:, :)
+    {type}, intent(out), allocatable, target :: copy(:, :)
+    type(passed), intent(out) :: p
+    integer(long) :: extents(2), ld
+
+    extents = shape(x, long)
+    ld = max(1_long, extents(1))
+    if (size(x, kind=long) > 0) then
+      p%at = c_loc(x(1, 1))
+      ld = leading(extents, p%at, c_loc(x(min(2_long, extents(1)), 1)), c_loc(x(1, min(2_long, extents(2)))), &
+                   storage_size(x, long)/8)
+      if (ld == 0) then
+        allocate (copy(extents(1), extents(2)))
+        copy = x
+        p%at = c_loc(copy)
+        ld = extents(1)
+      end if
+    end if
+    p%fits = max(ld, extents(2)) <= huge(0_ik)
+    if (p%fits) p%ld = int(ld, ik)
+  end subroutine lend_{p}
+
+"""
+
+
+def cblas_enums() -> dict[str, int]:
+    text = (ROOT / "include/ref_headers/cblas.h").read_text()
+    return {n: int(v) for n, v in re.findall(r"\b(Cblas\w+) = (\d+)", text)}
+
+
+def snake(name: str) -> str:
+    return re.sub(r"(?<=[a-z])(?=[A-Z])", "_", name).lower()
+
+
+def c_prototypes(tree: Path) -> dict[str, tuple[str, list[tuple[str, str]]]]:
+    """name -> (result, [(C type without const, parameter name)]) of the CBLAS and LAPACKE tables in `tree`."""
+    out = {}
+    for table in ("cblas_functions.inc", "lapacke_functions.inc"):
+        for ret, name, params in re.findall(r"^BL_FN\((\w+), (\w+), \(([^()]*)\),", (tree / TABLES / table).read_text(), re.M):
+            rows = [re.fullmatch(r"(?:const )?(\w+\*?)(?: const)? (\w+)", p.strip()) for p in params.split(",")]
+            if all(rows):
+                out[name] = (ret, [(m[1], m[2]) for m in rows])
+    return out
+
+
+def modern_interface(symbol: str, prototype) -> str:
+    """The two widths of a C routine under one generic name, told apart by their integers."""
+    ret, params = prototype
+    out, local = "", "c_" + symbol.split("_")[1]
+    for bits, tail, kind in (("32", "", "c_int"), ("64", "_64", "c_int64_t")):
+        types = {"int": "integer(c_int), value", "BLASIUS_INT": f"integer({kind}), value", "char": "character(kind=c_char), value",
+                 "float": "real(c_float), value", "double": "real(c_double), value"}
+        rows = [("type(c_ptr), value" if t.endswith("*") else types[t], n.lower()) for t, n in params]
+        text = c_interface(f"{local}_{bits}", f"blasius_{symbol}{tail}", f"integer({kind})", rows)
+        if ret == "void":
+            text = text.replace("function", "subroutine").replace(" result(answer)", "")
+            text = text.replace(f"      integer({kind}) :: answer\n", "")
+        out += text
+    return f"  interface {local}\n{out}  end interface {local}\n\n"
+
+
+def modern_procedure(op: Op, p: str, rank: int, prototype) -> tuple[str, str]:
+    """(its name, its text): one type, and one rank of the right-hand side, of an operation."""
+    base, kind = TYPES[p]
+    own, real = f"{base}({kind})", f"real({kind})"
+    lapack = op.symbol.startswith("LAPACKE")
+    has_rhs = any(a.kind == "rhs" for a in op.args)
+    name = f"{op.name}_{p}" + (str(rank) if has_rhs else "")
+    decls, local, start, lends, returned = [], [], [], [], []
+    values = {"order": "cblas_col_major", "matrix_layout": "cblas_col_major",
+              **{s: f"int({s}, ik)" for s in op.sizes}, **op.given}
+    checks, lent = list(op.checks), []
+    for a in op.args:
+        optional = ", optional" if a.optional else ""
+        as_matrix = a.kind == "matrix" or (a.kind == "rhs" and rank == 2)
+        if as_matrix:
+            decls.append(f"{own}, intent({a.intent}), target{optional} :: {a.name}(:, :)")
+            local += [f"{own}, allocatable, target :: {a.name}_copy(:, :)", f"type(passed) :: p_{a.name}"]
+            lends.append((f"if (present({a.name})) " if a.optional else "") + f"call lend({a.name}, {a.name}_copy, p_{a.name})")
+            lent.append(a.name)
+            if a.intent != "in":
+                returned.append(f"if (allocated({a.name}_copy)) {a.name} = {a.name}_copy")
+            values |= {a.name: f"p_{a.name}%at", f"ld{a.name}": f"p_{a.name}%ld"}
+            if a.kind == "rhs":
+                values["nrhs"] = "size(b, 2, ik)"
+        elif a.kind in ("vector", "rhs"):
+            decls.append(f"{real if a.real else own}, intent({a.intent}), target, contiguous :: {a.name}(:)")
+            values[a.name] = f"c_loc({a.name})"
+            if a.kind == "rhs":
+                values |= {"nrhs": "1_ik", "ldb": "max(1_ik, size(b, 1, ik))"}
+        elif a.kind == "pivots":
+            decls.append(f"integer, intent({a.intent}), target, contiguous{optional} :: {a.name}(:)")
+            values[a.name] = f"c_loc({a.name})"
+            if a.optional:
+                local += [f"integer, allocatable, target :: own_{a.name}(:)", f"type(c_ptr) :: at_{a.name}"]
+                start.append(f"allocate (own_{a.name}(size(a, 1)))")
+                lends += [f"at_{a.name} = c_loc(own_{a.name})", f"if (present({a.name})) at_{a.name} = c_loc({a.name})"]
+                values[a.name] = f"at_{a.name}"
+                start.append("fits = .true.")
+                start.append(f"if (present({a.name})) fits = size({a.name}) == size(a, 1)")
+                local.append("logical :: fits")
+                checks.append("fits")
+        elif a.kind == "option":
+            decls.append(f"character, intent(in), optional :: {a.name}")
+            local.append(f"character :: {a.name}_")
+            start.append(f"{a.name}_ = chosen({a.name}, '{a.default}')")
+            code = f"cblas_{a.name.rstrip('ab') if a.name.startswith('trans') else a.name}({a.name}_)"
+            values.setdefault(a.name, f"{a.name}_" if lapack else code)
+            if not lapack:
+                checks.append(f"{code} /= 0")
+        else:
+            kind_ = real if a.real else own
+            decls.append(f"{kind_}, intent(in), optional :: {a.name}")
+            by_address = not a.real and base == "complex"
+            local.append(f"{kind_}{', target' if by_address else ''} :: {a.name}_")
+            start += [f"{a.name}_ = {a.default}", f"if (present({a.name})) {a.name}_ = {a.name}"]
+            values[a.name] = f"c_loc({a.name}_)" if by_address else f"{a.name}_"
+    if op.before:
+        local += ["character :: jobz", "logical :: fits"]
+        start.append("jobz = 'N'")
+    local.append(f"integer(long) :: {', '.join(op.sizes)}")
+
+    call = []
+    for _t, param in prototype[1]:
+        if param.lower() not in values:
+            raise GenError(f"{op.symbol}: OPS gives no value for the parameter {param}")
+        call.append(values[param.lower()])
+    refuse = f'call finish_lapack("{op.name}", wrong_shape, stat)' if lapack else f'call finish_blas("{op.name}", .false., stat)'
+    routine = f"c_{p}{op.name}({', '.join(call)})"
+
+    out = wrap(f"  subroutine {name}({', '.join([*(a.name for a in op.args), 'stat'])})")
+    out += "".join(wrap(f"    {d}") for d in [*decls, "integer, intent(out), optional :: stat", *local])
+    if lapack:
+        out += "    integer :: info\n"
+    out += "\n" + "".join(f"    {s}\n" for s in start)
+    out += "".join(f"    {s} = {e}\n" for s, e in op.sizes.items()) + op.before
+    out += "    if (.not. (" + " .and. &\n               ".join(checks) + ")) then\n"
+    out += f"      {refuse}\n      return\n    end if\n"
+    out += "".join(f"    {s}\n" for s in lends)
+    out += f"    if (.not. ({' .and. '.join(f'p_{a}%fits' for a in lent)})) then\n      {refuse}\n      return\n    end if\n"
+    out += wrap(f"    info = int({routine})" if lapack else f"    call {routine}")
+    out += "".join(f"    {s}\n" for s in returned)
+    out += f'    call finish_lapack("{op.name}", info, stat)\n' if lapack else f'    call finish_blas("{op.name}", .true., stat)\n'
+    return name, out + f"  end subroutine {name}\n\n"
+
+
+def modern_module(config_public: list[str], tree: Path) -> str:
+    enums, prototypes = cblas_enums(), c_prototypes(tree)
+    interfaces = generics = procedures = ""
+    for op in OPS:
+        specifics = []
+        for p in op.types:
+            symbol = op.symbol.format(p=p)
+            if symbol not in prototypes:
+                raise GenError(f"the C tables have no {symbol}")
+            interfaces += modern_interface(symbol, prototypes[symbol])
+            for rank in (1, 2) if any(a.kind == "rhs" for a in op.args) else (0,):
+                name, text = modern_procedure(op, p, rank, prototypes[symbol])
+                specifics.append(name)
+                procedures += text
+        args = [f"[{a.name}]" if a.kind in ("option", "scalar") or a.optional else a.name for a in op.args]
+        generics += f"  ! {op.name}({', '.join([*args, '[stat]'])})\n" + comment(f"{op.doc}.", "  ")
+        generics += f"  interface {op.name}\n" + wrap(f"    module procedure {', '.join(specifics)}") + f"  end interface {op.name}\n"
+        generics += f"  public :: {op.name}\n\n"
+
+    codes = f"  integer(c_int), parameter :: cblas_col_major = {enums['CblasColMajor']}\n"
+    functions_ = "  ! CBLAS's number for an option's letter; 0 for a letter it does not have.\n"
+    for what, letters in CBLAS_OPTIONS.items():
+        functions_ += f"  pure integer(c_int) function cblas_{what}(letter)\n    character, intent(in) :: letter\n\n    select case (letter)\n"
+        functions_ += "".join(f"    case ('{ch}')\n      cblas_{what} = {enums[e]} ! {e}\n" for ch, e in letters.items())
+        functions_ += f"    case default\n      cblas_{what} = 0\n    end select\n  end function cblas_{what}\n\n"
+
+    out = banner("blasius", MODERN_DOC, "the CBLAS and LAPACKE tables")
+    out += "  use, intrinsic :: iso_c_binding, only: c_char, c_double, c_float, c_int, c_int64_t, c_intptr_t, c_loc, c_null_ptr, c_ptr\n"
+    out += "  use blasius_config\n  implicit none\n  private\n"
+    out += "".join(f"  public :: {n}\n" for n in config_public)
+    out += "\n  integer, parameter :: sp = c_float, dp = c_double, long = c_int64_t\n"
+    out += "  ! The index kind of every call: that of a default INTEGER.\n  integer, parameter :: ik = kind(0)\n"
+    out += codes + "  ! LAPACKE's INFO for its layout argument, which is never wrong here.\n  integer, parameter :: wrong_shape = -1\n\n"
+    out += """\
+  ! A matrix as a C routine takes it: its address and leading dimension.
+  type :: passed
+    type(c_ptr) :: at = c_null_ptr
+    integer(ik) :: ld = 1
+    logical :: fits = .true.
+  end type passed
+
+"""
+    out += generics
+    out += "  ! A matrix's address, or a contiguous copy's. The copy frees itself.\n  interface lend\n"
+    out += f"    module procedure {', '.join(f'lend_{p}' for p in TYPES)}\n  end interface lend\n\n"
+    out += interfaces + "contains\n\n" + procedures
+    out += "".join(LEND.format(p=p, type=f"{b}({k})") for p, (b, k) in TYPES.items())
+    return out + functions_ + MODERN_HELPERS + "end module blasius\n"
+
+
+# ------------------------------------------------------------------ driver
+
+
+def generate(ref: Path | None, out: Path) -> str:
+    """Write the modules under `out`, the two width modules only with `ref`; returns a one-line summary."""
+    config, public = config_module()
+    texts = {"blasius_config": config, "blasius": modern_module(public, out)}
+    rows = []
+    if ref:
+        version = ref_lapack.read_pin()["version"].removeprefix("v")
+        rows = [(r, arguments(source_of(ref, r.name), r.name)) for _label, rs in names.read_sets(ref) for r in rs]
+        for module in WIDTHS:
+            texts[module] = width_module(module, rows, version)
+    for module, text in texts.items():
+        if long := [line for line in text.splitlines() if len(line) > 132]:
+            raise GenError(f"{module}: a line is longer than 132 characters: {long[0]}")
+        generated_tree.write(out / OUT / f"{module}.f90", text)
+    return f"{len(public)} names in blasius_config, {len(OPS)} more in blasius, {len(rows)} per width"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ref_lapack.add_argument(ap)
+    generated_tree.add_argument(ap)
+    ap.add_argument("--without-names", action="store_true", help="only blasius_config and blasius; reads no Reference-LAPACK")
+    args = ap.parse_args()
+    try:
+        print(generate(None if args.without_names else ref_lapack.resolve(args.ref_lapack), args.out))
+    except (GenError, ref_lapack.RefLapackError) as e:
+        print(f"gen_fortran_modules: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
