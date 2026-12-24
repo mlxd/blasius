@@ -646,3 +646,11 @@ if(BLASIUS_BENCH_ON_INSTALL)
                                    ARGS ${BLASIUS_BENCH_INSTALL_ARGS})
     endif()
 endif()
+
+# libblasius links thousands of objects. In a parent project their names come close to the 1 MiB that macOS
+# allows for a command and its environment, so there the linker reads them from a file. At the end of this
+# file, so that it holds for this folder only: Apple's ar, used in the others, cannot read such a file.
+if(APPLE AND BLASIUS_SHARED)
+    set(CMAKE_NINJA_FORCE_RESPONSE_FILE ON)
+    set(CMAKE_CXX_USE_RESPONSE_FILE_FOR_OBJECTS ON)
+endif()
