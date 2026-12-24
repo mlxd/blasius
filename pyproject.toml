@@ -51,7 +51,7 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://github.com/mlxd/blasius"
-Documentation = "https://github.com/mlxd/blasius/blob/main/docs/README.md"
+Documentation = "https://blasius.readthedocs.io/en/latest/"
 Issues = "https://github.com/mlxd/blasius/issues"
 Releases = "https://github.com/mlxd/blasius/releases"
 

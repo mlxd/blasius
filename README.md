@@ -86,6 +86,8 @@ Some Linux distributions, such as Fedora, install into `lib64` instead of `lib`.
 
 ## Documentation
 
+Read the documentation online at [blasius.readthedocs.io](https://blasius.readthedocs.io/en/latest/).
+
 The [usage guide](docs/USAGE.md) picks up from here, and takes you from this first call to CMake, 64-bit integers and choosing a provider (our word for the library behind BLASius). From there:
 
 * **Putting it to work:** [using BLASius in your build](docs/CONSUMING.md), [configuring it](docs/CONFIGURATION.md), and [adopting it in a package](docs/ADOPTING.md) that already calls a BLAS.
