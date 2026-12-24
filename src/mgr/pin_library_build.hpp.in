@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * @file pin_library_build.hpp
+ * @brief The exact build a pin library reports (pin_library.cpp): the BLASius
+ *        version and the generated-table hash it was compiled from.
+ *
+ * Generated per pin library from pin_library_build.hpp.in: by blasius_add_adapter_pin_library()
+ * (cmake/BlasiusAddAdapterPinLibrary.cmake), from the template installed with the
+ * BLASius_Development component, and by the in-tree test pin libraries (src/mgr/CMakeLists.txt),
+ * some of which report a wrong value on purpose. libblasius carries its own pair in
+ * build_config.hpp and accepts a pin library only when both match.
+ *
+ * Both are C strings, as blasius_pin_library carries them.
+ */
+#ifndef BLASIUS_SRC_MGR_PIN_LIBRARY_BUILD_HPP
+#define BLASIUS_SRC_MGR_PIN_LIBRARY_BUILD_HPP
+
+namespace blasius::pin_build {
+
+/** @brief The BLASius version this pin library was built from, "MAJOR.MINOR.PATCH". */
+inline constexpr const char* kVersion = "@PIN_VERSION@";
+
+/** @brief SHA-256 of the generated CBLAS and LAPACKE tables (cmake/BlasiusPinTableHash.cmake). */
+inline constexpr const char* kPinTableHash = "@PIN_HASH@";
+
+} // namespace blasius::pin_build
+
+#endif // BLASIUS_SRC_MGR_PIN_LIBRARY_BUILD_HPP

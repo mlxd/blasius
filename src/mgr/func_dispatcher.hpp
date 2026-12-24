@@ -1,13 +1,24 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * @file func_dispatcher.hpp
+ * @brief Call a function through one generic entry point, with or without a
+ *        per-object lock.
+ *
+ * A small utility from the first BLASius prototype: FuncDispatcherTS
+ * serialises every call through a mutex, FuncDispatcher forwards without
+ * one. Nothing in the library uses them today: the dispatch path calls
+ * through the symbol table directly (stub_dispatch.hpp).
+ */
+#ifndef BLASIUS_MGR_FUNC_DISPATCHER_HPP
+#define BLASIUS_MGR_FUNC_DISPATCHER_HPP
 #include <functional>
 #include <iostream>
 #include <mutex>
 #include <type_traits>
 
 /**
- * @brief This class defines a CPP interface to call arbitrary functions
- * linked against the dependent library. To ensure data
- * access and thread-safety, a locking mutex is used on a per call basis.
- *
+ * @brief Calls any callable with its arguments under a per-object mutex, so
+ *        calls through one object never overlap.
  */
 class FuncDispatcherTS final {
   public:
@@ -20,10 +31,13 @@ class FuncDispatcherTS final {
     FuncDispatcherTS& operator=(FuncDispatcherTS&&) = delete;
 
     /**
-     * @brief Dynamically dispatch to a given function with provided arguments.
+     * @brief Call `func(args...)` with the lock held.
+     * @param func The callable.
+     * @param args Its arguments, forwarded.
+     * @return What `func` returns.
      */
     template <class Func, class... Args>
-    constexpr auto fn(Func&& func, Args&&... args) noexcept -> decltype(auto) {
+    auto fn(Func&& func, Args&&... args) noexcept -> decltype(auto) {
         std::lock_guard lk(mtx);
         if constexpr (std::is_void_v<std::invoke_result_t<Func, Args...>>) {
             std::invoke(std::forward<Func>(func), std::forward<Args>(args)...);
@@ -33,14 +47,12 @@ class FuncDispatcherTS final {
     }
 
   private:
-    mutable std::mutex mtx;
+    mutable std::mutex mtx; /**< Serialises every fn() call on this object. */
 };
 
 /**
- * @brief This class defines a CPP interface to call arbitrary functions
- * linked against the dependent library. Calls are not expected to be thread-safe.
- * To guarantee thread-safety, please use `FuncDispatcherTS`.
- *
+ * @brief Calls any callable with its arguments, with no lock; use
+ *        FuncDispatcherTS where calls may overlap.
  */
 class FuncDispatcher final {
   public:
@@ -53,7 +65,10 @@ class FuncDispatcher final {
     FuncDispatcher& operator=(FuncDispatcher&&) = delete;
 
     /**
-     * @brief Dynamically dispatch to a given function with provided arguments.
+     * @brief Call `func(args...)`.
+     * @param func The callable.
+     * @param args Its arguments, forwarded.
+     * @return What `func` returns.
      */
     template <class Func, class... Args>
     static constexpr auto fn(Func&& func, Args&&... args) noexcept -> decltype(auto) {
@@ -66,3 +81,5 @@ class FuncDispatcher final {
 
   private:
 };
+
+#endif // BLASIUS_MGR_FUNC_DISPATCHER_HPP
