@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Read the Docs build. No CMake configure and no compiler: docs/conf.py runs
+# Doxygen over the public headers, and Sphinx renders everything else.
+version: 2
+
+build:
+  os: ubuntu-24.04
+  tools:
+    python: "3.13"
+  jobs:
+    # Ubuntu's own Doxygen is too old for the headers.
+    post_install:
+      - python tools/ci/get_doxygen.py "$READTHEDOCS_VIRTUALENV_PATH/bin"
+
+sphinx:
+  configuration: docs/conf.py
+  fail_on_warning: true
+
+python:
+  install:
+    - requirements: docs/requirements.txt

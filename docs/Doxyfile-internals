@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Doxygen settings for the Internals section of the documentation site: the
+# first-party sources under src/, for contributors.
+# Doxygen only parses them into XML; Sphinx (through Breathe, project
+# `blasius-internals`) renders the pages under docs/internals/. docs/conf.py
+# runs `doxygen -` from the repository root with this file plus an
+# OUTPUT_DIRECTORY line, so paths here are relative to the repository root.
+#
+# Unlike docs/Doxyfile this is not a check: the documentation comments of src/
+# are kept by the docs.style test and -Wdocumentation (docs/DEVELOPMENT.md,
+# "Documentation comments"). Every symbol is extracted, private and file-local
+# ones included, so the section works as a code reference.
+#
+# Left out: generated tables (*/generated/), tests and their fixtures (tests/,
+# test_*, bench_*, fuzz_*, stress_*, the netlib CBLAS test shim, the TOML test
+# dumper) and the TOML corpus; ext/ is outside src/.
+
+PROJECT_NAME           = "BLASius internals"
+INPUT                  = src
+RECURSIVE              = YES
+FILE_PATTERNS          = *.h *.hpp *.c *.cpp
+EXCLUDE_PATTERNS       = */generated/* */tests/* */corpus/* */golden/* \
+                         */test_* */bench_* */fuzz_* */stress_* \
+                         */cblas_adapter/netlib/* */toml_dump.cpp
+STRIP_FROM_PATH        = src
+STRIP_FROM_INC_PATH    = src include
+FULL_PATH_NAMES        = YES
+
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = YES
+EXTRACT_PRIV_VIRTUAL   = YES
+EXTRACT_STATIC         = YES
+EXTRACT_LOCAL_CLASSES  = YES
+EXTRACT_ANON_NSPACES   = YES
+JAVADOC_AUTOBRIEF      = NO
+MARKDOWN_SUPPORT       = YES
+
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
+SEARCH_INCLUDES        = NO
+# As in docs/Doxyfile, plus the identity API_SUFFIX of the LAPACKE Adapter
+# (lapacke_mangling.h) and the no-sanitize attribute of src/utils/compiler.hpp,
+# which the Sphinx C++ parser can't read in a declaration.
+PREDEFINED             = BLASIUS_API= BLASIUS_DOXYGEN "explicit(...)=explicit" \
+                         "API_SUFFIX(name)=name" BLASIUS_NO_SANITIZE_FUNCTION=
+# Initializers are not shown: many are X-macro expansions or designated
+# initializers the Sphinx C++ parser can't read, and the source has them.
+MAX_INITIALIZER_LINES  = 0
+
+GENERATE_HTML          = NO
+GENERATE_LATEX         = NO
+GENERATE_XML           = YES
+XML_PROGRAMLISTING     = NO
+
+QUIET                  = YES
+WARNINGS               = NO
+WARN_IF_UNDOCUMENTED   = NO
+WARN_IF_DOC_ERROR      = NO
+WARN_IF_INCOMPLETE_DOC = NO
+WARN_NO_PARAMDOC       = NO
+WARN_AS_ERROR          = NO

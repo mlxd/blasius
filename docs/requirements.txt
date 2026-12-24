@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Pinned documentation toolchain (docs/DEVELOPMENT.md, "Documentation").
+# Read the Docs installs this file directly; the repo tooling venv pulls it in
+# through tools/ci/requirements-dev.txt. Sphinx 9.2 needs Python 3.13 or newer.
+#
+# Licences: this is the docs build environment only. None of it is linked,
+# bundled or shipped in a wheel or sdist, so the permissive-only rule for what
+# BLASius ships (docs/LICENSING.md) does not apply here. sphinx-autoapi is MIT;
+# its parser astroid is LGPL-2.1-or-later, used as a tool.
+sphinx==9.2.0
+myst-parser==5.2.0
+furo==2025.12.19
+breathe==5.1.0
+sphinx-copybutton==0.5.2
+sphinx-autoapi==3.9.0
+astroid==4.4.1
