@@ -64,3 +64,13 @@ one fails, nothing is uploaded. A file on PyPI can't be replaced, so a mistake t
 
 GitHub's machines have no oneMKL, AOCL, ArmPL or FlexiBLAS, so the tests that need one are skipped there.
 [DEVELOPMENT.md](DEVELOPMENT.md) says how to supply them on your machine.
+
+## Cached OpenBLAS builds
+
+Building OpenBLAS takes about 15 minutes of a test job, so GitHub's cache keeps each variant
+(`.github/actions/baseline`). `tools/ci/baseline.py` names an entry by the compilers, the flags, the
+OpenBLAS release and the build scripts; when one of them changes, the next run builds it again. There is
+nothing to clear by hand. An entry made on `main` serves every pull request; one made on a pull request
+serves that pull request only. GitHub drops an entry after 7 days without use.
+
+The wheels of a release never come from this cache: `release.yml` builds their OpenBLAS in the same run.
