@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The meson-python Consumer wheel: the meson twin of ../fake_consumer, a Consumer
+# extension that links libblasius from the `blasius` wheel, as small as the
+# linking contract allows.
+#
+# - `blasius` is in build-system.requires and in dependencies, pinned
+#   >=0.N.P,<0.(N+1): the SONAME libblasius.so.0.N changes at every 0.x minor.
+# - meson.build finds it with dependency('blasius'), through pkg-config, with
+#   PKG_CONFIG_PATH set to blasius.get_pkgconfig_dir(). That needs blasius
+#   installed before the build starts, so build-wheel.sh installs these
+#   requirements into the building Python and builds without build isolation.
+#   ninja is listed because meson-python asks for it only in an isolated build.
+# - The extension links libblasius dynamically, with an install_rpath to the
+#   blasius wheel's lib dir.
+# - Repair leaves libblasius out: `auditwheel repair --exclude libblasius.so.0.N`,
+#   and on macOS `delocate-wheel --exclude libblasius` with the blasius lib dir
+#   on DYLD_LIBRARY_PATH (build-wheel.sh).
+#
+# tests/wheels/wheels_check.py builds it in the manylinux_2_28 image and checks
+# it; wheels.config keeps the pins and the --exclude name in step with the
+# project version.
+
+[build-system]
+requires = ["meson-python>=0.22.1", "meson>=1.12.1", "ninja>=1.13.2", "blasius>=0.1.0,<0.2"]
+build-backend = "mesonpy"
+
+[project]
+name = "blasius-meson-consumer"
+version = "0.0.0"
+description = "Test-only meson-python Consumer wheel of the blasius wheel"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = ["blasius>=0.1.0,<0.2"]
+
+[tool.meson-python]
+# A cp312-abi3 wheel: the extension is built on the stable ABI (limited_api in meson.build).
+limited-api = true
