@@ -32,9 +32,11 @@ foreach(_v IN ITEMS BENCH FAKE FAKE64 WORK MODE)
 endforeach()
 
 file(REMOVE_RECURSE "${WORK}")
-file(MAKE_DIRECTORY "${WORK}/mklroot/lib" "${WORK}/aocl/lib_LP64" "${WORK}/ld")
+file(MAKE_DIRECTORY "${WORK}/mklroot/lib" "${WORK}/aocl/lib_LP64" "${WORK}/armpl/lib" "${WORK}/ld")
 file(COPY_FILE "${FAKE64}" "${WORK}/mklroot/lib/libmkl_rt.so.3")
 file(COPY_FILE "${FAKE}" "${WORK}/aocl/lib_LP64/libflame.so")
+file(COPY_FILE "${FAKE}" "${WORK}/armpl/lib/libarmpl_lp64_mp.so")
+file(COPY_FILE "${FAKE}" "${WORK}/armpl/lib/libarmpl_ilp64_mp.so") # ArmPL has plain names in both widths
 file(COPY_FILE "${FAKE}" "${WORK}/ld/libopenblas.so.0")
 
 # Run the bench in a clean environment plus `extra_env` (NAME=VALUE items);
@@ -46,13 +48,13 @@ function(run_bench extra_env)
                            BLASIUS_DENSE_LP64_BASELINE BLASIUS_DENSE_ILP64_BASELINE BLASIUS_DENSE_ALL_BASELINE
                            BLASIUS_DENSE_AUTO_ORDER BLASIUS_DENSE_ALL_AUTO_ORDER BLASIUS_DENSE_LP64_AUTO_ORDER
                            BLASIUS_DENSE_ILP64_AUTO_ORDER BLASIUS_THREADS BLASIUS_BLAS_LIB BLASIUS_INDEX_WIDTH
-                           OPENBLAS_NUM_THREADS MKL_NUM_THREADS OMP_NUM_THREADS AOCL_ROOT MKLROOT
+                           OPENBLAS_NUM_THREADS MKL_NUM_THREADS OMP_NUM_THREADS AOCL_ROOT MKLROOT ARMPL_LIBRARIES
                            BENCH_FAKE_REPORT BENCH_FAKE_US_MKL BENCH_FAKE_US_AOCL BENCH_FAKE_US_OPENBLAS)
         list(APPEND _unset --unset=${_name})
     endforeach()
     execute_process(
         COMMAND ${CMAKE_COMMAND} -E env ${_unset}
-                MKLROOT=${WORK}/mklroot AOCL_ROOT=${WORK}/aocl "LD_LIBRARY_PATH=${WORK}/ld:$ENV{LD_LIBRARY_PATH}"
+                MKLROOT=${WORK}/mklroot AOCL_ROOT=${WORK}/aocl ARMPL_DIR=${WORK}/armpl "LD_LIBRARY_PATH=${WORK}/ld:$ENV{LD_LIBRARY_PATH}"
                 ${extra_env} "${BENCH}" bench ${ARGN}
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     message(STATUS "blasius bench ${ARGN} -> ${_rc}\n${_out}${_err}")
@@ -94,6 +96,9 @@ if(MODE STREQUAL "smoke")
     if(APPLE)
         set(_words accelerate)
         set(_found "Accelerate")
+    elseif(PROCESSOR MATCHES "^(aarch64|arm64)$")
+        set(_words armpl,openblas)
+        set(_found "libarmpl_lp64_mp.so")
     endif()
     string(TIMESTAMP _t0 "%s")
     run_bench("" --sizes 8,16 --budget 2 --providers ${_words})

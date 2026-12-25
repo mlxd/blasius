@@ -64,21 +64,29 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build pkgconf gfortran
+          sudo apt-get install -y ninja-build pkgconf gfortran flang-20
           python tools/ci/bootstrap.py
+          # The tests that build from the sdist compile the baseline on this machine.
+          mkdir -p ~/.local/bin
+          ln -s /usr/bin/flang-20 ~/.local/bin/flang
+          echo ~/.local/bin >> "$GITHUB_PATH"
           # The offline test cuts the network with a user namespace, which Ubuntu 24.04 restricts.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Build and check
         run: |
           export BLASIUS_WHEEL_JOBS="$JOBS" BLASIUS_WHEEL_CPUS="0-$((JOBS - 1))"
           cmake --workflow --preset wheels
+      # One flat folder: an artifact of two folders keeps both names, and only dist/* goes to PyPI.
+      # The sdist is the same on both machines; the one from x86_64 is published.
+      - name: Collect the files
+        run: |
+          mkdir upload
+          cp build/wheels/tests/wheels/work/wheelhouse/*.whl upload/
+          if [ "$(uname -m)" = x86_64 ]; then cp build/wheels/tests/wheels/work/dist/*.tar.gz upload/; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-${{ matrix.runner }}
-          # The sdist is the same on both; the one from x86_64 is published.
-          path: |
-            build/wheels/tests/wheels/work/wheelhouse/*.whl
-            ${{ matrix.runner == 'ubuntu-24.04' && 'build/wheels/tests/wheels/work/dist/*.tar.gz' || '' }}
+          path: upload/*
           if-no-files-found: error
 
   macos-wheels:

@@ -5,13 +5,14 @@
  *
  * The tests copy it into a fake filesystem under a provider's file name
  * (`libmkl_rt.so.3` under `$MKLROOT/lib`, `libflame.so` under
- * `$AOCL_ROOT/lib_LP64`, `libopenblas.so.0` on `LD_LIBRARY_PATH`), so
+ * `$AOCL_ROOT/lib_LP64`, on aarch64 `libarmpl_lp64_mp.so` under
+ * `$ARMPL_DIR/lib`, `libopenblas.so.0` on `LD_LIBRARY_PATH`), so
  * discovery finds it for that word and `blasius` really loads (and `blasius
  * bench` times) it. The copy learns which word it stands for from its own file name.
  *
  * - **Known speed.** Each routine the bench times (cblas_dgemm and the
  *   LAPACKE dgetrf, dgeqrf, dsyevd, dgesdd) busy-waits
- *   `BENCH_FAKE_US_<WORD>` microseconds (WORD upper-cased: MKL, AOCL,
+ *   `BENCH_FAKE_US_<WORD>` microseconds (WORD upper-cased: MKL, AOCL, ARMPL,
  *   OPENBLAS) and returns success, whatever the matrix size.
  * - **What it saw.** When `BENCH_FAKE_REPORT` names a file, loading appends
  *   one line: the word, the process id and the three thread variables
@@ -40,6 +41,7 @@ static const char* fake_word(void) {
     if (strncmp(base, "libmkl", 6) == 0) { return "mkl"; }
     if (strncmp(base, "libflame", 8) == 0) { return "aocl"; }
     if (strncmp(base, "libopenblas", 11) == 0) { return "openblas"; }
+    if (strncmp(base, "libarmpl", 8) == 0) { return "armpl"; }
     return "unknown";
 }
 

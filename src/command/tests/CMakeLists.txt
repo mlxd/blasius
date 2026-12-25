@@ -49,6 +49,9 @@ if(APPLE)
     if(BLASIUS_BASELINE_LINK STREQUAL "none")
         set(_bench_modes "") # smoke compares with the Shipped baseline
     endif()
+elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+    # The same three rank two vendor libraries against each other, and aarch64 has a word for one: armpl.
+    set(_bench_modes smoke)
 endif()
 foreach(_mode IN LISTS _bench_modes)
     add_test(NAME bench.${_mode}
@@ -59,11 +62,12 @@ foreach(_mode IN LISTS _bench_modes)
                      -DLIBDIR=$<TARGET_FILE_DIR:blasius>
                      -DWORK=${CMAKE_CURRENT_BINARY_DIR}/work_${_mode}
                      -DMODE=${_mode}
+                     -DPROCESSOR=${CMAKE_SYSTEM_PROCESSOR}
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/bench_e2e.cmake)
     set_tests_properties(bench.${_mode} PROPERTIES LABELS bench TIMEOUT 60)
 endforeach()
 # Timing runs: not beside each other, so the fakes' known speeds hold.
-if(NOT APPLE)
+if("rank" IN_LIST _bench_modes)
     set_tests_properties(bench.rank bench.write PROPERTIES RESOURCE_LOCK blasius_bench_timing)
 endif()
 
@@ -79,6 +83,7 @@ foreach(_mode IN ITEMS match missing crash usage)
                      -DFAKE64=$<TARGET_FILE:bench_fake_provider64>
                      -DWORK=${CMAKE_CURRENT_BINARY_DIR}/work_info_${_mode}
                      -DMODE=${_mode}
+                     -DPROCESSOR=${CMAKE_SYSTEM_PROCESSOR}
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/info_e2e.cmake)
     set_tests_properties(info.${_mode} PROPERTIES LABELS info TIMEOUT 120)
 endforeach()

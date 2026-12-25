@@ -61,10 +61,14 @@ def flang_on_path(directory: Path, env: dict[str, str]) -> dict[str, str]:
 
 
 @pytest.fixture(scope="session", autouse=True)
-def _flang_for_the_platform_default(tmp_path_factory) -> None:
-    """Linux defaults to Flang: where the machine has none, a stand-in answers for it."""
+def _fortran_for_the_platform_default(tmp_path_factory) -> None:
+    """Linux defaults to Flang, other platforms to gfortran: a stand-in answers for one the machine lacks."""
     if not any(shutil.which(name, path=ENV["PATH"]) for name in ("flang", "flang-new")):
         ENV.update(flang_on_path(tmp_path_factory.mktemp("flang"), ENV))
+    if not shutil.which("gfortran", path=ENV["PATH"]):
+        directory = tmp_path_factory.mktemp("gfortran")
+        fake_compiler(directory, "gfortran", "GNU Fortran (stand-in) 99.0.0")
+        ENV["PATH"] = f"{directory}:{ENV['PATH']}"
 
 
 # --- The cache key ------------------------------------------------------------
@@ -289,12 +293,18 @@ def test_key_names_the_release_and_the_sysroot() -> None:
     assert "libc6-dev" in inputs["stage_packages"], "OpenBLAS's AVX-512 check needs C headers"
 
 
+def test_stage_packages() -> None:
+    mod = tool()
+    assert "libquadmath0" in mod.stage_packages("x86_64").split()
+    assert "libquadmath0" not in mod.stage_packages("aarch64"), "Ubuntu has no such package for aarch64"
+
+
 @linux_wheel
 def test_key_does_not_depend_on_the_machine_compilers(tmp_path) -> None:
     # The wheel container has no Flang and the stage container has no PATH one:
     # the key comes from the pins alone.
     fake_compiler(tmp_path, "flang", "flang version 99.0.0")
-    with_flang = key("--manylinux-flang", env=dict(ENV, PATH=f"{tmp_path}:{os.environ['PATH']}"))
+    with_flang = key("--manylinux-flang", env=dict(ENV, PATH=f"{tmp_path}:{ENV['PATH']}"))
     assert with_flang["key"] == key("--manylinux-flang", env=dict(ENV, PATH="/usr/bin"))["key"]
 
 
@@ -396,7 +406,7 @@ def checkouts(tmp_path) -> Checkouts:
     (bin_ / "cmake").write_text(FAKE_CMAKE)
     (bin_ / "cmake").chmod(0o755)
     log = tmp_path / "cmake.log"
-    env = dict(ENV, PATH=f"{bin_}:{os.environ['PATH']}", FAKE_CMAKE_LOG=str(log))
+    env = dict(ENV, PATH=f"{bin_}:{ENV['PATH']}", FAKE_CMAKE_LOG=str(log))
     return Checkouts(tmp_path, log, env, str(tmp_path / "cache"))
 
 

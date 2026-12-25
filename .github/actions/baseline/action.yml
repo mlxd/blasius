@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# One variant of the Shipped baseline (OpenBLAS), built by tools/ci/baseline.py or taken from GitHub's
+# cache. The script's own key names the cache entry: it covers the compilers, the flags, the OpenBLAS
+# release and the build scripts, so an entry never stands in for another build. The entry is saved
+# as soon as it is built, so a job whose tests fail later keeps it.
+name: Shipped baseline
+description: Build one variant of the Shipped baseline, or take it from the cache
+inputs:
+  args:
+    description: Arguments of tools/ci/baseline.py that choose the variant
+    default: ""
+outputs:
+  dir:
+    description: The folder for BLASIUS_BASELINE_DIR
+    value: ${{ steps.build.outputs.dir }}
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      env:
+        ARGS: ${{ inputs.args }}
+      run: |
+        key=$(python3 tools/ci/baseline.py $ARGS --print-key | python3 -c 'import json, sys; print(json.load(sys.stdin)["key"])')
+        echo "key=$key" >> "$GITHUB_OUTPUT"
+    - id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/blasius/baseline/${{ steps.key.outputs.key }}
+        key: baseline-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.key }}
+    - id: build
+      shell: bash
+      env:
+        ARGS: ${{ inputs.args }}
+      run: |
+        dir=$(python3 tools/ci/baseline.py $ARGS --jobs "${JOBS:-4}" | tail -1)
+        echo "dir=$dir" >> "$GITHUB_OUTPUT"
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/blasius/baseline/${{ steps.key.outputs.key }}
+        key: baseline-${{ runner.os }}-${{ runner.arch }}-${{ steps.key.outputs.key }}

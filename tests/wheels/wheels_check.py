@@ -208,6 +208,7 @@ def check_license_metadata(text: str, where: str) -> None:
     assert expr == [LICENSE_EXPRESSION], f"{where}: License-Expression {expr}, expected [{LICENSE_EXPRESSION}]"
     files = sorted(re.findall(r"^License-File: (.*)$", text, re.M))
     assert files == sorted(LICENSE_FILES), f"{where}: License-File {files}, expected {sorted(LICENSE_FILES)}"
+    assert "Description-Content-Type: text/markdown" in text and "# BLASius" in text, f"{where}: no page for PyPI"
     print(f"{where}: License-Expression {LICENSE_EXPRESSION}; {len(files)} License-File entries")
 
 
@@ -415,7 +416,7 @@ STAGE_PROBE = r"""
 set -e
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq --no-install-recommends gcc libc6-dev binutils python3 libquadmath0 > /dev/null
+apt-get install -y -qq --no-install-recommends gcc libc6-dev binutils python3 > /dev/null
 cd /w
 cc=%(llvm)s/bin/clang
 # The release clang with this container's own glibc headers and libraries: the mistake the stage guards against.
@@ -445,6 +446,7 @@ def test_stage(a) -> None:
     cache_mount = f"{CONTAINER_CACHE}:/root/.cache/blasius:ro"
     base = f"/root/.cache/blasius/baseline/{key}"
     image = f"quay.io/pypa/manylinux_2_28_{ARCH}:latest"
+    run(["docker", "pull", "--quiet", image])  # else the first `docker run` mixes its progress into the output
     record = json.loads(run(["docker", "run", "--rm", "--name", "blasius-wheels-record", "-v", cache_mount, image,
                              "cat", f"{base}/lib/blasius/baseline-build.json"], quiet=True))
     assert record["lapack_flavour"] == "Fortran" and record["fortran_compiler"] == "flang", (

@@ -35,7 +35,9 @@ While a switch is off, GitHub still lists each run, as skipped. It uses no machi
    reviewer. The upload then waits for your approval.
 3. Set `BLASIUS_RELEASE`, start `release.yml` by hand, and read the result:
    `gh workflow run release.yml --repo mlxd/blasius`.
-4. Go through the [release checks](WHEELS.md#release-checks) that need real hardware.
+4. Read the project's page as PyPI will show it: `python/PYPI.md` is `README.md` with full links. After a
+   change of `README.md`, run `python3 tools/pypi_readme.py`; the test `pypi_readme` fails until then.
+5. Go through the [release checks](WHEELS.md#release-checks) that need real hardware.
 
 ## Publish a release
 
@@ -62,3 +64,13 @@ one fails, nothing is uploaded. A file on PyPI can't be replaced, so a mistake t
 
 GitHub's machines have no oneMKL, AOCL, ArmPL or FlexiBLAS, so the tests that need one are skipped there.
 [DEVELOPMENT.md](DEVELOPMENT.md) says how to supply them on your machine.
+
+## Cached OpenBLAS builds
+
+Building OpenBLAS takes about 15 minutes of a test job, so GitHub's cache keeps each variant
+(`.github/actions/baseline`). `tools/ci/baseline.py` names an entry by the compilers, the flags, the
+OpenBLAS release and the build scripts; when one of them changes, the next run builds it again. There is
+nothing to clear by hand. An entry made on `main` serves every pull request; one made on a pull request
+serves that pull request only. GitHub drops an entry after 7 days without use.
+
+The wheels of a release never come from this cache: `release.yml` builds their OpenBLAS in the same run.

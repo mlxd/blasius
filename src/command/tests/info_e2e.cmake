@@ -22,6 +22,7 @@
 #
 # macOS has no preset for the words mkl and aocl, and finds openblas in the
 # Homebrew keg first, so the runs there use Accelerate, and a fake by its path.
+# Linux on aarch64 has neither word: there armpl stands where mkl does.
 
 foreach(_v IN ITEMS BLASIUS PROBE FAKE FAKE64 WORK MODE)
     if(NOT DEFINED ${_v})
@@ -30,9 +31,21 @@ foreach(_v IN ITEMS BLASIUS PROBE FAKE FAKE64 WORK MODE)
 endforeach()
 
 file(REMOVE_RECURSE "${WORK}")
-file(MAKE_DIRECTORY "${WORK}/mklroot/lib" "${WORK}/aocl" "${WORK}/ld")
+file(MAKE_DIRECTORY "${WORK}/mklroot/lib" "${WORK}/aocl" "${WORK}/armpl/lib" "${WORK}/ld")
 file(COPY_FILE "${FAKE64}" "${WORK}/mklroot/lib/libmkl_rt.so.3")
+file(COPY_FILE "${FAKE}" "${WORK}/armpl/lib/libarmpl_lp64_mp.so")
+file(COPY_FILE "${FAKE}" "${WORK}/armpl/lib/libarmpl_ilp64_mp.so") # ArmPL has plain names in both widths
 file(COPY_FILE "${FAKE}" "${WORK}/ld/libopenblas.so.0")
+
+# The vendor library of this processor, and its file at LP64.
+set(_x86 ON)
+set(_vendor mkl)
+set(_vendor_file libmkl_rt.so.3)
+if(PROCESSOR MATCHES "^(aarch64|arm64)$")
+    set(_x86 OFF)
+    set(_vendor armpl)
+    set(_vendor_file libarmpl_lp64_mp.so)
+endif()
 
 # Run a program with `extra_env` (NAME=VALUE items) and no other BLASIUS_*
 # variable; sets rc, out (stdout) and err (stderr).
@@ -45,8 +58,8 @@ function(run extra_env)
         list(APPEND _unset --unset=${_name})
     endforeach()
     execute_process(
-        COMMAND ${CMAKE_COMMAND} -E env ${_unset} --unset=BENCH_FAKE_REPORT --unset=BENCH_FAKE_CRASH
-                MKLROOT=${WORK}/mklroot AOCL_ROOT=${WORK}/aocl "LD_LIBRARY_PATH=${WORK}/ld:$ENV{LD_LIBRARY_PATH}"
+        COMMAND ${CMAKE_COMMAND} -E env ${_unset} --unset=BENCH_FAKE_REPORT --unset=BENCH_FAKE_CRASH --unset=ARMPL_LIBRARIES
+                MKLROOT=${WORK}/mklroot AOCL_ROOT=${WORK}/aocl ARMPL_DIR=${WORK}/armpl "LD_LIBRARY_PATH=${WORK}/ld:$ENV{LD_LIBRARY_PATH}"
                 ${extra_env} ${ARGN}
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     message(STATUS "${extra_env} ${ARGN} -> ${_rc}\n${_out}${_err}")
@@ -154,7 +167,7 @@ if(MODE STREQUAL "match")
         return()
     endif()
     file(WRITE "${_conf}" "threads = 3\ndense.lp64.provider = \"openblas\"\ndense.ilp64.provider = \"openblas\"\n")
-    set(_env "BLASIUS_CONFIG=${_conf};BLASIUS_DENSE_ILP64_PROVIDER=mkl")
+    set(_env "BLASIUS_CONFIG=${_conf};BLASIUS_DENSE_ILP64_PROVIDER=${_vendor}")
     run_info("${_env}")
     expect_has("${out}" "config file: ${_conf}  [BLASIUS_CONFIG]\n")
     expect_has("${out}" "threads = 3  [config file: ${_conf}:1]\n")
@@ -162,17 +175,17 @@ if(MODE STREQUAL "match")
     expect_probe_agrees("${_env}")
     section_of(dense.lp64)
     expect_has("${section}" "dense.lp64.provider = openblas  [config file: ${_conf}:2]\n")
-    if(NOT section MATCHES "\n    openblas +[^\n]*libopenblas.so.0\n" OR NOT section MATCHES "\n    mkl +[^\n]*libmkl_rt.so.3\n")
-        message(FATAL_ERROR "match: the fake openblas and mkl must be listed as found")
+    if(NOT section MATCHES "\n    openblas +[^\n]*libopenblas.so.0\n" OR NOT section MATCHES "\n    ${_vendor} +[^\n]*${_vendor_file}\n")
+        message(FATAL_ERROR "match: the fake openblas and ${_vendor} must be listed as found")
     endif()
-    if(NOT section MATCHES "\n    aocl +not available")
+    if(_x86 AND NOT section MATCHES "\n    aocl +not available")
         message(FATAL_ERROR "match: aocl must be listed as not available")
     endif()
     section_of(dense.ilp64)
-    expect_has("${section}" "dense.ilp64.provider = mkl  [environment: BLASIUS_DENSE_ILP64_PROVIDER]\n")
+    expect_has("${section}" "dense.ilp64.provider = ${_vendor}  [environment: BLASIUS_DENSE_ILP64_PROVIDER]\n")
     expect_has("${section}" "not used: openblas  [config file: ${_conf}:3]")
     section_of(sparse.lp64)
-    if(NOT section MATCHES "\n    reference +built in\n" OR NOT section MATCHES "\n    mkl +not available")
+    if(NOT section MATCHES "\n    reference +built in\n" OR (_x86 AND NOT section MATCHES "\n    mkl +not available"))
         message(FATAL_ERROR "match: sparse has its reference provider, and the fake mkl has no sparse entry points")
     endif()
 
@@ -208,7 +221,7 @@ elseif(MODE STREQUAL "missing")
     expect_has("${out}" "not used: baseline  [config file: ${WORK}/sparse.toml:1]")
     section_of(sparse.lp64)
     expect_has("${section}" "Active provider: none")
-    if(NOT section MATCHES "\n    reference +built in\n" OR (NOT APPLE AND NOT section MATCHES "\n    mkl +not available"))
+    if(NOT section MATCHES "\n    reference +built in\n" OR (_x86 AND NOT APPLE AND NOT section MATCHES "\n    mkl +not available"))
         message(FATAL_ERROR "missing: the user's sparse.on_missing must not change which providers are listed")
     endif()
     if(APPLE AND section MATCHES "\n    (mkl|aocl) ")
@@ -237,10 +250,10 @@ elseif(MODE STREQUAL "crash" AND APPLE)
     expect_has("${section}" "Active provider: reference  (built in)\n")
 
 elseif(MODE STREQUAL "crash")
-    run_info("BLASIUS_CONFIG=;BENCH_FAKE_CRASH=mkl;BLASIUS_DENSE_LP64_PROVIDER=mkl")
+    run_info("BLASIUS_CONFIG=;BENCH_FAKE_CRASH=${_vendor};BLASIUS_DENSE_LP64_PROVIDER=${_vendor}")
     section_of(dense.lp64)
     expect_has("${section}" "Active provider: none: worker died (signal ")
-    if(NOT section MATCHES "\n    mkl +not available: worker died" OR NOT section MATCHES "\n    openblas +[^\n]*libopenblas.so.0\n")
+    if(NOT section MATCHES "\n    ${_vendor} +not available: worker died" OR NOT section MATCHES "\n    openblas +[^\n]*libopenblas.so.0\n")
         message(FATAL_ERROR "crash: only the provider that dies is not available")
     endif()
     section_of(sparse.ilp64)

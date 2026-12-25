@@ -82,7 +82,7 @@ The last line leaves out the `package` tests, many of which build a second BLASi
 | `default` | gcc | configure, build, run the tests |
 | `clang` | clang | the same, with `-Wdocumentation` |
 | `tsan` | clang | the same with `-fsanitize=thread` |
-| `asan` | clang | the same with `-fsanitize=address,undefined` |
+| `asan` | clang | the same with `-fsanitize=address,undefined`, without `vptr`: older Clang (18) counts it as part of `undefined`, newer Clang does not, and C programs do not link with it |
 | `lint` | clang | build as C++20, then run the `lint` tests ([Lint](#lint)) |
 | `python` | gcc | build the `blasius` wheel and run the `python` tests ([Python package](#python-package)) |
 | `full` | gcc | `default`, then the `slow` and the `python` tests |

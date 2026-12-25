@@ -140,6 +140,26 @@ int threadsThatWorked(Fn work) {
     return count;
 }
 
+/**
+ * @brief Wait until no thread of this process uses the CPU, for two seconds at most.
+ *
+ * OpenBLAS starts its threads when it is loaded, and each spins for about 0.1 s before it sleeps. On a busy
+ * machine that is enough CPU time for a thread without work to count as one that worked.
+ */
+void waitUntilIdle() {
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    long used = 0;
+    do {
+        const auto before = cpuTicks();
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        used = 0;
+        for (const auto& [tid, t] : cpuTicks()) {
+            const auto it = before.find(tid);
+            used += t - (it != before.end() ? it->second : 0);
+        }
+    } while (used > 1 && std::chrono::steady_clock::now() < end);
+}
+
 /** @brief Load `config` as the LP64 Slot's provider on the process-wide table. */
 bool load(const cfg::ProviderConfig& config) {
     const auto status = blasius::toStatus(blasius::DispatchTable::instance().loadProvider(config));
@@ -153,6 +173,7 @@ bool load(const cfg::ProviderConfig& config) {
 /** @brief Set 3 and count the threads a level-3 call on a thread created afterwards uses. */
 int checkThree(const char* what) {
     if (blasius_set_num_threads(kThreads) != BLASIUS_STATUS_OK) { return 1; }
+    waitUntilIdle();
     int workers = 0;
     std::thread caller([&] { workers = threadsThatWorked([] { gemmFor(0.6); }); });
     caller.join();

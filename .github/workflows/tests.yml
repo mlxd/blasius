@@ -21,7 +21,7 @@ env:
   JOBS: 4
 
 jobs:
-  # The Shipped baseline of the wheels (Flang, both widths), built once and used by the other jobs.
+  # The Shipped baseline of the wheels (Flang, both widths), built once and used by most other jobs.
   baseline:
     name: baseline (${{ matrix.runner }})
     strategy:
@@ -34,13 +34,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: cache
+      - uses: ./.github/actions/baseline
         with:
-          path: ~/.cache/blasius/baseline
-          key: baseline-${{ matrix.runner }}-${{ hashFiles('ext/baseline/**', 'tools/ci/baseline.py') }}
-      - if: steps.cache.outputs.cache-hit != 'true'
-        run: python3 tools/ci/baseline.py --manylinux-flang --stage-cpus "0-$((JOBS - 1))" --jobs "$JOBS"
+          args: --manylinux-flang --stage-cpus 0-3
 
   linux:
     name: ${{ matrix.preset }} (${{ matrix.runner }})
@@ -72,24 +68,35 @@ jobs:
           # Ubuntu's Doxygen is too old, and upstream has no aarch64 binary: the docs tests are skipped there.
           if [ "$(uname -m)" = x86_64 ]; then python tools/ci/get_doxygen.py ~/.local/bin; fi
           echo ~/.local/bin >> "$GITHUB_PATH"
-      # The openmp and serial presets build a baseline of their own.
-      - if: ${{ !startsWith(matrix.preset, 'openmp') && !startsWith(matrix.preset, 'serial') }}
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: matrix.preset == 'openmp-clang'
+        run: sudo apt-get install -y libomp-dev
+      # The openmp and serial presets have a baseline of their own (docs/DEVELOPMENT.md, "Threading variants").
+      - name: Choose the baseline
+        id: variant
+        run: |
+          case "${{ matrix.preset }}" in
+            openmp) args="--threading openmp --fortran-compiler gfortran" ;;
+            openmp-clang) args="--cc clang --threading openmp --lapack c" ;;
+            serial) args="--threading serial --fortran-compiler gfortran" ;;
+            serial-tsan) args="--cc clang --threading serial --fortran-compiler gfortran" ;;
+            *) args="--manylinux-flang --stage-cpus 0-3" ;;
+          esac
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/baseline
+        id: baseline
         with:
-          path: ~/.cache/blasius/baseline
-          key: baseline-${{ matrix.runner }}-${{ hashFiles('ext/baseline/**', 'tools/ci/baseline.py') }}
-          fail-on-cache-miss: true
+          args: ${{ steps.variant.outputs.args }}
       - name: Configure, build and test
         env:
+          BASELINE: ${{ steps.baseline.outputs.dir }}
           PRESET: ${{ matrix.preset }}
         run: |
-          options=(-DBLASIUS_TEST_OPENBLAS_OPENMP="/usr/lib/$(uname -m)-linux-gnu/openblas-openmp/libopenblas.so.0")
+          options=(-DBLASIUS_BASELINE_DIR="$BASELINE"
+                   -DBLASIUS_TEST_OPENBLAS_OPENMP="/usr/lib/$(uname -m)-linux-gnu/openblas-openmp/libopenblas.so.0")
           case "$PRESET" in
             openmp*) ;;
             serial*) options+=(-DBLASIUS_FORTRAN_COMPILER=gfortran) ;;
-            *) baseline=$(python3 tools/ci/baseline.py --manylinux-flang --reuse-only)
-               export BLASIUS_BASELINE_DIR="$baseline"
-               options+=(-DBLASIUS_BASELINE_DIR="$baseline") ;;
+            *) export BLASIUS_BASELINE_DIR="$BASELINE" ;;
           esac
           # `slow` and `python` are test presets of the default build.
           case "$PRESET" in slow | python) build=default ;; *) build=$PRESET ;; esac
@@ -115,10 +122,15 @@ jobs:
           python-version: "3.14"
       - name: Install tools
         run: |
-          brew install ninja doxygen pkgconf
+          brew install ninja pkgconf
+          # Homebrew has no built packages for Intel any more, and Doxygen would compile CMake first,
+          # for 24 minutes: the docs tests are skipped there.
+          if [ "$(uname -m)" = arm64 ]; then brew install doxygen; fi
           python tools/ci/bootstrap.py
+      - uses: ./.github/actions/baseline
+        id: baseline
       - name: Configure, build and test
         run: |
-          cmake --preset default
+          cmake --preset default -DBLASIUS_BASELINE_DIR="${{ steps.baseline.outputs.dir }}"
           cmake --build --preset default -j "$JOBS"
           ctest --preset default -j "$JOBS"

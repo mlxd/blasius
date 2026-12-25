@@ -237,7 +237,8 @@ std::vector<Choice> choices(std::string_view routine, const std::vector<std::str
         }
         out = std::move(next);
     }
-    if (has("incX")) {
+    // i?amax takes a positive increment only: for another one the reference returns 0, a native CBLAS anything.
+    if (has("incX") && !r.ends_with("amax")) {
         std::vector<Choice> next;
         for (const auto& c : out) {
             next.push_back(c);

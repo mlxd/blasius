@@ -395,11 +395,18 @@ def ensure_sysroot(pins: StagePins, stage: Path, cpus: str) -> None:
 
 # Run as root in the Ubuntu container: the tools it needs, then baseline.py
 # again with --in-stage, then the files back to the invoking user. libquadmath0
-# is a run-time need of the release compiler binaries themselves (a tool of the
-# build, in no output): the baseline links and ships neither it nor libgfortran.
+# is a run-time need of the x86_64 release compiler binaries themselves (a tool of
+# the build, in no output): the baseline links and ships neither it nor libgfortran.
+# Ubuntu has no libquadmath0 for aarch64.
 # libc6-dev: OpenBLAS runs the bare compiler, without the sysroot flags, to ask
 # whether it can make the AVX-512 (or SVE) kernels, and that needs C headers.
-STAGE_PACKAGES = "python3 python3-pip binutils perl make ca-certificates libc6-dev libquadmath0"
+STAGE_PACKAGES = "python3 python3-pip binutils perl make ca-certificates libc6-dev"
+
+
+def stage_packages(arch: str) -> str:
+    return STAGE_PACKAGES + (" libquadmath0" if arch == "x86_64" else "")
+
+
 STAGE_SCRIPT = r"""
 set -e
 export DEBIAN_FRONTEND=noninteractive
@@ -434,7 +441,7 @@ def stage_in_container(args: argparse.Namespace, pins: StagePins) -> None:
     chown = STAGE_MOUNT if args.cache_volume else f"{STAGE_MOUNT} {STAGE_CACHE}"
     script = STAGE_SCRIPT.format(args=" ".join(shlex.quote(a) for a in inner), uid=os.getuid(),
                                  gid=os.getgid(), chown=chown, cmake=pip_pin["stage_cmake"],
-                                 ninja=pip_pin["stage_ninja"], packages=STAGE_PACKAGES)
+                                 ninja=pip_pin["stage_ninja"], packages=stage_packages(pins.arch))
     if not args.cache_volume:
         Path(cache_src).mkdir(parents=True, exist_ok=True)
     docker("run", "--rm", "--name", f"{STAGE_PREFIX}-stage", "--network=host",
@@ -486,7 +493,7 @@ def key_inputs(args: argparse.Namespace) -> dict[str, str]:
         cc_id = f"llvm-release {pins.version} sha256:{pins.sha256} clang"
         toolchain_id = hashlib.sha256(pins.toolchain_text().encode()).hexdigest()
         extra = {"llvm_release": f"{pins.version} sha256:{pins.sha256}",
-                 "sysroot_image": pins.sysroot_image, "stage_packages": STAGE_PACKAGES}
+                 "sysroot_image": pins.sysroot_image, "stage_packages": stage_packages(pins.arch)}
     else:
         # C_LAPACK builds no Fortran, so no Fortran compiler splits its cache.
         fc_kind, fc_id = fortran_inputs(args, default_fc) if flavour == "Fortran" else ("", "")

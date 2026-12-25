@@ -27,7 +27,14 @@ def o(request) -> dict:
 def test_same_output_as_a_direct_link(program, o, ref_lapack_dir):
     testing = ref_lapack_dir / "BLAS" / "TESTING"
     obj = o["work"] / f"{program}.o"
-    links.run([o["fc"], "-O1", "-w", *links.integer_flags(o["width"]), "-c", testing / f"{program}.f", "-o", obj])
+    # The level 1 programs fill a vector from RANDOM_NUMBER, which gfortran seeds anew in each run, and
+    # print it with a failure: with numbers that are the same in both runs, only the library can differ.
+    source = o["work"] / f"{program}.f"
+    text, n = re.subn(r"CALL RANDOM_NUMBER\(WORK\(I\)\)", "WORK(I) = MOD(REAL(I)*0.618034, 1.0)",
+                      (testing / source.name).read_text())
+    assert n == program.endswith("1"), f"{program}.f: {n} calls of RANDOM_NUMBER"
+    source.write_text(text)
+    links.run([o["fc"], "-O1", "-w", *links.integer_flags(o["width"]), "-c", source, "-o", obj])
     through, straight, called = links.link_both(o, obj, program)
 
     data = None
