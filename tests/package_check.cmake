@@ -6,7 +6,7 @@
 #                   (only blasius_* names, every dispatch stub strong, none
 #                   missing); build and run an out-of-tree consumer, including
 #                   a CBLAS call through blasius.h that dispatches to a fixture
-#                   provider; find_package(0.2) must fail (SameMinorVersion)
+#                   provider; find_package of the next minor must fail (SameMinorVersion)
 #                   Then, still in this mode: with nothing configured the first
 #                   dgemm of each width runs on the Shipped baseline in
 #                   <prefix>/lib/blasius (and no system BLAS is loaded), and
@@ -38,8 +38,9 @@
 #       (mode shared: the consumer linked without -pthread)
 #   -DCONSUMER_C_FLAGS=<flags>  -DCONSUMER_LINK_FLAGS=<flags>  (optional; the
 #       main build's CMAKE_C_FLAGS / CMAKE_EXE_LINKER_FLAGS, for the consumers)
-#   -DEXPECT_SONAME=libblasius.so.0.1  -DEXPECT_FULL=libblasius.so.0.1.0
-#       (macOS: libblasius.0.1.dylib and libblasius.0.1.0.dylib)
+#   -DEXPECT_SONAME=libblasius.so.0.N  -DEXPECT_FULL=libblasius.so.0.N.P
+#       (macOS: libblasius.0.N.dylib and libblasius.0.N.P.dylib)
+#   -DVERSION=0.N.P  -DVERSION_FULL=<the same, with -dev between releases>
 #   -DBASELINE_LINK=<the main build's BLASIUS_BASELINE_LINK> (mode shared): with
 #       `embedded` the first calls must load no baseline file at all, and none
 #       may be installed (tests/embedded/embedded_check.cmake checks the rest)
@@ -61,6 +62,13 @@ function(expect_fail)
 endfunction()
 
 include(${CMAKE_CURRENT_LIST_DIR}/shared_object.cmake)
+
+if(NOT VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.[0-9]+$")
+    message(FATAL_ERROR "VERSION is '${VERSION}', not x.y.z")
+endif()
+set(SERIES "${CMAKE_MATCH_1}.${CMAKE_MATCH_2}")
+math(EXPR NEXT_SERIES "${CMAKE_MATCH_2} + 1")
+set(NEXT_SERIES "${CMAKE_MATCH_1}.${NEXT_SERIES}")
 
 function(build_consumer prefix dir version mode)
     set(args -S ${SRC_DIR}/tests/consumer -B ${dir} -DCMAKE_PREFIX_PATH=${prefix}
@@ -257,7 +265,7 @@ if(MODE STREQUAL "shared")
         message(FATAL_ERROR "a dispatch stub is weak; they must be strong: ${weak}")
     endif()
     # Out-of-tree consumer.
-    build_consumer(${prefix} ${WORK_DIR}/consumer 0.1 exe)
+    build_consumer(${prefix} ${WORK_DIR}/consumer ${SERIES} exe)
     run(${WORK_DIR}/consumer/consumer)
     # The default header binds source-level cblas_ddot to the prefixed symbol:
     # the object references no unprefixed name, and the call dispatches.
@@ -270,11 +278,12 @@ if(MODE STREQUAL "shared")
     endif()
     run(${CMAKE_COMMAND} -E env BLASIUS_BLAS_LIB=${TEST_PROVIDER} BLASIUS_BLAS_PREFIX=scipy_
         ${WORK_DIR}/consumer/consumer_dot)
-    # SameMinorVersion: 0.2 must be rejected, 0.1.0 accepted.
+    # SameMinorVersion: the next minor must be rejected, this version accepted. A development build
+    # counts as the version it leads to.
     expect_fail(${CMAKE_COMMAND} -S ${SRC_DIR}/tests/consumer -B ${WORK_DIR}/consumer02
-                -DCMAKE_PREFIX_PATH=${prefix} -DCONSUMER_VERSION=0.2)
+                -DCMAKE_PREFIX_PATH=${prefix} -DCONSUMER_VERSION=${NEXT_SERIES})
     run(${CMAKE_COMMAND} -S ${SRC_DIR}/tests/consumer -B ${WORK_DIR}/consumer010
-        -DCMAKE_PREFIX_PATH=${prefix} -DCONSUMER_VERSION=0.1.0)
+        -DCMAKE_PREFIX_PATH=${prefix} -DCONSUMER_VERSION=${VERSION})
 
     # Default search is the Shipped baseline, found through dladdr on libblasius.
     # With nothing configured, the first call of each width runs on it, and no
@@ -326,7 +335,7 @@ elseif(MODE STREQUAL "none")
     if(baseline_files)
         message(FATAL_ERROR "a none build must not install baseline files: ${baseline_files}")
     endif()
-    build_consumer(${prefix} ${WORK_DIR}/consumer 0.1 exe)
+    build_consumer(${prefix} ${WORK_DIR}/consumer ${SERIES} exe)
     # With a system BLAS on the machine and nothing configured: no probing, an
     # Error naming the config options, then an abort on the first call.
     run_unconfigured(${WORK_DIR}/consumer/consumer_first_call ${prefix}/lib)
@@ -362,7 +371,7 @@ elseif(MODE STREQUAL "static")
     build_nested(${WORK_DIR}/build -DBLASIUS_SHARED=OFF TARGET blasius blasius_compat blasius_compat64
                  ${FORTRAN_ARCHIVES} blasius_command)
     run(${CMAKE_COMMAND} --install ${WORK_DIR}/build --prefix ${prefix})
-    build_consumer(${prefix} ${WORK_DIR}/consumer 0.1 sharedlib)
+    build_consumer(${prefix} ${WORK_DIR}/consumer ${SERIES} sharedlib)
     file(GLOB_RECURSE consumer_lib ${WORK_DIR}/consumer/libconsumer_lib${SO_SUFFIX})
     so_exports(${consumer_lib} names)
     if(NOT "consumer_version" IN_LIST names)

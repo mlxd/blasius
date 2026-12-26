@@ -6,7 +6,7 @@
 # tests/consumers/meson/meson_check.cmake.
 project('blasius_meson_prefixed', 'c', meson_version: '>=1.1.0')
 
-blasius_dep = dependency('blasius', version: '>=0.1')
+blasius_dep = dependency('blasius', version: '>=0.2')
 
 # The rpath reaches libblasius, and through it the Shipped baseline beside it.
 executable('prefixed', 'main.c',

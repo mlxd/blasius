@@ -35,7 +35,7 @@ python -m pip wheel -v --no-build-isolation --no-deps -w "$out/unrepaired" "$pro
 
 case $(uname -s) in
 Linux)
-    auditwheel repair --exclude libblasius.so.0.1 -w "$out" "$out"/unrepaired/*.whl
+    auditwheel repair --exclude libblasius.so.0.2 -w "$out" "$out"/unrepaired/*.whl
     ;;
 Darwin)
     # delocate still resolves the @rpath dependency it leaves out: the blasius lib

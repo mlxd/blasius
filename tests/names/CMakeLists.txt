@@ -18,7 +18,7 @@ option(SUB_BARE "add a bare shared library in a subdirectory" OFF)
 option(CONFLICT "link compat and compat64 into one target" OFF)
 option(CONFLICT_FORTRAN "link fortran and compat64 into one target" OFF)
 
-find_package(BLASius 0.1 REQUIRED)
+find_package(BLASius 0.2 REQUIRED)
 
 set(NAMES_SRC ${CMAKE_CURRENT_SOURCE_DIR})
 

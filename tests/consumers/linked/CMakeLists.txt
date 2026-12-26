@@ -11,7 +11,7 @@ project(blasius_consumer_linked LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(BLASius 0.1 REQUIRED)
+find_package(BLASius 0.2 REQUIRED)
 
 # The kernels library: its own prototypes under the blasius_ prefix macro; here
 # linked to BLASius::blasius.

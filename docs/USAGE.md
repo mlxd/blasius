@@ -65,7 +65,7 @@ Save this as `CMakeLists.txt` beside it:
 ```cmake
 cmake_minimum_required(VERSION 3.24)
 project(first LANGUAGES C)
-find_package(BLASius 0.1 REQUIRED)
+find_package(BLASius 0.2 REQUIRED)
 add_executable(first first.c)
 target_link_libraries(first PRIVATE BLASius::blasius)
 ```

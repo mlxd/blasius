@@ -6,6 +6,6 @@ libdir=@PC_LIBDIR@
 
 Name: @PC_NAME@
 Description: BLASius @PC_DESCRIPTION@
-Version: @PROJECT_VERSION@
-Requires: blasius = @PROJECT_VERSION@
+Version: @BLASIUS_VERSION@
+Requires: blasius = @BLASIUS_VERSION@
 Libs: -L${libdir} -l@PC_LIBRARY@

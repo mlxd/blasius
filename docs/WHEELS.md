@@ -80,10 +80,10 @@ off, and `cblas_ddot` at both widths loads the Shipped baseline.
 
   ```sh
   SKBUILD_CMAKE_DEFINE="BLASIUS_LAPACK_SRC=/path/to/lapack.tar.gz;BLASIUS_OPENBLAS_SRC=/path/to/openblas.tar.gz" \
-      pip wheel blasius-0.1.0.tar.gz
+      pip wheel blasius-0.2.0.tar.gz
   # Or, instead of OpenBLAS, a prebuilt baseline (a lib/blasius directory with both widths):
   SKBUILD_CMAKE_DEFINE="BLASIUS_LAPACK_SRC=/path/to/lapack.tar.gz;BLASIUS_BASELINE_DIR=/path/to/lib/blasius" \
-      pip wheel blasius-0.1.0.tar.gz
+      pip wheel blasius-0.2.0.tar.gz
   ```
 
   `-C cmake.define.<NAME>=<value>` works the same way. The FetchContent

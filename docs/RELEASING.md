@@ -41,7 +41,13 @@ While a switch is off, GitHub still lists each run, as skipped. It uses no machi
 
 ## Publish a release
 
-1. Set the version in `project("blasius" VERSION x.y.z)` in `CMakeLists.txt`, and merge.
+Between releases, `main` calls itself the next version with `-dev`: `0.2.0-dev`. pip writes that as
+`0.2.0.dev0`, and sorts it after 0.1.0 and before 0.2.0. The library's name already has the new number,
+`libblasius.so.0.2`, so a development build is never loaded in place of a release.
+
+1. Remove the mark, and merge: `python3 tools/set_version.py X.Y.Z`. It writes the version in
+   `CMakeLists.txt`, and in the samples, test projects and pins that repeat it. The test `set_version`
+   fails when one of them disagrees.
 2. Create the release. Its tag is `v` and the version:
 
    ```sh
@@ -49,8 +55,10 @@ While a switch is off, GitHub still lists each run, as skipped. It uses no machi
    ```
 
 3. Approve the `pypi` environment when the tests and the wheels have passed.
+4. Start the next cycle, and merge: `python3 tools/set_version.py X.Y+1.0-dev`. Use a new minor version
+   when the ABI may change; while the major version is 0, that is the usual step.
 
-The upload needs all of these: a tag that matches the version, every test job, the wheel checks on
+The upload needs all of these: a tag that matches the version and has no `-dev`, every test job, the wheel checks on
 each platform, and a folder with exactly the sdist and six wheels (`tools/ci/check_release.py`). If
 one fails, nothing is uploaded. A file on PyPI can't be replaced, so a mistake there takes a new version.
 

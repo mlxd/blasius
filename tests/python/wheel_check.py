@@ -214,6 +214,11 @@ def soversion_of(version: str) -> str:
     return f"{major}.{minor}"
 
 
+def pip_version(version: str) -> str:
+    """How a file name and pip spell `version`: a development build is 0.N.P-dev here, 0.N.P.dev0 there."""
+    return version.removesuffix("-dev") + (".dev0" if version.endswith("-dev") else "")
+
+
 def lib_name(soversion: str) -> str:
     return f"libblasius.{soversion}.dylib" if sys.platform == "darwin" else f"libblasius.so.{soversion}"
 
@@ -276,7 +281,7 @@ def test_contents(a) -> None:
     version = st["version"]
     sov = soversion_of(version)
     plat = sysconfig.get_platform().replace("-", "_").replace(".", "_")
-    expected_name = f"blasius-{version}-cp312-abi3-{plat}.whl"
+    expected_name = f"blasius-{pip_version(version)}-cp312-abi3-{plat}.whl"
     if sys.platform.startswith("linux"):
         assert wheel.name == expected_name, f"wheel is {wheel.name}, expected {expected_name}"
     else:
@@ -353,7 +358,7 @@ def test_contents(a) -> None:
         for f in ("blasius/__init__.py", "blasius/_layout.py", "blasius/_blasius.pyi", "blasius/py.typed"):
             assert f in names, f"{f} is missing"
 
-        di = f"blasius-{version}.dist-info"
+        di = f"blasius-{pip_version(version)}.dist-info"
         tags = [ln.split(":", 1)[1].strip() for ln in zf.read(f"{di}/WHEEL").decode().splitlines()
                 if ln.startswith("Tag:")]
         assert tags == [f"cp312-abi3-{plat}"] or not sys.platform.startswith("linux"), f"WHEEL tags {tags}"
@@ -749,7 +754,7 @@ def test_free_threaded(a) -> None:
     wheel = build_wheel(py, Path(a.src), work, "ft", a.baseline_dir, a.ref_lapack,
                         {"PYTHONPATH": str(tools)})
     plat = sysconfig.get_platform().replace("-", "_").replace(".", "_")
-    want = f"blasius-{a.version}-{tag}-{tag}t-{plat}.whl"
+    want = f"blasius-{pip_version(a.version)}-{tag}-{tag}t-{plat}.whl"
     assert wheel.name == want or not sys.platform.startswith("linux"), (
         f"free-threaded wheel {wheel.name}, expected {want}")
     print(f"free-threaded wheel: {wheel.name}")

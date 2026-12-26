@@ -14,5 +14,5 @@
 int main(void) {
     const char* v = blasius_version();
     printf("blasius_version %s\n", v);
-    return strcmp(v, "0.1.0") == 0 ? 0 : 1;
+    return strcmp(v, CONSUMER_EXPECTED_VERSION) == 0 ? 0 : 1;
 }
