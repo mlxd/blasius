@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# The programs of the Python tutorials (examples/tutorials/python), and the output that
-# docs/tutorials shows for them:
+# The programs of the Python tutorials (examples/tutorials/python) and the Julia demo
+# (examples/tutorials/julia), and the output that docs/tutorials shows for them:
 #
 #   tutorials.numpy_scipy      labels `docs` and `python`, on the wheel of python.wheel_build
+#   tutorials.julia            labels `docs` and `python`, on the same wheel, with the `julia` on PATH;
+#                              Skipped without one
 #   tutorials.jax.<version>    labels `jax` and `slow`, in the environments of tests/addons/jax
 #   tutorials.torch.<version>  labels `torch` and `slow`, with the interpreters of BLASIUS_TEST_TORCH
 #                              (tests/python/torch.cmake)
@@ -20,6 +22,11 @@ set(_wheel_work ${CMAKE_BINARY_DIR}/tests/python/work)
 add_test(NAME tutorials.numpy_scipy
          COMMAND ${_pytest} ${CMAKE_CURRENT_SOURCE_DIR}/check_tutorials.py --work ${_wheel_work})
 set_tests_properties(tutorials.numpy_scipy PROPERTIES FIXTURES_REQUIRED "blasius_wheel;blasius_dropin"
+                     LABELS "docs;python;dropin" SKIP_REGULAR_EXPRESSION "BLASIUS_SKIP" TIMEOUT 300)
+
+add_test(NAME tutorials.julia
+         COMMAND ${_pytest} ${CMAKE_CURRENT_SOURCE_DIR}/check_julia.py --work ${_wheel_work})
+set_tests_properties(tutorials.julia PROPERTIES FIXTURES_REQUIRED blasius_wheel
                      LABELS "docs;python;dropin" SKIP_REGULAR_EXPRESSION "BLASIUS_SKIP" TIMEOUT 300)
 
 set(_frameworks ${CMAKE_CURRENT_SOURCE_DIR}/check_frameworks.py)

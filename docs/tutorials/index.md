@@ -61,4 +61,5 @@ fortran
 rust
 jax
 pytorch
+julia
 ```
