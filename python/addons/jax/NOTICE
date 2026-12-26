@@ -1,0 +1,24 @@
+SPDX-License-Identifier: Apache-2.0
+
+blasius-jax
+Copyright Lee James O'Riordan and The BLASius contributors
+
+blasius-jax is licensed under the Apache License, Version 2.0: see LICENSE.
+
+libblasius_jax.so contains code from the three projects below. All are under the
+Apache License, Version 2.0, the text in LICENSE. None of them has a NOTICE file.
+
+JAX (https://github.com/jax-ml/jax), jax-v0.12.2
+    Copyright 2021, 2024 The JAX Authors.
+    Its CPU LAPACK handlers, compiled unchanged from jaxlib/cpu/lapack_kernels.cc,
+    lapack_kernels.h and lapack_kernels_using_lapack.cc, and jaxlib/ffi_helpers.h.
+    The files and their SHA-256 are in ext/jax.pin of the source.
+
+XLA (https://github.com/openxla/xla), as jaxlib 0.10.2 has it
+    Copyright 2023 The OpenXLA Authors.
+    The headers of its foreign function interface, unchanged: xla/ffi/api
+    (ext/xla.pin).
+
+Abseil (https://github.com/abseil/abseil-cpp), 20260817.0
+    Copyright 2017 The Abseil Authors.
+    Linked in statically, unchanged (ext/abseil.pin).

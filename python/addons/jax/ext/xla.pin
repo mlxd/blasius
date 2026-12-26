@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# The headers of XLA's foreign function interface (FFI), as jaxlib <version> has them: read by
+# CMakeLists.txt. `url` is the XLA commit that this jaxlib was built from; each `file` line has the
+# SHA-256 and the path of one file below it.
+#
+# Older than jax.pin on purpose. JAX refuses a handler built with newer FFI headers than its own and
+# takes one built with older headers, so one binary serves this jaxlib and the later ones.
+version=0.10.2
+url=https://raw.githubusercontent.com/openxla/xla/5a9e73cbd92530cac2ac36f4736a774b2412afe2
+file=7f76572a80ed2097e5924e6d02d84891c725300172280bd009c0a7c9ac7961eb xla/ffi/api/api.h
+file=85fc385c2d3a6b539a05b9cf4c3535aa24b4b41040f9e111c1f2c11b0e2fa539 xla/ffi/api/c_api.h
+file=4e4a1d8f9825e88e15a2bcbb7c08eb6233f020b952cab5bbbb8510e3017515c5 xla/ffi/api/ffi.h

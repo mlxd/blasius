@@ -3,7 +3,8 @@
 # The `blasius` Python package (ADR 0005).
 #
 # python.wheel_rpath_unit (label package) checks blasius_wheel_rpath's rpath
-# computation for ELF and Mach-O; it needs nothing but CMake.
+# computation for ELF and Mach-O; it needs nothing but CMake. python.addons_unit
+# (label package) checks the import hook of blasius.dropin for optional packages.
 #
 # Label `python` (not in the default test presets; `ctest --preset python`, or
 # `-L python`): each test runs pytest on one node of wheel_check.py (or
@@ -28,6 +29,8 @@ add_test(NAME python.wheel_rpath_unit
          COMMAND ${CMAKE_COMMAND} -DMODULE=${PROJECT_SOURCE_DIR}/cmake/BLASiusWheelRpath.cmake
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/wheel_rpath_unit.cmake)
 set_tests_properties(python.wheel_rpath_unit PROPERTIES LABELS package)
+blasius_add_pytest(python.addons_unit ${CMAKE_CURRENT_SOURCE_DIR}/test_addons.py)
+set_tests_properties(python.addons_unit PROPERTIES LABELS package)
 
 if(NOT UNIX OR NOT BLASIUS_SHARED)
     return()
@@ -275,8 +278,8 @@ if(TARGET blasius_scipy_lp64)
     add_test(NAME python.dropin_install COMMAND ${_pytest} ${_check}::test_dropin_install ${_opts})
     set_tests_properties(python.dropin_install PROPERTIES FIXTURES_SETUP blasius_dropin LABELS "python;dropin"
                          SKIP_REGULAR_EXPRESSION "BLASIUS_SKIP" TIMEOUT 600)
-    foreach(_case IN ITEMS alone late_numpy late_scipy absent results bindings swap bundled mkl threads pools
-                           report report_plain)
+    foreach(_case IN ITEMS alone late_numpy late_scipy addon late_addon absent results bindings swap bundled mkl
+                           threads pools report report_plain)
         add_test(NAME python.dropin_${_case} COMMAND ${_pytest} "${_check}::test_dropin[${_case}]" ${_opts} ${_dropin_fx})
         set_tests_properties(python.dropin_${_case} PROPERTIES FIXTURES_REQUIRED "blasius_wheel;blasius_dropin"
                              LABELS "python;dropin" SKIP_REGULAR_EXPRESSION "BLASIUS_SKIP" TIMEOUT 300)

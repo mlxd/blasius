@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The `blasius-jax` wheel, the optional package behind `pip install blasius[jax]`: the add-on module
+# _blasius_jax and libblasius_jax.so (CMakeLists.txt). It has a patch version of its own, so that it can
+# follow the releases of jaxlib. Build it with `pip wheel python/addons/jax`.
+#
+# The library has no Python in it, so one wheel serves every Python version, py3-none-<platform>.
+
+[build-system]
+# blasius: its CMake package, the archive with the LAPACK names, and libblasius to link to.
+requires = ["scikit-build-core>=1.1.2,<2", "blasius>=0.2.0.dev0,<0.3"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "blasius-jax"
+version = "0.2.0.dev0"
+description = "Serves JAX's LAPACK calls on the CPU through BLASius"
+authors = [{ name = "Lee James O'Riordan" }]
+requires-python = ">=3.12"
+# JAX, XLA and Abseil too: NOTICE.
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+# blasius 0.1.0 has no add-ons: with it this package would do nothing, silently. The upper limit is
+# the SONAME the library needs, libblasius.so.0.2. JAX, which brings its jaxlib, has no upper
+# limit: the add-on leaves a version that it doesn't know alone, with a Warning.
+dependencies = ["blasius>=0.2.0.dev0,<0.3", "jax>=0.7.1"]
+keywords = ["BLAS", "LAPACK", "JAX", "linear algebra"]
+classifiers = [
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: C++",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+
+[project.readme]
+content-type = "text/markdown"
+text = """
+# blasius-jax
+
+Serves the LAPACK calls of [JAX](https://docs.jax.dev) on the CPU through
+[BLASius](https://github.com/mlxd/blasius), for the versions of `jaxlib` that have a LAPACK built in.
+There is nothing to import from this package. Install it with `pip install blasius[jax]`, and import
+`blasius.dropin` before JAX:
+
+```python
+import blasius.dropin  # first
+import jax
+```
+
+It needs Linux on x86_64 or aarch64. The versions of `jaxlib`, and what is not served, are in
+[the documentation](https://blasius.readthedocs.io/en/latest/DROP_IN.html#jax).
+"""
+
+[project.urls]
+Homepage = "https://github.com/mlxd/blasius"
+Documentation = "https://blasius.readthedocs.io/en/latest/DROP_IN.html#jax"
+Issues = "https://github.com/mlxd/blasius/issues"
+
+[project.entry-points."blasius.dropin"]
+"jaxlib.lapack" = "_blasius_jax"
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.version = ">=3.28"
+wheel.packages = ["_blasius_jax"]
+wheel.install-dir = "_blasius_jax"
+wheel.py-api = "py3"
+
+[tool.cibuildwheel]
+build = ["cp312-manylinux_*"]
+build-verbosity = 1
+
+[tool.cibuildwheel.linux]
+archs = ["native"]
+manylinux-x86_64-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"
+# libblasius comes with the `blasius` package (the library's RUNPATH is $ORIGIN/../blasius/lib).
+repair-wheel-command = "auditwheel repair --exclude libblasius.so.0.2 -w {dest_dir} {wheel}"

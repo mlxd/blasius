@@ -17,6 +17,10 @@ The import raises :class:`RuntimeError` when NumPy or SciPy is already imported:
 calls are bound to the OpenBLAS they bundle by then, and nothing here can move them. It
 raises :class:`ImportError` where BLASius has no drop-in libraries (macOS).
 
+An optional package can serve another package, such as JAX, behind this same import. It acts when the
+program imports that one, which must not have happened yet either. Nothing here imports the two
+(:mod:`blasius._addons`).
+
 It lasts for the life of the process and holds for that process only. A forked child has
 it; a spawned one must import this module again, also before NumPy. ``import blasius``
 alone never does any of this. :func:`report` names the modules that still call another
@@ -31,7 +35,7 @@ import os
 import sys
 from types import ModuleType
 
-from . import dense_ilp64, dense_lp64, get_lib_dir, scan_bypasses
+from . import _addons, dense_ilp64, dense_lp64, get_lib_dir, scan_bypasses
 from ._layout import DROPIN_LIBRARIES
 
 __all__ = ["report"]
@@ -51,12 +55,18 @@ def _activate() -> None:
         raise RuntimeError(
             f"blasius.dropin was imported after {' and '.join(late)}, whose BLAS and LAPACK calls are already bound "
             "to the bundled OpenBLAS. Import it first, before anything that imports NumPy or SciPy.")
+    late = _addons.late()
+    if late:
+        names = " and ".join(late)
+        raise RuntimeError(f"blasius.dropin was imported after {names}, whose BLAS and LAPACK calls are already bound. "
+                           f"Import it first, before anything that imports {names}.")
     if not DROPIN_LIBRARIES:
         raise ImportError("this build of BLASius has no drop-in libraries: they need Linux on x86_64 or aarch64",
                           name=__name__)
     for name in DROPIN_LIBRARIES:
         # ctypes never closes a library.
         ctypes.CDLL(os.path.join(get_lib_dir(), name), mode=os.RTLD_NOW | os.RTLD_GLOBAL)
+    _addons.install()
 
 
 def _elsewhere() -> dict[tuple[str, str], int]:
