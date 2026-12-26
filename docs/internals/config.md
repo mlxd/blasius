@@ -87,12 +87,6 @@ Terms: [Consumer default](../glossary.md), [Application override](../glossary.md
 :project: blasius-internals
 ```
 
-## `src/config/device_types.hpp`
-
-```{doxygenfile} device_types.hpp
-:project: blasius-internals
-```
-
 ## `src/config/blasius_toml.hpp`
 
 ```{doxygenfile} blasius_toml.hpp

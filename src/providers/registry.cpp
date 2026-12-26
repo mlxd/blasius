@@ -10,11 +10,9 @@
 #include "registry.hpp"
 
 #include <algorithm>
-#include <cstdint>
 #include <string>
 #include <system_error>
 
-#include "BLProvider.hpp"
 #include "build_config.hpp"
 #include "static_registry.hpp"
 
@@ -32,10 +30,6 @@
 extern "C" void blasius_embedded_baseline_lp64();
 /** @brief The embedded ILP64 baseline's anchor: registers it. Called as the LP64 one is. */
 extern "C" void blasius_embedded_baseline_ilp64();
-
-// Compile-time proof that the provider base handles both index widths.
-template class BLVariant<std::int32_t>;
-template class BLVariant<std::int64_t>;
 
 namespace blasius::providers {
 

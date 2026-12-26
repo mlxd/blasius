@@ -33,6 +33,7 @@ HEADERS = [
     "blasius.h",
     "blasius_config.h",
     "blasius_export.h",
+    "blasius_gpu.h",
     "blasius_int.h",
     "blasius_lapack_info.h",
     "blasius_provider_spec.h",

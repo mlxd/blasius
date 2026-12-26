@@ -29,6 +29,7 @@ INPUT                  = include/blasius/blasius.h \
                          include/blasius/blasius_int.h \
                          include/blasius/blasius_width.h \
                          include/blasius/blasius_sparse.h \
+                         include/blasius/blasius_gpu.h \
                          include/blasius/blasius_export.h \
                          include/blasius/register_provider.h \
                          include/blasius/blasius.hpp \

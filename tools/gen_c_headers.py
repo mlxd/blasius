@@ -70,7 +70,7 @@ ROOT = Path(__file__).resolve().parent.parent
 INC = ROOT / "include" / "blasius"
 ABI = INC / "abi"
 # The headers, in a fixed order: abi/<x>.hpp gives blasius_<x>.h.
-HEADERS = ("config", "lapack_info", "provider_spec", "runtime", "sparse", "status", "types", "width")
+HEADERS = ("config", "gpu", "lapack_info", "provider_spec", "runtime", "sparse", "status", "types", "width")
 
 BUILTINS = {
     "VOID": "void",
@@ -385,7 +385,8 @@ class Libclang:
     def _qual(self, c):
         parts = []
         while c is not None and c.kind != self.ci.CursorKind.TRANSLATION_UNIT:
-            parts.append(c.spelling)
+            if c.kind != self.ci.CursorKind.LINKAGE_SPEC:
+                parts.append(c.spelling)
             c = c.semantic_parent
         return parts[::-1]
 

@@ -23,6 +23,7 @@
 #include <blasius/blasius.h>
 #include <blasius/blasius_config.h>
 #include <blasius/blasius_export.h>
+#include <blasius/blasius_gpu.h>
 #include <blasius/blasius_int.h>
 #include <blasius/blasius_lapack_info.h>
 #include <blasius/blasius_name_macros.h>

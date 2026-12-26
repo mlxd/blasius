@@ -18,6 +18,7 @@
 // sees it.
 #include <blasius/abi/c_enumerator.hpp>
 #include <blasius/abi/config.hpp>
+#include <blasius/abi/gpu.hpp>
 #include <blasius/abi/lapack_info.hpp>
 #include <blasius/abi/provider_spec.hpp>
 #include <blasius/abi/runtime.hpp>

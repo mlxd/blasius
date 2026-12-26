@@ -61,9 +61,3 @@ Terms: [Provider](../glossary.md), [Baseline provider](../glossary.md), [Shipped
 ```{doxygenfile} static_registry.cpp
 :project: blasius-internals
 ```
-
-## `src/providers/BLProvider.hpp`
-
-```{doxygenfile} BLProvider.hpp
-:project: blasius-internals
-```

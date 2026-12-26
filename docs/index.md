@@ -25,6 +25,7 @@ API_CXX
 API_PYTHON
 API_FORTRAN
 SPARSE
+GPU
 api/index
 examples
 ```

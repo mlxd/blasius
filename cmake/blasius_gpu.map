@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: Apache-2.0
+ *
+ * ELF export list for libblasius_gpu: its C API and nothing else, for the
+ * reason in blasius.map. No cublas* name leaves it, which would capture the
+ * vendor's calls or a program's own (ADR 0019).
+ */
+{
+  global:
+    blasius_gpu_*;
+  local:
+    *;
+};
