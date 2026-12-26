@@ -18,6 +18,7 @@ This is a reading of the licences, not legal advice.
 | `libblasius` (shared or static) | BLASius code, and, with `BLASIUS_FORTRAN_ADAPTERS=ON` (the default), the LAPACKE Adapter compiled from Reference-LAPACK 3.12.1's LAPACKE and the CBLAS Adapter generated from its CBLAS (fetched at configure time, pinned in `ext/ref-lapack.pin`) | Apache-2.0, BSD-3-Clause, BSD-3-Clause-Open-MPI |
 | `libblasius_openblas_lp64`, `libblasius_openblas_ilp64` (the Shipped baseline) | OpenBLAS 0.3.34, which includes GotoBLAS2 code, Reference LAPACK (`lapack-netlib`) and LAPACKE; built with LLVM Flang (the Linux default), also the Flang runtime `flang_rt`, linked in statically | BSD-3-Clause, BSD-3-Clause-Open-MPI, BSD-2-Clause-Views; with Flang also Apache-2.0 WITH LLVM-exception |
 | Headers, CMake package files | BLASius code | Apache-2.0 |
+| The optional `blasius-jax` wheel | BLASius code, and unchanged code of JAX, XLA and Abseil, downloaded by its build (`python/addons/jax/ext/*.pin`) | Apache-2.0 |
 
 The shipped code is under these permissive licences only, whether the baseline's LAPACK is Fortran built with LLVM Flang (the Linux default, ADR 0011) or `C_LAPACK` (the default elsewhere, ADR 0006).
 
@@ -34,6 +35,8 @@ The shipped code is under these permissive licences only, whether the baseline's
 The Shipped baseline also installs the upstream notices from the OpenBLAS source it was built from, unchanged, under `<libdir>/blasius/licenses/` (`OpenBLAS-LICENSE`, `LAPACK-LICENSE`, `GotoBLAS_00License.txt`), plus, when built with LLVM Flang, `flang-rt-LICENSE.TXT` (the LLVM Flang runtime's licence, `ext/baseline/licenses/`).
 
 The `blasius` wheel and sdist declare `License-Expression: Apache-2.0 AND BSD-3-Clause AND BSD-3-Clause-Open-MPI AND BSD-2-Clause-Views AND Apache-2.0 WITH LLVM-exception` and list `LICENSE`, `NOTICE` and `LICENSES/*.txt` as `License-File` entries (PEP 639); the wheel also carries the upstream notices above inside its library tree ([WHEELS.md](WHEELS.md)).
+
+The `blasius-jax` wheel is separate and has its own `LICENSE` and [`NOTICE`](../python/addons/jax/NOTICE). All that is in it is under Apache-2.0.
 
 ## Redistributing BLASius binaries
 

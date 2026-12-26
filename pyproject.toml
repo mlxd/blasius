@@ -49,6 +49,11 @@ classifiers = [
     "Typing :: Typed",
 ]
 
+# What `import blasius.dropin` can serve beyond NumPy and SciPy: the optional packages in python/addons, which share
+# the minor version of this one (docs/DROP_IN.md).
+[project.optional-dependencies]
+jax = ["blasius-jax>=0.2.0.dev0,<0.3"]
+
 [project.urls]
 Homepage = "https://github.com/mlxd/blasius"
 Documentation = "https://blasius.readthedocs.io/en/latest/"

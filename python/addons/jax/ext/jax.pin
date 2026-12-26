@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# JAX's own CPU LAPACK handlers, compiled unchanged: read by CMakeLists.txt. `url` is the commit of
+# the tag jax-v<version>; each `file` line has the SHA-256 and the path of one file below it.
+# A new version means a new look at the functions that jaxlib registers (docs/DEVELOPMENT.md, "The
+# JAX add-on").
+version=0.12.2
+url=https://raw.githubusercontent.com/jax-ml/jax/bf35a677e6f51fbe7f7355c20dc35f86859a493c
+file=0c9fb098e3c6ed283aae4d62ee0d34aa63f8f600f199fc35c8ae346f02295787 jaxlib/ffi_helpers.h
+file=76cd207dacee9c19f7a5d6ea48e4bdcad5567a5171a82e907bbd3bc513ee0c3e jaxlib/cpu/lapack_kernels.cc
+file=aef00c7dfdc0a03ca85da18ef79ac528f4a3cc85e3266a265e4e19bc06c8a4b7 jaxlib/cpu/lapack_kernels.h
+file=44874ada87901c2bb01d6ee6663c9796b6e195b001f902a017ec1cdbff0fc847 jaxlib/cpu/lapack_kernels_using_lapack.cc
