@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Run the JAX and PyTorch programs of the tutorials (examples/tutorials/python), and check that
-BLASius served them.
+BLASius served them. What they print is compared with docs/tutorials/jax.md and pytorch.md.
 
 Run with pytest by CMakeLists.txt beside this file, one test per call, with the tooling venv's
 interpreter. The program runs in another one, `--python`: for JAX the environment of
@@ -11,6 +11,7 @@ python.torch_build in front.
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -18,7 +19,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 PROGRAMS = ROOT / "examples" / "tutorials" / "python"
-sys.path.insert(0, str(ROOT / "tests" / "python"))
+sys.path[:0] = [str(ROOT / "tests" / "python"), str(Path(__file__).resolve().parent)]
+from check_tutorials import assert_in_order, shown, wheels  # noqa: E402
 from wheel_check import child_env  # noqa: E402
 
 ROW = re.compile(r"^\d+\.\d{4}  +-?\d+\.\d{4}  +-?\d+\.\d{4}  +\d+\.\d{4}$", re.M)
@@ -61,6 +63,15 @@ def run(a, name: str, more: str, *args: str, **settings: str) -> tuple[str, dict
     return p.stdout, json.loads((a.tmp / "result.json").read_text())
 
 
+def python(a, program: Path, **settings: str) -> str:
+    """What `python <program>` prints, without the log of PyTorch's compiler."""
+    p = subprocess.run([a.python, "-B", program], env=child_env(BLASIUS_CONFIG="", **settings), cwd=a.tmp,
+                       capture_output=True, text=True)
+    print(p.stdout, p.stderr)
+    assert p.returncode == 0, f"exit status {p.returncode}"
+    return p.stdout
+
+
 def check_tables(output: str, count: int) -> None:
     """The program printed the table of the NumPy page `count` times."""
     page = ROW.findall((ROOT / "docs" / "tutorials" / "numpy-scipy.md").read_text())
@@ -74,6 +85,7 @@ def check_slope(output: str, result: dict) -> None:
 
 def test_jax(a) -> None:
     output, result = run(a, "smooth_curve_jax.py", JAX, JAX_PLATFORMS="cpu")
+    assert_in_order(shown("jax.md")[0], output)
     check_tables(output, 2)
     check_slope(output, result)
     batch = [float(value) for value in re.findall(r"^vmap: .* (\S+)$", output, re.M)]
@@ -90,6 +102,26 @@ def test_jax_served(a) -> None:
     assert "0.4748" not in output
 
 
+def test_jax_library(a) -> None:
+    """The library changes from outside, and under a compiled function. Without BLASius the program runs too."""
+    tables, ours, other, swapped = shown("jax.md")
+    program = PROGRAMS / "who_served_jax.py"
+    settings = dict(JAX_PLATFORMS="cpu", PYTHONPATH=str(wheels(a, "scipy_openblas32", "scipy_openblas64")))
+    assert python(a, program, **settings) == f"{tables}\n{ours}"
+    assert python(a, program, **settings, BLASIUS_DENSE_ALL_PROVIDER="scipy-openblas") == f"{tables}\n{other}"
+    assert python(a, PROGRAMS / "swap_jax.py", **settings) == f"{tables}\n{swapped}"
+    assert python(a, without_import(a, "smooth_curve_jax.py"), **settings) == tables
+
+
+def without_import(a, name: str) -> Path:
+    """The program without its line `import blasius.dropin`, as the pages suggest for a Mac."""
+    text, count = re.subn(r"^import blasius\.dropin .*\n", "", (PROGRAMS / name).read_text(), flags=re.M)
+    assert count == 1
+    plain = a.tmp / name
+    plain.write_text(text)
+    return plain
+
+
 def torch_settings(a) -> dict[str, str]:
     return dict(PYTHONPATH=str(a.torch / "packages"), OMP_NUM_THREADS="2", TORCHINDUCTOR_CACHE_DIR=str(a.tmp / "inductor"))
 
@@ -99,6 +131,7 @@ def test_torch(a) -> None:
     provider = a.torch / "libcount_a.so"
     output, result = run(a, "smooth_curve_torch.py", TORCH, str(provider), **torch_settings(a),
                          BLASIUS_DENSE_LP64_PROVIDER=f"{provider},prefix=cnt_")
+    assert_in_order(shown("pytorch.md")[0], output)
     check_tables(output, 4)
     check_slope(output, result)
     calls = {name: n for name, n in result["calls"].items() if n}
@@ -112,3 +145,19 @@ def test_torch_alone(a) -> None:
     output, result = run(a, "smooth_curve_torch.py", TORCH, **torch_settings(a))
     assert not result["active"]
     check_tables(output, 4)
+
+
+def test_torch_library(a) -> None:
+    """PyTorch is served only when a provider is named. That changes from outside, and under a compiled module."""
+    _, alone, other, swapped = shown("pytorch.md")
+    program = PROGRAMS / "who_served_torch.py"
+    settings = torch_settings(a)
+    settings["PYTHONPATH"] += f"{os.pathsep}{wheels(a, 'scipy_openblas32', 'scipy_openblas64')}"
+    for expected, output in (
+            (alone, python(a, program, **settings)),
+            (other, python(a, program, **settings, BLASIUS_DENSE_PROVIDER="scipy-openblas")),
+            (other, python(a, program, **settings, BLASIUS_DENSE_ALL_PROVIDER="scipy-openblas")),
+            (swapped, python(a, PROGRAMS / "swap_torch.py", **settings))):
+        check_tables(output, 4)
+        assert output.endswith(f"\n\n{expected}")
+    check_tables(python(a, without_import(a, "smooth_curve_torch.py"), **settings), 4)

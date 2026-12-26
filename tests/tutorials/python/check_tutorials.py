@@ -26,9 +26,9 @@ from wheel_check import dropin_env, dropin_packages, load_state  # noqa: E402
 BLOCK = re.compile(r"^```text\n(.*?)^```$", re.M | re.S)
 
 
-def shown() -> list[str]:
+def shown(page: str = "numpy-scipy.md") -> list[str]:
     """The outputs on the page, in order."""
-    return BLOCK.findall((TUTORIALS / "numpy-scipy.md").read_text())
+    return BLOCK.findall((TUTORIALS / page).read_text())
 
 
 def python(a, *args, fails: bool = False, path: str = "", **settings: str) -> str:
@@ -75,15 +75,20 @@ def test_who_served(a) -> None:
     assert_in_order(shown()[0] + shown()[3], python(a, PROGRAMS / "who_served.py"))
 
 
-def with_wheels(a, *packages: str) -> str:
-    """A PYTHONPATH with the drop-in tests' packages and these of the tooling venv, as if pip had put them there."""
+def wheels(a, *packages: str) -> Path:
+    """A folder for PYTHONPATH with these packages of the tooling venv, as if pip had put them there."""
     extra = a.tmp / "wheels"
     extra.mkdir()
     for package in packages:
         spec = importlib.util.find_spec(package)
         assert spec, f"the tooling venv has no {package}: pip install {package.replace('_', '-')}"
         (extra / package).symlink_to(Path(spec.origin).parent)
-    return os.pathsep.join(map(str, (dropin_packages(Path(a.work)), extra)))
+    return extra
+
+
+def with_wheels(a, *packages: str) -> str:
+    """The same, after the drop-in tests' packages."""
+    return os.pathsep.join(map(str, (dropin_packages(Path(a.work)), wheels(a, *packages))))
 
 
 def test_scipy_only(a) -> None:

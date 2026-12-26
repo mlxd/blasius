@@ -46,7 +46,7 @@ def log_likelihood(length):
 
 
 def table(title, mean, error):
-    print(title)
+    print("     x   sin(x)    curve  error bar  ", title)
     for row in zip(new, jnp.sin(new), mean, error):
         print("{:6.4f}  {:7.4f}  {:7.4f}     {:6.4f}".format(*map(float, row)))
 

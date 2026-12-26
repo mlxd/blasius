@@ -30,7 +30,7 @@ if(TARGET blasius_jax_test_provider) # tests/addons/jax has its tests
     file(STRINGS ${_jax} _versions REGEX "^[0-9]")
     foreach(_line IN LISTS _versions)
         string(REGEX MATCH "^[0-9.]+" _version "${_line}")
-        foreach(_case IN ITEMS jax jax_served)
+        foreach(_case IN ITEMS jax jax_served jax_library)
             string(REPLACE "jax" "tutorials.jax.${_version}" _name ${_case})
             add_test(NAME ${_name}
                      COMMAND ${_pytest} ${_frameworks}::test_${_case} --work ${_wheel_work}
@@ -50,11 +50,11 @@ foreach(_python IN LISTS BLASIUS_TEST_TORCH)
     if(_version VERSION_LESS 2.6) # no AOTInductor packages in their present form
         continue()
     endif()
-    foreach(_case IN ITEMS torch torch_alone)
+    foreach(_case IN ITEMS torch torch_alone torch_library)
         string(REPLACE "torch" "tutorials.torch.${_version}" _name ${_case})
         add_test(NAME ${_name} COMMAND ${_pytest} ${_frameworks}::test_${_case} --work ${_wheel_work}
                                       --python=${_python})
         set_tests_properties(${_name} PROPERTIES FIXTURES_REQUIRED "blasius_wheel;blasius_torch" LABELS "torch;slow"
-                             PROCESSORS 2 TIMEOUT 600)
+                             PROCESSORS 2 TIMEOUT 900)
     endforeach()
 endforeach()

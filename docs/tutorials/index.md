@@ -59,4 +59,6 @@ c
 cpp
 fortran
 rust
+jax
+pytorch
 ```
