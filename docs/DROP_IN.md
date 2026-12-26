@@ -80,6 +80,7 @@ Warning when the program ends if there was one. In your own code, ask after the 
 >>> import blasius.dropin
 >>> print(blasius.dropin.report())
 No loaded module calls another BLAS or LAPACK library than BLASius.
+Not seen here: a BLAS or LAPACK built into a module, as jaxlib has from 0.12.2 on.
 ```
 
 Otherwise it names each module, how many routines it takes from another library, and which library:
@@ -87,6 +88,7 @@ Otherwise it names each module, how many routines it takes from another library,
 ```text
 These loaded modules call another BLAS or LAPACK library, not BLASius:
   scipy.linalg._fblas: 150 routines of /venv/lib/python3.14/site-packages/scipy.libs/libscipy_openblas-5f890258.so
+Not seen here: a BLAS or LAPACK built into a module, as jaxlib has from 0.12.2 on.
 ```
 
 NumPy or SciPy from conda or a Linux distribution is listed too, and the report says that the import
@@ -95,6 +97,27 @@ want.
 
 `blasius.scan_bypasses(slot)` gives the same as data; in C it is `blasius_scan_bypasses`. Neither can
 see a BLAS that is linked into a module, or routines that a program looks up by name while it runs.
+
+## JAX
+
+What BLASius serves depends on the version of `jaxlib`, on Linux and on the CPU:
+
+| JAX operation | `jaxlib` 0.12.1 and older | 0.12.2 |
+|---|---|---|
+| `jax.numpy.linalg`, `jax.scipy.linalg`: factorizations, eigenvalues, solves | served | **not served** |
+| Products (`matmul`, `dot`, `einsum`) and convolutions | not served | not served |
+| NumPy and SciPy calls of your program, also in `jax.pure_callback` | served | served |
+
+- **Up to 0.12.1**, JAX takes its LAPACK from SciPy. Import `blasius.dropin` before JAX, and compiled
+  functions (`jax.jit`) are served too. A change of the provider reaches them without a new compilation.
+- **0.12.2** has a LAPACK of its own inside, which nothing outside can replace. It gives right
+  results, and the [report](#check-what-is-served) can't see it.
+- **Products** are compiled by JAX itself. No version calls a BLAS library for them.
+- **Many small LAPACK calls from several threads** are faster with `BLASIUS_THREADS=1`: otherwise each
+  call uses all cores.
+
+Tested with `jaxlib` 0.7.1, 0.7.2, 0.10.2, 0.12.1 and 0.12.2 on x86_64. JAX on a GPU calls the vendor's
+libraries, which BLASius doesn't change.
 
 ## Import it first
 

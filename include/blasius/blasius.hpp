@@ -216,7 +216,7 @@ struct lapack_failure {
  * is not `constexpr`. Throws nothing.
  *
  * @code
- * auto r = blasius::lapack_info_result(LAPACKE_dgesv(LAPACK_COL_MAJOR, n, nrhs, a, lda, ipiv, b, ldb));
+ * auto r = blasius::lapack_info_result(LAPACKE_dgesv(102, n, nrhs, a, lda, ipiv, b, ldb));
  * if (!r) { return r.error(); }  // failed: the outputs are not meaningful
  * if (r->kind == blasius::lapack_info_kind::numerical) { singular_at(r->info); }  // ran, but U(info,info) is 0
  * @endcode

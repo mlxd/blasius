@@ -27,8 +27,8 @@ A LAPACKE routine that returns `lapack_int` (2440 of the 2483, `_work` variants 
 an Unserved call through its `info`:
 
 ```c
-lapack_int info = LAPACKE_dgesvxx(LAPACK_COL_MAJOR, 'E', 'N', n, nrhs, a, lda, af, ldaf, ipiv, &equed, r, c, b, ldb,
-                                  x, ldx, &rcond, &rpvgrw, berr, 3, err_norm, err_comp, 0, NULL);
+lapack_int info = LAPACKE_dgesvxx(102 /* column-major */, 'E', 'N', n, nrhs, a, lda, af, ldaf, ipiv, &equed,
+                                  r, c, b, ldb, x, ldx, &rcond, &rpvgrw, berr, 3, err_norm, err_comp, 0, NULL);
 if (blasius_lapack_info_is_blasius(info)) {
     /* x, b and every other argument are as they were: no provider ran the call. */
     fprintf(stderr, "dgesvxx: %s\n", blasius_status_string(blasius_lapack_info_status(info)));
@@ -62,7 +62,7 @@ After a negative `info`, the outputs mean nothing. `blasius_lapack_info_classify
 at either width:
 
 ```c
-lapack_int info = LAPACKE_dgesv(LAPACK_COL_MAJOR, n, nrhs, a, lda, ipiv, b, ldb);
+lapack_int info = LAPACKE_dgesv(102 /* column-major */, n, nrhs, a, lda, ipiv, b, ldb);
 switch (blasius_lapack_info_classify(info)) {
 case BLASIUS_LAPACK_INFO_KIND_OK:
     break;                                              /* b holds the solution */
