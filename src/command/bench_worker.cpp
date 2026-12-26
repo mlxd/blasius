@@ -171,7 +171,6 @@ void run_cells(const worker_job& job) {
 }
 
 /** @brief The last Warning or Error BLASius logged, kept by log_sink() so the report can say why a provider was unavailable. */
-// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): the sink's only state; the worker is single-threaded
 std::string g_last_warning;
 
 /** @brief Keep the last Warning or Error, instead of printing it to stderr. */

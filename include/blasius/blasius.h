@@ -99,11 +99,10 @@
 #endif
 
 /* Mach-O prepends an underscore to C symbols; __USER_LABEL_PREFIX__ carries it.
- * Internal (the trailing `_`): the asm label every default declaration gets. */
-#define BLASIUS_STR2_(x) #x
-#define BLASIUS_STR_(x)  BLASIUS_STR2_(x)
-/* NOLINTNEXTLINE(bugprone-macro-parentheses): sym is a string literal pasted onto the prefix */
-#define BLASIUS_ASM_LABEL_(sym) __asm__(BLASIUS_STR_(__USER_LABEL_PREFIX__) sym)
+ * Internal (the trailing `_`): it starts the asm label every default declaration gets. */
+#define BLASIUS_STR2_(x)      #x
+#define BLASIUS_STR_(x)       BLASIUS_STR2_(x)
+#define BLASIUS_LABEL_PREFIX_ BLASIUS_STR_(__USER_LABEL_PREFIX__) "blasius_"
 
 /*
  * The must-use attribute: the one macro whose spelling differs by platform.
@@ -261,13 +260,12 @@ BLASIUS_API const char* blasius_version(void);
 /* Default: declare the source names with asm labels onto the prefixed symbols. */
 #ifdef BLASIUS_ILP64
 #define BLASIUS_INT                     blasius_int64
-#define BLASIUS_UNSUFFIXED_LABEL_(name) "blasius_" #name "_64"
+#define BLASIUS_UNSUFFIXED_LABEL_(name) BLASIUS_LABEL_PREFIX_ #name "_64"
 #else
 #define BLASIUS_INT                     blasius_int
-#define BLASIUS_UNSUFFIXED_LABEL_(name) "blasius_" #name
+#define BLASIUS_UNSUFFIXED_LABEL_(name) BLASIUS_LABEL_PREFIX_ #name
 #endif
-#define BL_FN(ret, name, params, args) \
-    BLASIUS_USE_RESULT_##ret BLASIUS_API ret name params BLASIUS_ASM_LABEL_(BLASIUS_UNSUFFIXED_LABEL_(name));
+#define BL_FN(ret, name, params, args) BLASIUS_USE_RESULT_##ret BLASIUS_API ret name params __asm__(BLASIUS_UNSUFFIXED_LABEL_(name));
 #include "cblas_functions.inc"
 #include "lapacke_functions.inc"
 #undef BL_FN
@@ -275,7 +273,7 @@ BLASIUS_API const char* blasius_version(void);
 #undef BLASIUS_INT
 
 #define BLASIUS_INT                    blasius_int64
-#define BL_FN(ret, name, params, args) BLASIUS_USE_RESULT_##ret BLASIUS_API ret name##_64 params BLASIUS_ASM_LABEL_("blasius_" #name "_64");
+#define BL_FN(ret, name, params, args) BLASIUS_USE_RESULT_##ret BLASIUS_API ret name##_64 params __asm__(BLASIUS_LABEL_PREFIX_ #name "_64");
 #include "cblas_functions.inc"
 #include "lapacke_functions.inc"
 #undef BL_FN

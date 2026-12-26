@@ -116,14 +116,13 @@ inline void* stubTarget(config::IndexWidth width, Routine routine) {
  * @brief One stub: exported (strong) as `stub_name`, dispatching routine `base` on the `width`
  *        (LP64 or ILP64) Slot.
  */
-// NOLINTBEGIN(bugprone-macro-parentheses): the arguments are a type, a parameter list and enumerator names, which cannot be parenthesised
-#define BLASIUS_DEFINE_STUB(ret, stub_name, base, params, args, width)                                                           \
-    BLASIUS_API ret stub_name params {                                                                                           \
-        using Sig = ret params;                                                                                                  \
-        using Narrow = ::blasius::detail::StubResult<ret, ::blasius::config::IndexWidth::width>::type;                           \
-        return static_cast<ret>(static_cast<Narrow>(::blasius::detail::ProviderFn<Sig>{reinterpret_cast<Sig*>(                   \
-            ::blasius::detail::stubTarget(::blasius::config::IndexWidth::width, ::blasius::detail::DenseRoutine::base))} args)); \
+#define BLASIUS_DEFINE_STUB(ret, stub_name, base, params, args, width)                                                    \
+    BLASIUS_API ret stub_name params {                                                                                    \
+        using Sig = ret params;                                                                                           \
+        using Narrow = ::blasius::detail::StubResult<ret, ::blasius::config::IndexWidth::width>::type;                    \
+        const ::blasius::detail::ProviderFn<Sig> provider{reinterpret_cast<Sig*>(                                         \
+            ::blasius::detail::stubTarget(::blasius::config::IndexWidth::width, ::blasius::detail::DenseRoutine::base))}; \
+        return static_cast<ret>(static_cast<Narrow>(provider args));                                                      \
     }
-// NOLINTEND(bugprone-macro-parentheses)
 
 #endif // BLASIUS_MGR_STUB_DISPATCH_HPP

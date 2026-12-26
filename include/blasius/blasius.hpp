@@ -108,13 +108,9 @@ namespace blasius::inline std_expected {
 #else
 namespace blasius::inline own_expected {
 #endif
-// One check is off for the whole wrapper. readability-redundant-member-init:
-// the `{}` on aggregate members is what lets a Consumer's designated
+// The `= std::nullopt` on aggregate members is what lets a Consumer's designated
 // initializer omit them without -Wmissing-field-initializers
 // (-Wmissing-designated-field-initializers in clang) under -Wextra.
-// The enums the wrapper uses are the abi ones, whose `int` base is
-// kept, and suppressed, in include/blasius/abi/.
-// NOLINTBEGIN(readability-redundant-member-init): see above
 
 /*
  * The enums are the C API's own C++ definitions (include/blasius/abi/): the
@@ -251,20 +247,20 @@ using enum slot;
  *   blasius::provider_spec mkl{.name = "mkl", .threading = blasius::threading::serial};
  */
 struct provider_spec {
-    std::optional<std::string_view> name{};                      /**< a provider word, or "auto" */
-    std::optional<std::string_view> path{};                      /**< contains '/'; opened as given */
-    std::optional<std::string_view> lib{};                       /**< leaf name for the loader's search */
-    std::optional<std::string_view> prefix{};                    /**< Symbol mangling prefix. */
-    std::optional<std::string_view> suffix{};                    /**< Symbol mangling suffix. */
-    std::optional<std::string_view> fortran_prefix{};            /**< Fortran Symbol mangling prefix. */
-    std::optional<std::string_view> fortran_suffix{};            /**< Fortran Symbol mangling suffix. */
-    std::optional<::blasius::binding> binding{};                 /**< Binding mode. */
-    std::optional<::blasius::lapacke> lapacke{};                 /**< Where LAPACKE comes from. */
-    std::optional<::blasius::omp> omp{};                         /**< OpenMP runtime family. */
-    std::optional<::blasius::threading> threading{};             /**< Threading variant. */
-    std::optional<::blasius::backend> backend{};                 /**< Backend; reserved. */
-    std::optional<::blasius::fortran_returns> fortran_returns{}; /**< Fortran return convention. */
-    std::optional<::blasius::cblas> cblas{};                     /**< Where CBLAS comes from. */
+    std::optional<std::string_view> name = std::nullopt;                      /**< a provider word, or "auto" */
+    std::optional<std::string_view> path = std::nullopt;                      /**< contains '/'; opened as given */
+    std::optional<std::string_view> lib = std::nullopt;                       /**< leaf name for the loader's search */
+    std::optional<std::string_view> prefix = std::nullopt;                    /**< Symbol mangling prefix. */
+    std::optional<std::string_view> suffix = std::nullopt;                    /**< Symbol mangling suffix. */
+    std::optional<std::string_view> fortran_prefix = std::nullopt;            /**< Fortran Symbol mangling prefix. */
+    std::optional<std::string_view> fortran_suffix = std::nullopt;            /**< Fortran Symbol mangling suffix. */
+    std::optional<::blasius::binding> binding = std::nullopt;                 /**< Binding mode. */
+    std::optional<::blasius::lapacke> lapacke = std::nullopt;                 /**< Where LAPACKE comes from. */
+    std::optional<::blasius::omp> omp = std::nullopt;                         /**< OpenMP runtime family. */
+    std::optional<::blasius::threading> threading = std::nullopt;             /**< Threading variant. */
+    std::optional<::blasius::backend> backend = std::nullopt;                 /**< Backend; reserved. */
+    std::optional<::blasius::fortran_returns> fortran_returns = std::nullopt; /**< Fortran return convention. */
+    std::optional<::blasius::cblas> cblas = std::nullopt;                     /**< Where CBLAS comes from. */
 
     /**
      * @brief Parse spec text (blasius_provider_spec_parse()).
@@ -288,27 +284,27 @@ struct provider_spec {
 
 /** @brief The object a programmatic request came from. */
 struct caller {
-    std::optional<std::string> object{}; /**< The calling shared object or executable, or a Python module name. */
-    std::optional<std::string> file{};   /**< The calling Python source file; empty for C and C++ callers. */
+    std::optional<std::string> object = std::nullopt; /**< The calling shared object or executable, or a Python module name. */
+    std::optional<std::string> file = std::nullopt;   /**< The calling Python source file; empty for C and C++ callers. */
 };
 
 /** @brief A request that lost. */
 struct shadowed {
     ::blasius::source source = ::blasius::source::application; /**< The tier the request came from. */
-    std::optional<std::string> value{};                        /**< The requested value, as text. */
-    ::blasius::caller caller{};                                /**< Who made it, for the programmatic tiers. */
-    std::optional<std::string> origin{};                       /**< Env var name, "file:line" or "<injected>:line"; empty for code. */
+    std::optional<std::string> value = std::nullopt;           /**< The requested value, as text. */
+    ::blasius::caller caller;                                  /**< Who made it, for the programmatic tiers. */
+    std::optional<std::string> origin = std::nullopt;          /**< Env var name, "file:line" or "<injected>:line"; empty for code. */
     ::blasius::shadow_reason reason = ::blasius::shadow_reason::lower_tier; /**< Why it lost. */
-    std::optional<std::string> detail{};                                    /**< What it lost to, or why it was rejected. */
+    std::optional<std::string> detail = std::nullopt;                       /**< What it lost to, or why it was rejected. */
 };
 
 /** @brief Where one field's value came from. */
 struct provenance {
-    std::optional<std::string> value{};                           /**< The resolved value, as text. */
+    std::optional<std::string> value = std::nullopt;              /**< The resolved value, as text. */
     ::blasius::source source = ::blasius::source::default_search; /**< The tier that won. */
-    ::blasius::caller caller{};                                   /**< Who set it, for the programmatic tiers. */
-    std::optional<std::string> origin{};                          /**< Env var name, "file:line" or "<injected>:line"; empty for code. */
-    std::vector<::blasius::shadowed> shadowed{};                  /**< Requests that lost, oldest first. */
+    ::blasius::caller caller;                                     /**< Who set it, for the programmatic tiers. */
+    std::optional<std::string> origin = std::nullopt;             /**< Env var name, "file:line" or "<injected>:line"; empty for code. */
+    std::vector<::blasius::shadowed> shadowed;                    /**< Requests that lost, oldest first. */
 };
 
 // ==================================================== run-time results ====
@@ -326,38 +322,39 @@ struct isolation_report {
 
 /** @brief One Slot, as get_slot_info() reports it (::blasius_slot_info). */
 struct slot_info {
-    bool active = false;                         /**< Whether the Slot has an Active provider. */
-    std::optional<std::string> provider_name{};  /**< The library file name, registered name, or sparse provider word. */
-    std::optional<std::string> library_path{};   /**< As configured; empty for a built-in provider. */
-    std::optional<std::string> prefix{};         /**< "" is the empty prefix; empty optional for sparse. */
-    std::optional<std::string> suffix{};         /**< "" is the empty suffix; empty optional for sparse. */
-    std::optional<::blasius::binding> binding{}; /**< Empty for sparse and with no Active provider. */
+    bool active = false;                                      /**< Whether the Slot has an Active provider. */
+    std::optional<std::string> provider_name = std::nullopt;  /**< The library file name, registered name, or sparse provider word. */
+    std::optional<std::string> library_path = std::nullopt;   /**< As configured; empty for a built-in provider. */
+    std::optional<std::string> prefix = std::nullopt;         /**< "" is the empty prefix; empty optional for sparse. */
+    std::optional<std::string> suffix = std::nullopt;         /**< "" is the empty suffix; empty optional for sparse. */
+    std::optional<::blasius::binding> binding = std::nullopt; /**< Empty for sparse and with no Active provider. */
     ::blasius::thread_control thread_control = ::blasius::thread_control::unknown; /**< Detected at first prepare. */
     ::blasius::control_kind control_kind = ::blasius::control_kind::none;          /**< What the provider does with the requested count. */
-    std::optional<std::string>
-        serving_runtime{};                       /**< The OpenMP runtime object serving the provider; empty when it is not OpenMP-served. */
-    std::optional<::blasius::backend> backend{}; /**< Empty with no Active provider. */
-    std::uint64_t swap_count = 0;                /**< Publishes so far, including the first. */
+    std::optional<std::string> serving_runtime =
+        std::nullopt; /**< The OpenMP runtime object serving the provider; empty when it is not OpenMP-served. */
+    std::optional<::blasius::backend> backend = std::nullopt;      /**< Empty with no Active provider. */
+    std::uint64_t swap_count = 0;                                  /**< Publishes so far, including the first. */
     ::blasius::status last_failure_status = ::blasius::status::ok; /**< The most recent failed Swap's status; `ok` if none. */
-    std::optional<std::string> last_failure{};                     /**< Why it failed ("step: status: detail"). */
-    ::blasius::isolation_report isolation{};                       /**< The Active provider's first prepare; dense only. */
+    std::optional<std::string> last_failure = std::nullopt;        /**< Why it failed ("step: status: detail"). */
+    ::blasius::isolation_report isolation;                         /**< The Active provider's first prepare; dense only. */
 };
 
 /** @brief Which provider serves one routine, and by which route. */
 struct routine_route {
-    std::optional<std::string> routine{};                /**< The canonical spec name. */
+    std::optional<std::string> routine = std::nullopt;   /**< The canonical spec name. */
     ::blasius::route route = ::blasius::route::unserved; /**< How it is reached. */
-    std::optional<std::string> provider{};               /**< The serving provider's library path; empty when Unserved. */
+    std::optional<std::string> provider = std::nullopt;  /**< The serving provider's library path; empty when Unserved. */
 };
 
 /** @brief The Active provider's coverage of a dense Slot. */
 struct coverage {
-    std::optional<std::string> active_provider{};   /**< The Active provider's library path. */
-    std::optional<std::string> baseline_provider{}; /**< The Baseline provider's library path, when one was needed and opened. */
-    std::size_t routine_count = 0;                  /**< Dispatched routines. */
-    std::size_t native_count = 0;                   /**< Of those, exported by the Active provider. */
-    std::size_t adapter_count = 0;                  /**< Of those, served through an Adapter. */
-    std::vector<routine_route> gaps{};              /**< Every other routine, in index order. */
+    std::optional<std::string> active_provider = std::nullopt; /**< The Active provider's library path. */
+    std::optional<std::string> baseline_provider =
+        std::nullopt;                /**< The Baseline provider's library path, when one was needed and opened. */
+    std::size_t routine_count = 0;   /**< Dispatched routines. */
+    std::size_t native_count = 0;    /**< Of those, exported by the Active provider. */
+    std::size_t adapter_count = 0;   /**< Of those, served through an Adapter. */
+    std::vector<routine_route> gaps; /**< Every other routine, in index order. */
 };
 
 /**
@@ -365,8 +362,8 @@ struct coverage {
  *        so those calls never reach BLASius (blasius_bypass).
  */
 struct bypass {
-    std::string consumer{};   /**< The Consumer's path. */
-    std::string object{};     /**< The object those names bind to. */
+    std::string consumer;     /**< The Consumer's path. */
+    std::string object;       /**< The object those names bind to. */
     std::size_t routines = 0; /**< How many routines of this width bind there. */
 };
 
@@ -789,8 +786,8 @@ namespace wrapper_detail {
  */
 template <class Call>
 [[nodiscard]] expected<status, status> with_words(std::span<const std::string_view> words, Call&& call) {
-    std::vector<std::string> owned_words{};
-    std::vector<const char*> ptrs{};
+    std::vector<std::string> owned_words;
+    std::vector<const char*> ptrs;
     owned_words.reserve(words.size());
     ptrs.reserve(words.size());
     for (const std::string_view w : words) {
@@ -1028,7 +1025,7 @@ template <class Call>
  * @endcode
  */
 [[nodiscard]] inline expected<provenance, status> explain(field f, slot s) {
-    std::vector<unsigned char> buf{};
+    std::vector<unsigned char> buf;
     blasius_provenance p{};
     const blasius_status st = wrapper_detail::with_buffer(
         buf, [&](void* b, std::size_t cap, std::size_t* needed) { return blasius_explain(f, s, &p, b, cap, needed); });
@@ -1063,11 +1060,11 @@ template <class Call>
 struct log_record {
     ::blasius::log_level level = ::blasius::log_level::info;  /**< How severe. */
     ::blasius::log_event event = ::blasius::log_event::other; /**< What it is about. */
-    std::optional<::blasius::slot> slot{};                    /**< Empty for a record about no Slot. */
-    std::string_view routine{};                               /**< E.g. "dgetrf"; empty when none. */
-    std::string_view provider{};                              /**< The provider it concerns; empty when none. */
-    std::string_view baseline{};                              /**< The Baseline provider involved; empty when none. */
-    std::string_view message{};                               /**< Without the "blasius[level]: " prefix. */
+    std::optional<::blasius::slot> slot = std::nullopt;       /**< Empty for a record about no Slot. */
+    std::string_view routine;                                 /**< E.g. "dgetrf"; empty when none. */
+    std::string_view provider;                                /**< The provider it concerns; empty when none. */
+    std::string_view baseline;                                /**< The Baseline provider involved; empty when none. */
+    std::string_view message;                                 /**< Without the "blasius[level]: " prefix. */
 };
 
 namespace wrapper_detail {
@@ -1205,7 +1202,7 @@ template <class F>
  * @return The report, owned; or the C call's status as the error.
  */
 [[nodiscard]] inline expected<slot_info, status> get_slot_info(slot s) {
-    std::vector<unsigned char> buf{};
+    std::vector<unsigned char> buf;
     blasius_slot_info c{};
     const blasius_status st = wrapper_detail::with_buffer(
         buf, [&](void* b, std::size_t cap, std::size_t* needed) { return blasius_get_slot_info(s, &c, b, cap, needed); });
@@ -1361,7 +1358,7 @@ template <class Sig>
 [[nodiscard]] inline expected<routine_route, status> get_route(std::string_view routine, width w) {
     const wrapper_detail::c_str r(routine);
     if (!r.ok()) { return unexpected(status::bad_value); }
-    std::vector<unsigned char> buf{};
+    std::vector<unsigned char> buf;
     blasius_routine_route c{};
     const blasius_status st = wrapper_detail::with_buffer(
         buf, [&](void* b, std::size_t cap, std::size_t* needed) { return blasius_get_route(r.get(), w, &c, b, cap, needed); });
@@ -1379,7 +1376,7 @@ template <class Sig>
  * @return The Bypasses, owned; or the C call's status as the error.
  */
 [[nodiscard]] inline expected<std::vector<bypass>, status> get_bypasses(slot s) {
-    std::vector<unsigned char> buf{};
+    std::vector<unsigned char> buf;
     blasius_bypass_report c{};
     const blasius_status st = wrapper_detail::with_buffer(
         buf, [&](void* b, std::size_t cap, std::size_t* needed) { return blasius_get_bypasses(s, &c, b, cap, needed); });
@@ -1399,7 +1396,7 @@ template <class Sig>
  *         there is no such scan (it needs Linux).
  */
 [[nodiscard]] inline expected<std::vector<bypass>, status> scan_bypasses(slot s) {
-    std::vector<unsigned char> buf{};
+    std::vector<unsigned char> buf;
     blasius_bypass_report c{};
     const blasius_status st = wrapper_detail::with_buffer(
         buf, [&](void* b, std::size_t cap, std::size_t* needed) { return blasius_scan_bypasses(s, &c, b, cap, needed); });
@@ -1518,9 +1515,7 @@ namespace wrapper_detail {
 }
 
 /** @brief A descriptor in which nothing is set. */
-[[nodiscard]] constexpr sparse_desc empty_sparse_desc() noexcept {
-    return {}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
-}
+[[nodiscard]] constexpr sparse_desc empty_sparse_desc() noexcept { return {}; }
 
 } // namespace wrapper_detail
 
@@ -1691,7 +1686,7 @@ template <class Index>
     if (rows < 0 || row_ptr.size() != static_cast<unsigned long long>(rows) + 1 || col_ind.size() != nnz) {
         return unexpected(sparse_status::invalid_arg);
     }
-    sparse_desc d{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+    sparse_desc d{};
     d.dtype = dtype;
     d.offset_width = w;
     d.index_width = w;
@@ -1720,10 +1715,8 @@ template <class T, class Call>
                                                  blasius_int64 ncols_b, blasius_int64 ldb, std::span<T> c, blasius_int64 ldc, Call&& call) {
     const bool t = op != sparse_op::no_trans; // an op the wrapper does not know gets the transposed check
     const long long op_rows = t ? a.cols() : a.rows();
-    const long long op_cols = t ? a.rows() : a.cols();
-    // B has op(A)'s columns as its rows.
-    // NOLINTNEXTLINE(readability-suspicious-call-argument): op_cols is B's row count, not swapped
-    if (!fits(b.size(), dense_extent(layout, op_cols, ncols_b, ldb)) || !fits(c.size(), dense_extent(layout, op_rows, ncols_b, ldc))) {
+    const long long b_rows = t ? a.rows() : a.cols(); // op(A)'s columns
+    if (!fits(b.size(), dense_extent(layout, b_rows, ncols_b, ldb)) || !fits(c.size(), dense_extent(layout, op_rows, ncols_b, ldc))) {
         return unexpected(sparse_status::invalid_arg);
     }
     return sparse_result(std::forward<Call>(call)());
@@ -2522,12 +2515,9 @@ class int64_ptr {
      */
     template <class T>
         requires wrapper_detail::signed_int64<T>
-    int64_ptr(T* p) noexcept :
-        p_(reinterpret_cast<blasius_int64*>(p)) {
-    } // NOLINT(google-explicit-constructor): implicit by design, so any 64-bit pointer spelling converts
+    int64_ptr(T* p) noexcept : p_(reinterpret_cast<blasius_int64*>(p)) {}
     /** @brief A null pointer argument. */
-    int64_ptr(std::nullptr_t) noexcept {
-    } // NOLINT(google-explicit-constructor): implicit by design, so any 64-bit pointer spelling converts
+    int64_ptr(std::nullptr_t) noexcept {}
 
     /**
      * @brief The pointer, as the C prototype takes it.
@@ -2549,12 +2539,9 @@ class const_int64_ptr {
      */
     template <class T>
         requires wrapper_detail::signed_int64<std::remove_const_t<T>>
-    const_int64_ptr(T* p) noexcept :
-        p_(reinterpret_cast<const blasius_int64*>(p)) {
-    } // NOLINT(google-explicit-constructor): implicit by design, so any 64-bit pointer spelling converts
+    const_int64_ptr(T* p) noexcept : p_(reinterpret_cast<const blasius_int64*>(p)) {}
     /** @brief A null pointer argument. */
-    const_int64_ptr(std::nullptr_t) noexcept {
-    } // NOLINT(google-explicit-constructor): implicit by design, so any 64-bit pointer spelling converts
+    const_int64_ptr(std::nullptr_t) noexcept {}
 
     /**
      * @brief The pointer, as the C prototype takes it.
@@ -2566,7 +2553,6 @@ class const_int64_ptr {
     const blasius_int64* p_ = nullptr;
 };
 
-// NOLINTEND(readability-redundant-member-init)
 #ifdef BLASIUS_DOXYGEN
 } // namespace blasius
 #elif BLASIUS_HAS_STD_EXPECTED

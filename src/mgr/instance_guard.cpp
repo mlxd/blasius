@@ -21,11 +21,16 @@
  * only when something else pulls it in; the guard is a shared-library
  * feature.
  */
-#include <cstdio>
+#include <array>
+#include <bit>
+#include <charconv>
+#include <cstdint>
 #include <cstdlib>
 #include <string>
 
 #include "logging.hpp"
+#include "process_env.hpp"
+#include "secure_env.hpp"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -45,10 +50,16 @@ struct Self {
     std::string path;
 };
 
+/** @brief An address as `%p` prints it, the marker's format. */
+std::string addressText(const void* address) {
+    std::array<char, 2 * sizeof(std::uintptr_t)> digits{};
+    auto* const end = std::to_chars(digits.data(), digits.data() + digits.size(), std::bit_cast<std::uintptr_t>(address), 16).ptr;
+    return "0x" + std::string(digits.data(), end);
+}
+
 /** @brief Describe the copy of libblasius this code is in. */
 Self describeSelf() {
     Self self;
-    char addr[32];
 #ifdef _WIN32
     HMODULE module = nullptr;
     if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -57,8 +68,7 @@ Self describeSelf() {
         const DWORD n = GetModuleFileNameA(module, buf, MAX_PATH);
         if (n > 0 && n < MAX_PATH) { self.path.assign(buf, n); }
     }
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): %p is the instance marker's recorded address format
-    std::snprintf(addr, sizeof(addr), "%p", static_cast<void*>(module));
+    self.address = addressText(module);
 #else
     Dl_info info{};
     void* base = nullptr;
@@ -66,11 +76,9 @@ Self describeSelf() {
         base = info.dli_fbase;
         if (info.dli_fname != nullptr) { self.path = info.dli_fname; }
     }
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): %p is the instance marker's recorded address format
-    std::snprintf(addr, sizeof(addr), "%p", base);
+    self.address = addressText(base);
 #endif
     if (self.path.empty()) { self.path = "<unknown>"; }
-    self.address = addr;
     return self;
 }
 
@@ -83,16 +91,6 @@ std::string envName() {
     return "__BLASIUS_INSTANCE_" + std::to_string(pid);
 }
 
-/** @brief Set an environment variable (the marker one copy leaves for the next). */
-void setEnv(const std::string& name, const std::string& value) {
-#ifdef _WIN32
-    _putenv_s(name.c_str(), value.c_str());
-#else
-    // NOLINTNEXTLINE(concurrency-mt-unsafe): the instance marker, read and written once at load (see the file comment)
-    setenv(name.c_str(), value.c_str(), 1);
-#endif
-}
-
 /**
  * @brief True when `path` is a libblasius mapped into this process that is not this instance.
  *
@@ -100,13 +98,10 @@ void setEnv(const std::string& name, const std::string& value) {
  * path that is either unmapped or is this very instance, so it is never reported.
  */
 bool otherInstanceMapped(const std::string& path, const std::string& selfAddress) {
-    char addr[32];
 #ifdef _WIN32
     const HMODULE module = GetModuleHandleA(path.c_str());
     if (!module) { return false; }
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): %p is the instance marker's recorded address format
-    std::snprintf(addr, sizeof(addr), "%p", static_cast<void*>(module));
-    return selfAddress != addr;
+    return selfAddress != addressText(module);
 #else
     void* handle = dlopen(path.c_str(), RTLD_NOW | RTLD_NOLOAD);
     if (handle == nullptr) { return false; }
@@ -114,23 +109,10 @@ bool otherInstanceMapped(const std::string& path, const std::string& selfAddress
     // The mapped instance's own load address, whichever name it was reached by.
     if (void* sym = dlsym(handle, "blasius_version")) {
         Dl_info info{};
-        if (dladdr(sym, &info) != 0) {
-            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): %p is the instance marker's recorded address format
-            std::snprintf(addr, sizeof(addr), "%p", info.dli_fbase);
-            other = selfAddress != addr;
-        }
+        if (dladdr(sym, &info) != 0) { other = selfAddress != addressText(info.dli_fbase); }
     }
     dlclose(handle);
     return other;
-#endif
-}
-
-/** @brief Clear an environment variable. */
-void clearEnv(const std::string& name) {
-#ifdef _WIN32
-    _putenv_s(name.c_str(), "");
-#else
-    unsetenv(name.c_str()); // NOLINT(concurrency-mt-unsafe): the instance marker, read and written once at load (see the file comment)
 #endif
 }
 
@@ -138,10 +120,9 @@ void clearEnv(const std::string& name) {
 [[gnu::constructor]] void claimInstance() {
     const std::string name = envName();
     const Self self = describeSelf();
-    // NOLINTNEXTLINE(concurrency-mt-unsafe): the instance marker, read and written once at load (see the file comment)
-    const char* existing = std::getenv(name.c_str()); // BLASIUS_ALLOW_GETENV: in-process instance marker, not configuration
+    const char* existing = blasius::config::secure_env(name.c_str()); // the in-process instance marker, not configuration
     if ((existing == nullptr) || ((*existing) == 0)) {
-        setEnv(name, self.address + " " + self.path);
+        blasius::config::setEnv(name, self.address + " " + self.path);
         return;
     }
     const std::string other{existing};
@@ -149,7 +130,7 @@ void clearEnv(const std::string& name) {
     const std::string otherAddress = other.substr(0, split);
     const std::string otherPath = split == std::string::npos ? "<unknown>" : other.substr(split + 1);
     if (otherAddress == self.address || !otherInstanceMapped(otherPath, self.address)) {
-        setEnv(name, self.address + " " + self.path); // stale or our own: take over silently
+        blasius::config::setEnv(name, self.address + " " + self.path); // stale or our own: take over silently
         return;
     }
     blasius::log(blasius::LogLevel::Warning, {.event = BLASIUS_LOG_EVENT_DUPLICATE_INSTANCE},
@@ -164,11 +145,10 @@ void clearEnv(const std::string& name) {
  */
 [[gnu::destructor]] void releaseInstance() {
     const std::string name = envName();
-    // NOLINTNEXTLINE(concurrency-mt-unsafe): the instance marker, read and written once at load (see the file comment)
-    const char* existing = std::getenv(name.c_str()); // BLASIUS_ALLOW_GETENV: in-process instance marker, not configuration
+    const char* existing = blasius::config::secure_env(name.c_str()); // the in-process instance marker, not configuration
     if (existing == nullptr) { return; }
     const Self self = describeSelf();
-    if (std::string{existing}.starts_with(self.address + " ")) { clearEnv(name); }
+    if (std::string{existing}.starts_with(self.address + " ")) { blasius::config::unsetEnv(name); }
 }
 
 } // namespace

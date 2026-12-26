@@ -123,4 +123,14 @@ inline const char* loaded_path([[maybe_unused]] Handle h) noexcept {
 
 #endif
 
+namespace blasius::detail::dl {
+
+/** @brief last_error(), or a stand-in text when the loader left none: never null. */
+inline const char* error_text() noexcept {
+    const char* message = last_error();
+    return message != nullptr ? message : "unknown dynamic-loader error";
+}
+
+} // namespace blasius::detail::dl
+
 #endif // BLASIUS_MGR_DL_HPP

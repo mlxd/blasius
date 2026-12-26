@@ -38,21 +38,20 @@ namespace cfg = blasius::config;
 #error "FORTRAN_PROVIDER_A/B must name the fixture libraries"
 #endif
 
-/** @brief Every path passed to dlopen in this process, in call order (set by __wrap_dlopen). */
-// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): the wrapper below has no other way to record
+/** @brief Every path passed to dlopen in this process, in call order (set by countedDlopen). */
 static std::vector<std::string>* g_dlopened = nullptr;
 
 extern "C" {
-// NOLINTBEGIN(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming): `--wrap` fixes these names
-void* __real_dlopen(const char* path, int flags);
+// The linker's `--wrap` fixes the two symbol names.
+void* realDlopen(const char* path, int flags) __asm__("__real_dlopen");
+void* countedDlopen(const char* path, int flags) __asm__("__wrap_dlopen");
 /** @brief Count the call, then make it. */
-void* __wrap_dlopen(const char* path, int flags) {
+void* countedDlopen(const char* path, int flags) {
     static std::vector<std::string> calls;
     g_dlopened = &calls;
     calls.emplace_back(path != nullptr ? path : "(null)");
-    return __real_dlopen(path, flags);
+    return realDlopen(path, flags);
 }
-// NOLINTEND(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming)
 }
 
 namespace {

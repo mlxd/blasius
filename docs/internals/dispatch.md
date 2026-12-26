@@ -5,7 +5,7 @@ Every exported `blasius_cblas_*` and `blasius_LAPACKE_*` function is a stub
 `stub_dispatch.hpp`). A stub looks up its routine's entry in the calling Slot's table and
 tail-calls it; it never decides anything itself. The Fortran entry points
 (`blasius_dgemm_`, [ADR 0014](../adr/0014-fortran-names-are-entry-points-on-the-dense-surface.md))
-do the same from assembler trampolines (`fortran_trampolines.cpp`), indexed by `FortranRoutine`.
+do the same from assembler trampolines ([`fortran_trampolines.S`](../../src/mgr/fortran_trampolines.S)), indexed by `FortranRoutine`.
 The library exports only the prefixed names ([ADR 0002](../adr/0002-prefixed-exports-with-compat-libraries.md)).
 
 `DispatchTable` holds one Slot per index width of the dense Surface (LP64, ILP64). Each
@@ -69,12 +69,6 @@ Terms: [Slot](../glossary.md), [Swap](../glossary.md), [Gap](../glossary.md), [A
 ## `src/mgr/fortran_stubs.cpp`
 
 ```{doxygenfile} fortran_stubs.cpp
-:project: blasius-internals
-```
-
-## `src/mgr/fortran_trampolines.cpp`
-
-```{doxygenfile} fortran_trampolines.cpp
 :project: blasius-internals
 ```
 

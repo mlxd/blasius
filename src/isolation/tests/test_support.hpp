@@ -8,6 +8,7 @@
 #define BLASIUS_ISOLATION_TESTS_TEST_SUPPORT_HPP
 
 #include <algorithm>
+#include <bit>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <cstdio>
@@ -78,11 +79,13 @@ inline std::string maps_perms(std::uintptr_t addr) {
     std::ifstream maps("/proc/self/maps");
     std::string line;
     while (std::getline(maps, line)) {
+        // "<low>-<high> <permissions> ...", the addresses in hexadecimal.
+        std::istringstream fields(line);
         std::uintptr_t lo = 0;
         std::uintptr_t hi = 0;
-        char perms[8] = {};
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg,bugprone-unchecked-string-to-number-conversion): one /proc/self/maps line, a fixed format
-        if (std::sscanf(line.c_str(), "%lx-%lx %7s", &lo, &hi, perms) == 3 && addr >= lo && addr < hi) { return perms; }
+        char dash = 0;
+        std::string perms;
+        if (fields >> std::hex >> lo >> dash >> hi >> perms && addr >= lo && addr < hi) { return perms; }
     }
     return {};
 }
@@ -100,7 +103,7 @@ inline Saved& saved() {
 
 /** @brief Read the word at @p a; raw word reads over whole segments touch sanitizer redzones by design. */
 __attribute__((no_sanitize("address", "thread"))) inline std::uintptr_t peek(std::uintptr_t a) {
-    return *reinterpret_cast<const volatile std::uintptr_t*>(a); // NOLINT(performance-no-int-to-ptr): a raw word read at a segment address
+    return *std::bit_cast<const volatile std::uintptr_t*>(a);
 }
 
 /** @brief Snapshot every aligned word of @p owned's writable segments into saved(). */

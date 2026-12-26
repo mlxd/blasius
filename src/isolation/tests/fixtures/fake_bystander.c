@@ -8,8 +8,5 @@
  * owned set's two rules apart (a layer named by the preset, or a new object in the provider's own
  * directory).
  */
-// NOLINTBEGIN(misc-use-internal-linkage): a fixture shared library: this function is its exported ABI
 
-int fake_bystander(void) { return 7; }
-
-// NOLINTEND(misc-use-internal-linkage)
+extern int fake_bystander(void) { return 7; }

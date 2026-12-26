@@ -65,8 +65,11 @@ int blasius_lpk_get_nancheck(void);
 void blasius_lpk_set_nancheck(int flag);
 
 /** @brief A LAPACKE routine's entry point, type-erased: each routine has its own signature. */
-/* NOLINTNEXTLINE(modernize-redundant-void-arg): the header is C, where () is an unspecified parameter list */
+#ifdef __cplusplus
+using blasius_lpk_fn = void (*)();
+#else
 typedef void (*blasius_lpk_fn)(void);
+#endif
 /** @brief One LAPACKE routine built by the Adapter: its name, the Fortran routines it reaches, and its entry point. */
 struct blasius_lpk_routine {
     const char* name;  /**< "LAPACKE_dgesv" */

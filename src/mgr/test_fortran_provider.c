@@ -25,7 +25,6 @@
  * is the size its own query asked for: s[0] = FX_TAG when it is, -1 when the
  * query ran on another provider.
  */
-/* NOLINTBEGIN(misc-use-internal-linkage,bugprone-macro-parentheses): a fixture shared library: these functions are its exported ABI; INT in FX_ROUTINES is a type, which cannot be parenthesised */
 #include <stddef.h>
 #include <stdint.h>
 
@@ -54,77 +53,69 @@ typedef long long i64;
 #define F64(name) "fxf_" #name "_64_"
 #endif
 
-/* One width's routines: INT is the index type, F the symbol spelling. */
-#define FX_ROUTINES(W, INT, F)                                                                                                          \
-    void fx_dgesv##W(const INT* n, const INT* nrhs, double* a, const INT* lda, INT* ipiv, double* b, const INT* ldb,                    \
-                     INT* info) __asm__(ASM_LABEL(F(dgesv)));                                                                           \
-    void fx_dgesv##W(const INT* n, const INT* nrhs, double* a, const INT* lda, INT* ipiv, double* b, const INT* ldb, INT* info) {       \
-        (void)nrhs, (void)a, (void)lda, (void)ldb;                                                                                      \
-        for (INT i = 0; i < *n; ++i)                                                                                                    \
-            ipiv[i] = i + 1;                                                                                                            \
-        b[0] = 10.0 * FX_TAG;                                                                                                           \
-        *info = 0;                                                                                                                      \
-    }                                                                                                                                   \
-    void fx_dgetrf##W(const INT* m, const INT* n, double* a, const INT* lda, INT* ipiv, INT* info) __asm__(ASM_LABEL(F(dgetrf)));       \
-    void fx_dgetrf##W(const INT* m, const INT* n, double* a, const INT* lda, INT* ipiv, INT* info) {                                    \
-        (void)lda;                                                                                                                      \
-        const INT k = *m < *n ? *m : *n;                                                                                                \
-        for (INT i = 0; i < k; ++i)                                                                                                     \
-            ipiv[i] = i + 1;                                                                                                            \
-        a[0] = FX_TAG;                                                                                                                  \
-        *info = 0;                                                                                                                      \
-    }                                                                                                                                   \
-    double fx_dlange##W(const char* norm, const INT* m, const INT* n, const double* a, const INT* lda, double* work,                    \
-                        size_t norm_len) __asm__(ASM_LABEL(F(dlange)));                                                                 \
-    double fx_dlange##W(const char* norm, const INT* m, const INT* n, const double* a, const INT* lda, double* work, size_t norm_len) { \
-        (void)norm, (void)m, (void)n, (void)a, (void)lda, (void)work, (void)norm_len;                                                   \
-        return FX_TAG;                                                                                                                  \
-    }                                                                                                                                   \
-    fx_real_result fx_slange##W(const char* norm, const INT* m, const INT* n, const float* a, const INT* lda, float* work,              \
-                                size_t norm_len) __asm__(ASM_LABEL(F(slange)));                                                         \
-    fx_real_result fx_slange##W(const char* norm, const INT* m, const INT* n, const float* a, const INT* lda, float* work,              \
-                                size_t norm_len) {                                                                                      \
-        (void)norm, (void)m, (void)n, (void)a, (void)lda, (void)work, (void)norm_len;                                                   \
-        return FX_TAG + 0.5f;                                                                                                           \
-    }                                                                                                                                   \
-    void fx_dgesdd##W(const char* jobz, const INT* m, const INT* n, double* a, const INT* lda, double* s, double* u, const INT* ldu,    \
-                      double* vt, const INT* ldvt, double* work, const INT* lwork, INT* iwork, INT* info,                               \
-                      size_t jobz_len) __asm__(ASM_LABEL(F(dgesdd)));                                                                   \
-    void fx_dgesdd##W(const char* jobz, const INT* m, const INT* n, double* a, const INT* lda, double* s, double* u, const INT* ldu,    \
-                      double* vt, const INT* ldvt, double* work, const INT* lwork, INT* iwork, INT* info, size_t jobz_len) {            \
-        (void)jobz, (void)m, (void)n, (void)a, (void)lda, (void)u, (void)ldu, (void)vt, (void)ldvt, (void)iwork;                        \
-        (void)jobz_len;                                                                                                                 \
-        *info = 0;                                                                                                                      \
-        if (*lwork == -1) {                                                                                                             \
-            /* Widen the window between query and compute for the Swap race. */                                                         \
-            for (volatile int spin = 0; spin < 2000; ++spin) {}                                                                         \
-            work[0] = 100 + FX_TAG;                                                                                                     \
-            return;                                                                                                                     \
-        }                                                                                                                               \
-        s[0] = *lwork == 100 + FX_TAG ? FX_TAG : -1;                                                                                    \
+/* One width's routines: W picks the index type, F the symbol spelling. */
+typedef int32_t fx_int_32;
+typedef int64_t fx_int_64;
+
+#define FX_ROUTINES(W, F)                                                                                                              \
+    extern void fx_dgesv##W(const fx_int##W* n, const fx_int##W* nrhs, double* a, const fx_int##W* lda, fx_int##W* ipiv, double* b,    \
+                            const fx_int##W* ldb, fx_int##W* info) __asm__(ASM_LABEL(F(dgesv)));                                       \
+    void fx_dgesv##W(const fx_int##W* n, const fx_int##W* nrhs, double* a, const fx_int##W* lda, fx_int##W* ipiv, double* b,           \
+                     const fx_int##W* ldb, fx_int##W* info) {                                                                          \
+        for (fx_int##W i = 0; i < *n; ++i)                                                                                             \
+            ipiv[i] = i + 1;                                                                                                           \
+        b[0] = 10.0 * FX_TAG;                                                                                                          \
+        *info = 0;                                                                                                                     \
+    }                                                                                                                                  \
+    extern void fx_dgetrf##W(const fx_int##W* m, const fx_int##W* n, double* a, const fx_int##W* lda, fx_int##W* ipiv,                 \
+                             fx_int##W* info) __asm__(ASM_LABEL(F(dgetrf)));                                                           \
+    void fx_dgetrf##W(const fx_int##W* m, const fx_int##W* n, double* a, const fx_int##W* lda, fx_int##W* ipiv, fx_int##W* info) {     \
+        const fx_int##W k = *m < *n ? *m : *n;                                                                                         \
+        for (fx_int##W i = 0; i < k; ++i)                                                                                              \
+            ipiv[i] = i + 1;                                                                                                           \
+        a[0] = FX_TAG;                                                                                                                 \
+        *info = 0;                                                                                                                     \
+    }                                                                                                                                  \
+    extern double fx_dlange##W(const char* norm, const fx_int##W* m, const fx_int##W* n, const double* a, const fx_int##W* lda,        \
+                               double* work, size_t norm_len) __asm__(ASM_LABEL(F(dlange)));                                           \
+    double fx_dlange##W(const char* norm, const fx_int##W* m, const fx_int##W* n, const double* a, const fx_int##W* lda, double* work, \
+                        size_t norm_len) {                                                                                             \
+        return FX_TAG;                                                                                                                 \
+    }                                                                                                                                  \
+    extern fx_real_result fx_slange##W(const char* norm, const fx_int##W* m, const fx_int##W* n, const float* a, const fx_int##W* lda, \
+                                       float* work, size_t norm_len) __asm__(ASM_LABEL(F(slange)));                                    \
+    fx_real_result fx_slange##W(const char* norm, const fx_int##W* m, const fx_int##W* n, const float* a, const fx_int##W* lda,        \
+                                float* work, size_t norm_len) {                                                                        \
+        return FX_TAG + 0.5f;                                                                                                          \
+    }                                                                                                                                  \
+    extern void fx_dgesdd##W(const char* jobz, const fx_int##W* m, const fx_int##W* n, double* a, const fx_int##W* lda, double* s,     \
+                             double* u, const fx_int##W* ldu, double* vt, const fx_int##W* ldvt, double* work, const fx_int##W* lwork, \
+                             fx_int##W* iwork, fx_int##W* info, size_t jobz_len) __asm__(ASM_LABEL(F(dgesdd)));                        \
+    void fx_dgesdd##W(const char* jobz, const fx_int##W* m, const fx_int##W* n, double* a, const fx_int##W* lda, double* s, double* u, \
+                      const fx_int##W* ldu, double* vt, const fx_int##W* ldvt, double* work, const fx_int##W* lwork, fx_int##W* iwork, \
+                      fx_int##W* info, size_t jobz_len) {                                                                              \
+        *info = 0;                                                                                                                     \
+        if (*lwork == -1) {                                                                                                            \
+            /* Widen the window between query and compute for the Swap race. */                                                        \
+            for (volatile int spin = 0; spin < 2000; ++spin) {}                                                                        \
+            work[0] = 100 + FX_TAG;                                                                                                    \
+            return;                                                                                                                    \
+        }                                                                                                                              \
+        s[0] = *lwork == 100 + FX_TAG ? FX_TAG : -1;                                                                                   \
     }
 
-/* NOLINTBEGIN(readability-non-const-parameter): the LAPACK and LAPACKE signatures */
-FX_ROUTINES(_32, int32_t, F32)
-FX_ROUTINES(_64, int64_t, F64)
+FX_ROUTINES(_32, F32)
+FX_ROUTINES(_64, F64)
 
 #ifdef FX_NATIVE
 /* Native LAPACKE beside the Fortran LAPACK, and the provider's own NaN-check
  * flag (-1 until something sets it). */
 static int fx_nancheck = -1;
 
-int fxf_LAPACKE_dgesv(int layout, int n, int nrhs, double* a, int lda, int* ipiv, double* b, int ldb) {
-    (void)layout, (void)n, (void)nrhs, (void)a, (void)lda, (void)ipiv, (void)b, (void)ldb;
-    return 77;
-}
-i64 fxf_LAPACKE_dgesv64_(int layout, i64 n, i64 nrhs, double* a, i64 lda, i64* ipiv, double* b, i64 ldb) {
-    (void)layout, (void)n, (void)nrhs, (void)a, (void)lda, (void)ipiv, (void)b, (void)ldb;
-    return 77;
-}
-void fxf_LAPACKE_set_nancheck(int flag) { __atomic_store_n(&fx_nancheck, flag, __ATOMIC_RELAXED); }
-int fxf_LAPACKE_get_nancheck(void) { return __atomic_load_n(&fx_nancheck, __ATOMIC_RELAXED); }
-void fxf_LAPACKE_set_nancheck64_(int flag) { fxf_LAPACKE_set_nancheck(flag); }
-int fxf_LAPACKE_get_nancheck64_(void) { return fxf_LAPACKE_get_nancheck(); }
+extern int fxf_LAPACKE_dgesv(int layout, int n, int nrhs, double* a, int lda, int* ipiv, double* b, int ldb) { return 77; }
+extern i64 fxf_LAPACKE_dgesv64_(int layout, i64 n, i64 nrhs, double* a, i64 lda, i64* ipiv, double* b, i64 ldb) { return 77; }
+extern void fxf_LAPACKE_set_nancheck(int flag) { __atomic_store_n(&fx_nancheck, flag, __ATOMIC_RELAXED); }
+extern int fxf_LAPACKE_get_nancheck(void) { return __atomic_load_n(&fx_nancheck, __ATOMIC_RELAXED); }
+extern void fxf_LAPACKE_set_nancheck64_(int flag) { fxf_LAPACKE_set_nancheck(flag); }
+extern int fxf_LAPACKE_get_nancheck64_(void) { return fxf_LAPACKE_get_nancheck(); }
 #endif
-/* NOLINTEND(readability-non-const-parameter) */
-/* NOLINTEND(misc-use-internal-linkage,bugprone-macro-parentheses) */

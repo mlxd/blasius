@@ -52,13 +52,8 @@ typedef BLASIUS_INT64 blasius_int64;
  */
 typedef int64_t blasius_int64;
 #endif
-#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
-/* NOLINTNEXTLINE(readability-implicit-bool-conversion): C11 _Static_assert takes an integer constant expression */
-_Static_assert(sizeof(blasius_int64) == 8 && ((blasius_int64)-1) < 0, "BLASIUS_INT64 must be a signed 64-bit integer type");
-#else
-/* Pre-C11: a negative array size is the static assert. */
-typedef char blasius_int64_must_be_signed_64_bit_[(sizeof(blasius_int64) == 8 && ((blasius_int64)-1) < 0) ? 1 : -1];
-#endif
+/* A negative array size is the static assert that every C has. */
+typedef char BLASIUS_INT64_must_be_a_signed_64_bit_integer_type_[(sizeof(blasius_int64) == 8 && ((blasius_int64)-1) < 0) ? 1 : -1];
 #endif
 
 #endif /* BLASIUS_INT_H */

@@ -24,8 +24,8 @@
 #include "abi/width.hpp"
 
 using blasius_width = ::blasius::abi::width;
-constexpr ::blasius::abi::c_enumerator<blasius_width> BLASIUS_WIDTH_LP64(blasius_width::lp64);
-constexpr ::blasius::abi::c_enumerator<blasius_width> BLASIUS_WIDTH_ILP64(blasius_width::ilp64);
+constexpr ::blasius::c_enumerator<blasius_width> BLASIUS_WIDTH_LP64(blasius_width::lp64);
+constexpr ::blasius::c_enumerator<blasius_width> BLASIUS_WIDTH_ILP64(blasius_width::ilp64);
 #else
 
 /**

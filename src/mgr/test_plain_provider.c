@@ -8,7 +8,6 @@
  * for a provider word is really loaded and dispatched to. cblas_ddot returns
  * FX_SCALE times the dot product, so a call shows it came from here.
  */
-// NOLINTBEGIN(misc-use-internal-linkage): a fixture shared library: these functions are its exported ABI
 typedef long long i64;
 
 #define FX_SCALE 10.0
@@ -21,9 +20,10 @@ static double ddot_impl(i64 n, const double* x, i64 incx, const double* y, i64 i
     return FX_SCALE * acc;
 }
 
-double cblas_ddot(const int n, const double* x, const int incx, const double* y, const int incy) { return ddot_impl(n, x, incx, y, incy); }
-
-double cblas_ddot_64(const i64 n, const double* x, const i64 incx, const double* y, const i64 incy) {
+extern double cblas_ddot(const int n, const double* x, const int incx, const double* y, const int incy) {
     return ddot_impl(n, x, incx, y, incy);
 }
-// NOLINTEND(misc-use-internal-linkage)
+
+extern double cblas_ddot_64(const i64 n, const double* x, const i64 incx, const double* y, const i64 incy) {
+    return ddot_impl(n, x, incx, y, incy);
+}

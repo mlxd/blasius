@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstring>
 #include <limits>
@@ -281,8 +282,8 @@ expected<provider_spec, status> parse_impl(sv text, char* storage, std::size_t c
     needed = out.used;
     if (out.used > cap) { return unexpected(status::buffer_too_small); }
 
-    // NOLINTNEXTLINE(clang-analyzer-core.NullPointerArithm): a null storage has cap 0, so every slot is at offset 0
-    const auto view = [&](const slot& s) { return s.set ? sv(storage + s.off, s.len) : sv{}; };
+    // A null storage has cap 0, which only a spec with no text fits.
+    const auto view = [&](const slot& s) { return s.set && storage != nullptr ? sv(storage + s.off, s.len) : sv{}; };
     provider_spec result;
     result.name = view(p.name);
     result.path = view(p.path);
@@ -422,8 +423,7 @@ template <class E, class C>
     using U = std::underlying_type_t<E>;
     const int v = c_value(c);
     constexpr int kNone = std::numeric_limits<U>::max();
-    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): an unnamed value on purpose, so validation refuses it; E has a fixed underlying type, so the cast is defined
-    return static_cast<E>(v >= 0 && v < kNone ? v : kNone);
+    return std::bit_cast<E>(static_cast<U>(v >= 0 && v < kNone ? v : kNone));
 }
 
 } // namespace

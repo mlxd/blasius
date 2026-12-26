@@ -8,7 +8,6 @@
  * Built as its own executable so the `tsan` preset can run it under
  * ThreadSanitizer (ctest -L swap).
  */
-// NOLINTBEGIN(concurrency-mt-unsafe): the test sets and reads the process environment on the Catch2 thread, before the code under test reads it
 #include <array>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
@@ -27,6 +26,7 @@
 #include "blasius/blasius_sparse.h"
 #include "dispatch_table.hpp"
 #include "sparse_slots.hpp"
+#include "test_helpers.hpp"
 #include "test_presets.hpp"
 
 #ifdef __linux__
@@ -126,8 +126,7 @@ std::unique_ptr<Adapter> createNeedingFixture(providers::SharedLibrary* lib, cfg
     return std::make_unique<FakeAdapter>(9, false);
 }
 
-// NOLINTNEXTLINE(modernize-use-string-view): callers build std::strings from it
-std::string fixtureLibrary(config::IndexWidth /*width*/) { return SWAP_PROVIDER_A; }
+std::string fixtureLibrary(config::IndexWidth /*width*/) { return std::string{SWAP_PROVIDER_A}; }
 
 /**
  * @brief "fake_N" is provider N; "fake_lib" needs a library, "fake_unresponsive" opens one that
@@ -273,10 +272,10 @@ TEST_CASE("Sparse Swap while other threads multiply is clean", "[swap][sparse]")
     std::atomic<int> wrong{0};
     std::atomic<long> multiplies{0};
     std::vector<std::thread> workers;
+    workers.reserve(pinned.size() + 2);
 
     // Multipliers on the matrices created before any Swap: always their provider.
     for (const auto* mat : pinned) {
-        // NOLINTNEXTLINE(performance-inefficient-vector-operation): a few test threads from several loops
         workers.emplace_back([&, mat] {
             std::array<double, 3> y{};
             while (!stop.load()) {
@@ -481,7 +480,7 @@ TEST_CASE("Dense and sparse that select one library share one loaded instance", 
 #ifdef __linux__
 TEST_CASE("MKL selected for both Surfaces shares one libmkl_rt (opt-in)", "[swap][sparse][system]") {
     TablesGuard guard;
-    const char* env = std::getenv("BLASIUS_TEST_MKL_LIB");
+    const char* env = blasius::test::secure_env("BLASIUS_TEST_MKL_LIB");
     const std::string lib = env != nullptr ? env : "libmkl_rt.so";
     auto& slots = SparseSlots::instance();
     auto& dense = DispatchTable::instance();
@@ -710,4 +709,3 @@ TEST_CASE("sparse.baseline serves the matrices the Active provider declines", "[
         REQUIRE(slots.active(LP64)->name == "fake_2");
     }
 }
-// NOLINTEND(concurrency-mt-unsafe)

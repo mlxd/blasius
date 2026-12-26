@@ -10,6 +10,7 @@ add_library(blasius_isolation STATIC elf_rebind.cpp macho_images.cpp macho_runti
 set_target_properties(blasius_isolation PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(blasius_isolation PUBLIC
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../utils>
 )
 target_link_libraries(blasius_isolation PRIVATE ${CMAKE_DL_LIBS})
 

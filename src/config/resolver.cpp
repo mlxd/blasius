@@ -122,23 +122,6 @@ caller_info caller_from_address(const void* address) {
     return {};
 }
 
-// The library's one environment reader. getenv is mt-unsafe only against a
-// concurrent setenv/putenv; BLASius writes the environment nowhere but the
-// load-time instance marker (instance_guard.cpp), and a consumer that
-// writes it while BLASius reads configuration races in libc whatever BLASius
-// does. secure_getenv is outside concurrency-mt-unsafe's list; the macOS and
-// Windows getenv calls below are exempted for the same reason.
-const char* secure_env(const char* name) noexcept {
-#ifdef __APPLE__
-    if (issetugid() != 0) { return nullptr; }
-    return std::getenv(name); // BLASIUS_ALLOW_GETENV NOLINT(concurrency-mt-unsafe): after issetugid(); see secure_env's comment
-#elif defined(_WIN32)
-    return std::getenv(name); // BLASIUS_ALLOW_GETENV NOLINT(concurrency-mt-unsafe): no setuid on Windows; see secure_env's comment
-#else
-    return ::secure_getenv(name);
-#endif
-}
-
 std::optional<presets::Platform> resolver_options::default_platform() noexcept { return hostPlatform(); }
 
 cpu_vendor resolver_options::detect_cpu_vendor() noexcept {
@@ -409,22 +392,24 @@ expected<std::string, rejection> check_spec(const provider_spec& spec, bool is_b
     });
 }
 
+namespace {
+
+/** @brief Why spec text did not parse, for its rejection. */
+const char* spec_problem(status st) {
+    if (st == status::incomplete_identity) { return "no provider name, path or lib is stated"; }
+    if (st == status::unknown_key) { return "unknown key in the provider spec"; }
+    return "not a valid provider spec";
+}
+
+} // namespace
+
 /** @brief Validate spec text for `provider` or `baseline`, giving its canonical text. */
 expected<std::string, rejection> canon_provider_text(std::string_view text, bool is_baseline, level lv, bool lib_ok) {
     // Where the build has no lib=, the parser refuses it too, without saying why.
     if (!lib_ok && text.starts_with("lib=")) { return unexpected(rejection{.code = status::bad_value, .why = kNoLibKey}); }
     std::string storage;
     return provider_spec::parse(text, storage)
-        .transform_error([](status st) {
-            return rejection{
-                .code = st,
-                // NOLINTBEGIN(readability-avoid-nested-conditional-operator): one condition per arm, read as a table
-                .why = st == status::incomplete_identity ? "no provider name, path or lib is stated"
-                    : st == status::unknown_key          ? "unknown key in the provider spec"
-                                                         : "not a valid provider spec",
-                // NOLINTEND(readability-avoid-nested-conditional-operator)
-            };
-        })
+        .transform_error([](status st) { return rejection{.code = st, .why = spec_problem(st)}; })
         .and_then([&](const provider_spec& spec) { return check_spec(spec, is_baseline, lv, lib_ok); });
 }
 
@@ -639,14 +624,27 @@ bool default_read_file(const std::string& path, std::string& out) {
     return true;
 }
 
-/** @brief Send a resolver log entry to the library log. */
-void default_sink(const log_entry& m) {
-    // NOLINTNEXTLINE(readability-avoid-nested-conditional-operator): one condition per arm, read as a table
-    const LogLevel l = m.lv == log_level::error ? LogLevel::Error : m.lv == log_level::warning ? LogLevel::Warning : LogLevel::Info;
-    blasius::log(l, {.event = m.event, .slot = m.slot}, m.text);
+/** @brief The library's level for a resolver entry's. */
+LogLevel library_level(log_level lv) {
+    if (lv == log_level::error) { return LogLevel::Error; }
+    if (lv == log_level::warning) { return LogLevel::Warning; }
+    return LogLevel::Info;
 }
 
+/** @brief Send a resolver log entry to the library log. */
+void default_sink(const log_entry& m) { blasius::log(library_level(m.lv), {.event = m.event, .slot = m.slot}, m.text); }
+
 } // namespace
+
+std::size_t detail::send(const log_sink& sink, const std::vector<message>& messages) noexcept {
+    std::size_t lost = 0;
+    for (const auto& m : messages) {
+        try {
+            sink(m);
+        } catch (...) { ++lost; }
+    }
+    return lost;
+}
 
 resolver::state::state(resolver_options o) : opt(std::move(o)) {
     if (!opt.getenv_fn) {
@@ -671,12 +669,7 @@ struct call {
     call& operator=(call&&) = delete;
     ~call() {
         if (lk.owns_lock()) { lk.unlock(); }
-        for (const auto& m : out) {
-            try {
-                s->opt.sink(m);
-            } catch (...) { // NOLINT(bugprone-empty-catch): a sink must not take the caller down
-            }
-        }
+        detail::send(s->opt.sink, out);
     }
 };
 

@@ -5,6 +5,6 @@
  */
 #include <cstdint>
 
-using aoclsparse_int = std::int64_t; // NOLINT(readability-identifier-naming): the library's name for it
+using aoclsparse_int = std::int64_t;
 
 #include "test_aocl_sparse_provider.hpp"

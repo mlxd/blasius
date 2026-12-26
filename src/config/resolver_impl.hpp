@@ -170,6 +170,13 @@ struct merge_result {
 /** @brief Pick the winning request for one field in one scope, and the ones that lost. */
 [[nodiscard]] merge_result merge_field(const std::vector<request>& reqs, field f, const scope& sc);
 
+/**
+ * @brief Send the messages a call produced to the sink, with no lock held. A sink must not take the
+ *        caller down, so what it throws stops here.
+ * @return How many messages were lost to a throwing sink.
+ */
+std::size_t send(const log_sink& sink, const std::vector<message>& messages) noexcept;
+
 /** @brief A request as text, for logs. */
 [[nodiscard]] std::string describe_request(const request& r);
 /** @brief A Slot field's resolved value as text. */

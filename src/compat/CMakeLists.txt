@@ -219,21 +219,22 @@ endif()
 ## Drop-in libraries
 #
 # Opened or found by name of file, never linked, so they are in no package file. They need the
-# Fortran entry points, and dropin.c is written for ELF: none on macOS.
+# Fortran entry points, and dropin_names.S is written for ELF: none on macOS.
 
 # blasius_add_dropin(<target> ILP64 <0|1> [PREFIX <p>] [C_SUFFIX <s>] FORTRAN_SUFFIX <s>
 #                    SETS <BLAS|CBLAS|LAPACK|LAPACKE>...)
-# One library of jumps (dropin.c): the names of SETS, spelled as given.
+# One library of jumps (dropin_names.S): the names of SETS, spelled as given.
 function(blasius_add_dropin target)
     cmake_parse_arguments(PARSE_ARGV 1 arg "" "ILP64;PREFIX;C_SUFFIX;FORTRAN_SUFFIX" "SETS")
-    add_library(${target} SHARED dropin.c)
-    target_include_directories(${target} PRIVATE ${PROJECT_SOURCE_DIR}/include ${BLASIUS_GENERATED_INCLUDE_DIRS})
+    add_library(${target} SHARED dropin.c dropin_names.S)
+    target_include_directories(${target} PRIVATE ${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/src/utils
+                                                 ${BLASIUS_GENERATED_INCLUDE_DIRS})
     target_compile_definitions(${target} PRIVATE
             _GNU_SOURCE # dladdr
             BLASIUS_DROPIN_ILP64=${arg_ILP64}
-            "BLASIUS_DROPIN_PREFIX=\"${arg_PREFIX}\""
-            "BLASIUS_DROPIN_C_SUFFIX=\"${arg_C_SUFFIX}\""
-            "BLASIUS_DROPIN_FORTRAN_SUFFIX=\"${arg_FORTRAN_SUFFIX}\"")
+            "BLASIUS_DROPIN_PREFIX=${arg_PREFIX}"
+            "BLASIUS_DROPIN_C_SUFFIX=${arg_C_SUFFIX}"
+            "BLASIUS_DROPIN_FORTRAN_SUFFIX=${arg_FORTRAN_SUFFIX}")
     foreach(_set IN ITEMS BLAS LAPACK)
         if(NOT _set IN_LIST arg_SETS)
             target_compile_definitions(${target} PRIVATE BL_NO_FORTRAN_${_set})
@@ -244,7 +245,6 @@ function(blasius_add_dropin target)
             target_compile_definitions(${target} PRIVATE BLASIUS_DROPIN_NO_${_set})
         endif()
     endforeach()
-    target_compile_options(${target} PRIVATE -fno-lto)
     target_link_libraries(${target} PRIVATE blasius ${CMAKE_DL_LIBS})
     set_target_properties(${target} PROPERTIES C_STANDARD 11 C_EXTENSIONS ON)
     if(NOT "${CMAKE_C_FLAGS} ${CMAKE_SHARED_LINKER_FLAGS}" MATCHES "-fsanitize")

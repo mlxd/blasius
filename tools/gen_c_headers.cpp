@@ -484,8 +484,8 @@ std::string emit(const tables& tab, const std::string& root, const std::string& 
         }
         for (const item_rec& it : items) {
             if (it.decl == i && !it.c_name.empty()) {
-                out.push_back("constexpr ::blasius::abi::c_enumerator<" + d.c_name + "> " + it.c_name + "(" + d.c_name +
-                              "::" + it.cxx_name + ");");
+                out.push_back("constexpr ::blasius::c_enumerator<" + d.c_name + "> " + it.c_name + "(" + d.c_name + "::" + it.cxx_name +
+                              ");");
             }
         }
     }

@@ -43,6 +43,7 @@
 #include "blasius/blasius_config.h"
 #include "provider_presets.hpp"
 #include "provider_spec.hpp"
+#include "secure_env.hpp"
 
 namespace blasius::config {
 
@@ -163,13 +164,6 @@ struct log_entry {
 
 /** @brief Where the resolver sends its log entries (tests capture them). */
 using log_sink = std::function<void(const log_entry&)>;
-
-/**
- * @brief The environment reader the library uses by default: secure_getenv (macOS: nothing when
- *        issetugid()), so a setuid or setgid process ignores BLASius env.
- */
-// NOLINTNEXTLINE(readability-redundant-declaration): logging.hpp repeats it to avoid including this header
-[[nodiscard]] const char* secure_env(const char* name) noexcept;
 
 /** @brief Cpu vendor, for the compiled-in `auto` order. */
 enum class cpu_vendor : std::uint8_t { other, intel, amd };

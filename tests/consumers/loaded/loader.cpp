@@ -38,7 +38,7 @@
 #error "CONSUMER_BLAS_SONAME (the libblasius SONAME, e.g. \"libblasius.so.0.1\") must be defined"
 #endif
 
-using namespace oracle; // NOLINT(google-build-using-namespace)
+using namespace oracle;
 
 namespace {
 

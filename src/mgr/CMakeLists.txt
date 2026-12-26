@@ -20,13 +20,9 @@ target_sources(blasius_objects PRIVATE
 target_include_directories(blasius_objects PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
 )
-# The Fortran entry points, where the target has them. The trampolines are assembler
-# definitions, which a link-time optimiser cannot see, so that file is always
-# compiled to machine code.
+# The Fortran entry points, where the target has them.
 if(BLASIUS_HAVE_FORTRAN_NAMES)
-    target_sources(blasius_objects PRIVATE fortran_stubs.cpp fortran_trampolines.cpp)
-    set_source_files_properties(fortran_trampolines.cpp PROPERTIES COMPILE_OPTIONS "-fno-lto"
-                                OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/generated/fortran_trampolines.inc)
+    target_sources(blasius_objects PRIVATE fortran_stubs.cpp fortran_trampolines.S)
 endif()
 # The `preload` provider sources BLASIUS_PRELOAD_SOURCES compiles in reach
 # preload_source.cpp through build_config.hpp (src/config/CMakeLists.txt).
@@ -422,7 +418,7 @@ if(BLASIUS_TESTS)
 
         # Static self-registration: programs that link pin objects in, each its own
         # ctest set (TEST_SPEC), with dlopen counted through --wrap.
-        # ELF only: a static pin archive registers nothing on Mach-O yet (pin_library_abi.h).
+        # ELF only: a static pin archive registers nothing on Mach-O yet (pin_library_abi.hpp).
         if(NOT APPLE)
             blasius_test_pin_library(test_pin_static_good STATIC)
             blasius_test_pin_library(test_pin_static_good2 STATIC)

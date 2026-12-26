@@ -12,7 +12,7 @@
  * BLASIUS_ADAPTER_PIN_SLOTS (build_config.hpp); each one's entries are compiled in a
  * translation unit of its own (lapacke_pinned_slot.hpp), and this one
  * only refers to them. Slots past K are added at run time by pin
- * libraries (the `adapter_pin_libs` field, pin_library_abi.h):
+ * libraries (the `adapter_pin_libs` field, pin_library_abi.hpp):
  * when a lookup finds no free slot, the next
  * configured library is opened, checked against this build, and its
  * slot takes the next number. A static pin archive linked into the
@@ -44,7 +44,7 @@
 #include "lapacke_adapter.hpp"
 #include "lapacke_route.hpp"
 #include "logging.hpp"
-#include "pin_library_abi.h"
+#include "pin_library_abi.hpp"
 
 #ifdef BLASIUS_PIN_SECTION
 // The bounds of the section the static pin archives put their descriptors in: the linker defines
@@ -52,10 +52,10 @@
 // archive sees null, and hidden, so that they bind only inside the one linked object (a shared
 // libblasius never sees a program's section, which is why static registration needs a static one).
 extern "C" {
-// NOLINTBEGIN(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming,cppcoreguidelines-avoid-non-const-global-variables): the names are the linker's
+// NOLINTBEGIN(bugprone-reserved-identifier): the linker makes up these names
 extern const blasius_pin_library* const __start_blasius_pins[] __attribute__((weak, visibility("hidden")));
 extern const blasius_pin_library* const __stop_blasius_pins[] __attribute__((weak, visibility("hidden")));
-// NOLINTEND(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming,cppcoreguidelines-avoid-non-const-global-variables)
+// NOLINTEND(bugprone-reserved-identifier)
 }
 #endif
 
@@ -223,7 +223,7 @@ constexpr blasius_pin_host kHost{.enter = &hostEnter, .leave = &hostLeave};
  */
 bool acceptLibrary(Pool& p, const std::string& what, const blasius_pin_library& lib, std::vector<std::string>& notes) {
     // version and table_hash are the first two members of blasius_pin_library and never move
-    // (pin_library_abi.h), so they are readable whatever else differs.
+    // (pin_library_abi.hpp), so they are readable whatever else differs.
     if (lib.version == nullptr || lib.table_hash == nullptr || std::string_view{lib.version} != build::kVersion ||
         std::string_view{lib.table_hash} != build::kPinTableHash) {
         notes.push_back(mismatch(what, lib));
@@ -253,7 +253,7 @@ bool acceptLibrary(Pool& p, const std::string& what, const blasius_pin_library& 
 bool registerLibrary(Pool& p, const std::string& path, std::vector<std::string>& notes) {
     auto mgr = std::make_unique<DLMgr>();
     if (mgr->loadLibrary(path.c_str()) == nullptr) {
-        notes.push_back("pin library '" + path + "' skipped: it could not be opened: " + mgr->lastError());
+        notes.push_back("pin library '" + path + "' skipped: it could not be opened: " + detail::dl::error_text());
         return false;
     }
     const auto describe = reinterpret_cast<blasius_pin_library_fn>(mgr->loadFunc(BLASIUS_PIN_LIBRARY_SYMBOL));

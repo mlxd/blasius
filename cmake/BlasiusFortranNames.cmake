@@ -2,7 +2,7 @@
 #
 # BLASIUS_HAVE_FORTRAN_NAMES: can this target have the Fortran entry points
 # (blasius_dgemm_, blasius_dgemm_64_)? They are assembler trampolines
-# (src/mgr/fortran_trampolines.cpp), written for ELF and Mach-O on 64-bit x86_64
+# (src/mgr/fortran_trampolines.S), written for ELF and Mach-O on 64-bit x86_64
 # and aarch64. Everywhere else libblasius is built without them and the
 # plain-name archives (src/compat) are not offered.
 include(CheckCXXSourceCompiles)
@@ -12,6 +12,8 @@ check_cxx_source_compiles([=[
 #endif
 int main() { return 0; }
 ]=] BLASIUS_HAVE_FORTRAN_NAMES)
-if(NOT BLASIUS_HAVE_FORTRAN_NAMES)
+if(BLASIUS_HAVE_FORTRAN_NAMES)
+    enable_language(ASM)
+else()
     message(STATUS "BLASius: no Fortran entry points on this target (they need ELF or Mach-O on x86_64 or aarch64)")
 endif()

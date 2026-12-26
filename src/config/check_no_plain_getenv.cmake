@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # Fails when a source calls getenv() other than through secure_env().
 #
-# Default (resolver sources): the one allowed use is the macOS and Windows
-# branches of secure_env itself, marked with BLASIUS_ALLOW_GETENV on the same
-# line.
+# Default (resolver sources): none is allowed; they read through secure_env
+# (src/utils/secure_env.hpp).
 #
 # -DSTRICT=ON (every other library source): no getenv of any kind, secure or
 # not, since configuration is read by the resolver only. A line marked
-# BLASIUS_ALLOW_GETENV is the exception; each needs a reason on that line.
+# BLASIUS_ALLOW_GETENV is the exception, as in secure_env itself; each needs a reason on that line.
 string(REPLACE "|" ";" SOURCES "${SOURCES}")
 if(STRICT)
     set(pattern "getenv[ ]*\\(")

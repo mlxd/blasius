@@ -28,6 +28,7 @@ function(blasius_fake_set suffix)
     target_link_options(blasius_fake_lazy_${suffix} PRIVATE -Wl,-z,lazy)
 
     blasius_fake_object(blasius_fake_versioned_${suffix} ${_fx}/fake_versioned.c)
+    target_sources(blasius_fake_versioned_${suffix} PRIVATE ${_fx}/fake_hidden_v1.S)
     target_link_options(blasius_fake_versioned_${suffix} PRIVATE
         -Wl,-z,relro,-z,now -Wl,--version-script=${_fx}/fake_versioned.map)
     set_property(TARGET blasius_fake_versioned_${suffix} APPEND PROPERTY
@@ -48,7 +49,8 @@ set_target_properties(blasius_fake_bystander_elsewhere PROPERTIES
 add_executable(blasius_isolation_tests test_elf_rebind.cpp prototype_oracle.c)
 target_include_directories(blasius_isolation_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # The prototype header is test-only reference code; keep its warnings quiet.
-set_source_files_properties(prototype_oracle.c PROPERTIES COMPILE_OPTIONS "-w")
+set_source_files_properties(prototype_oracle.c PROPERTIES COMPILE_OPTIONS "-w"
+                            COMPILE_DEFINITIONS _GNU_SOURCE) # dlinfo, dl_iterate_phdr
 target_link_libraries(blasius_isolation_tests PRIVATE
     blasius_isolation Catch2::Catch2WithMain ${CMAKE_DL_LIBS})
 target_compile_definitions(blasius_isolation_tests PRIVATE

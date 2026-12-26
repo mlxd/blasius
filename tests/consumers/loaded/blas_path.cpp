@@ -22,7 +22,7 @@ void cblas_caxpy(int n, const void* alpha, const void* x, int incx, void* y, int
 void cblas_zaxpy(int n, const void* alpha, const void* x, int incx, void* y, int incy);
 }
 
-using namespace oracle; // NOLINT(google-build-using-namespace)
+using namespace oracle;
 
 namespace {
 

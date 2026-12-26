@@ -6,6 +6,7 @@
  */
 #include "elf_rebind.hpp"
 #include "macho_images.hpp"
+#include "secure_env.hpp"
 
 #ifdef __APPLE__
 #include <cstdlib>
@@ -24,7 +25,6 @@ std::vector<LlvmRuntimeObject> mapped_llvm_runtimes() noexcept {
             // The system's own libraries hold no LLVM runtime.
             if (loaded.system()) { continue; }
             // RTLD_NOLOAD keeps the image mapped while it is read; RTLD_FIRST searches it alone.
-            // NOLINTNEXTLINE(bugprone-signed-bitwise): dlopen's flags are an int bit set by POSIX
             void* image = dlopen(loaded.path.c_str(), RTLD_LAZY | RTLD_LOCAL | RTLD_NOLOAD | RTLD_FIRST);
             if (image == nullptr) { continue; }
             Dl_info info{};
@@ -45,8 +45,7 @@ namespace {
  */
 std::string registration_record() {
     const std::string key = "__KMP_REGISTERED_LIB_" + std::to_string(getpid());
-    // NOLINTNEXTLINE(concurrency-mt-unsafe): a read-only lookup; the runtime writes the record through setenv itself
-    if (const char* env = std::getenv(key.c_str()); env != nullptr && *env != 0) { return env; } // BLASIUS_ALLOW_GETENV: not configuration
+    if (const char* env = config::secure_env(key.c_str()); env != nullptr && *env != 0) { return env; } // not configuration
     std::ifstream file("/tmp/" + key);
     std::string record;
     if (file && std::getline(file, record, '\0')) { return record; }

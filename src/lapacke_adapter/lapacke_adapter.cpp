@@ -72,8 +72,9 @@ constexpr int widthIndex(IndexWidth w) { return w == IndexWidth::LP64 ? 0 : 1; }
 /** @brief "LP64" or "ILP64", for log messages. */
 constexpr const char* widthName(IndexWidth w) { return w == IndexWidth::LP64 ? "LP64" : "ILP64"; }
 
-/** @brief Marks a slot nobody has resolved yet (distinct from "absent" = nullptr). */
-void* const kUnresolved = reinterpret_cast<void*>(std::uintptr_t{1}); // NOLINT(performance-no-int-to-ptr): a sentinel, never dereferenced
+/** @brief Its address marks a slot nobody has resolved yet (distinct from "absent" = nullptr); never read. */
+char g_unresolved_mark = 0;
+void* const kUnresolved = &g_unresolved_mark;
 
 /** @brief What the routine map knows of one LAPACKE routine: its two entry points and the Fortran routines it reaches. */
 struct RoutineInfo {
@@ -166,8 +167,8 @@ int nancheckDefault() {
     static const int value = [] {
         // netlib LAPACKE's own switch, read through the resolver's environment reader.
         const char* env = config::secure_env("LAPACKE_NANCHECK");
-        // NOLINTNEXTLINE(bugprone-unchecked-string-to-number-conversion): atoi, as netlib LAPACKE reads it
-        return (env == nullptr || std::atoi(env) != 0) ? 1 : 0;
+        // As netlib's atoi: text that is no number reads as 0.
+        return (env == nullptr || std::strtol(env, nullptr, 10) != 0) ? 1 : 0;
     }();
     return value;
 }

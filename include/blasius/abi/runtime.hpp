@@ -51,8 +51,6 @@
 #ifndef BLASIUS_ABI_RUNTIME_HPP
 #define BLASIUS_ABI_RUNTIME_HPP
 
-// NOLINTBEGIN(performance-enum-size): a C API enum is int-sized, as its C enum is
-
 #include <cstddef>
 #include <cstdint>
 
@@ -64,8 +62,8 @@
 
 /* ---- Per-Slot introspection --------------------------------------------- */
 
-// NOLINTNEXTLINE(modernize-concat-nested-namespaces): C++11, the floor for C++ readers of the C headers
 namespace blasius {
+extern "C" {
 namespace abi {
 /**
  * @brief The thread-control family of a provider, found when it was first prepared: the setters
@@ -107,7 +105,7 @@ struct isolation_report {
 };
 
 /** @brief C spelling: the 64-bit counter is `uint64_t` in C, not `size_t`. @return The C spelling. */
-constexpr const char* c_type(std::uint64_t isolation_report::* /*field*/) { return "uint64_t"; }
+extern "C++" constexpr const char* c_type(std::uint64_t isolation_report::* /*field*/) { return "uint64_t"; }
 
 /**
  * @brief One Slot, as blasius_get_slot_info() reports it.
@@ -139,8 +137,9 @@ struct slot_info {
 };
 
 /** @brief C spelling: the 64-bit counter is `uint64_t` in C, not `size_t`. @return The C spelling. */
-constexpr const char* c_type(std::uint64_t slot_info::* /*field*/) { return "uint64_t"; }
+extern "C++" constexpr const char* c_type(std::uint64_t slot_info::* /*field*/) { return "uint64_t"; }
 } // namespace abi
+} // extern "C"
 } // namespace blasius
 
 /**
@@ -251,8 +250,8 @@ extern "C" BLASIUS_API ::blasius::abi::status blasius_lookup_named(const ::blasi
 
 /* ---- Coverage ------------------------------------------------------------ */
 
-// NOLINTNEXTLINE(modernize-concat-nested-namespaces): C++11, the floor for C++ readers of the C headers
 namespace blasius {
+extern "C" {
 namespace abi {
 /** @brief How a dense routine is reached on one width (ADR 0008). */
 enum class route : int {
@@ -286,6 +285,7 @@ struct coverage {
     std::size_t n_gaps; /**< The length of `gaps`. */
 };
 } // namespace abi
+} // extern "C"
 } // namespace blasius
 
 /**
@@ -332,8 +332,8 @@ extern "C" BLASIUS_API ::blasius::abi::status blasius_get_route(const char* rout
 
 /* ---- Bypass -------------------------------------------------------------- */
 
-// NOLINTNEXTLINE(modernize-concat-nested-namespaces): C++11, the floor for C++ readers of the C headers
 namespace blasius {
+extern "C" {
 namespace abi {
 /**
  * @brief One Consumer whose standard names at a Slot's width bind straight to
@@ -356,6 +356,7 @@ struct bypass_report {
     std::size_t n_bypasses;                 /**< The length of `bypasses`. */
 };
 } // namespace abi
+} // extern "C"
 } // namespace blasius
 
 /**
@@ -419,8 +420,8 @@ extern "C" BLASIUS_API ::blasius::abi::status blasius_scan_bypasses(::blasius::a
 
 /* ---- Eager load ---------------------------------------------------------- */
 
-// NOLINTNEXTLINE(modernize-concat-nested-namespaces): C++11, the floor for C++ readers of the C headers
 namespace blasius {
+extern "C" {
 namespace abi {
 /** @brief One Slot's outcome of blasius_load_all(). */
 struct slot_status {
@@ -428,6 +429,7 @@ struct slot_status {
     ::blasius::abi::status status; /**< ::BLASIUS_STATUS_OK, or why it has no Active and Baseline provider open. */
 };
 } // namespace abi
+} // extern "C"
 } // namespace blasius
 
 /**
@@ -466,8 +468,8 @@ extern "C" BLASIUS_API ::blasius::abi::status blasius_load_all(::blasius::abi::s
 
 /* ---- Static link: build-time registration (ADR 0003) ---------------------- */
 
-// NOLINTNEXTLINE(modernize-concat-nested-namespaces): C++11, the floor for C++ readers of the C headers
 namespace blasius {
+extern "C" {
 namespace abi {
 /**
  * @brief One entry of a registered provider's symbol table.
@@ -481,6 +483,7 @@ struct symbol {
     void (*fn)();
 };
 } // namespace abi
+} // extern "C"
 } // namespace blasius
 
 /**
@@ -528,8 +531,8 @@ extern "C" BLASIUS_API ::blasius::abi::status blasius_register_provider(const ch
 
 /* ---- Build info ------------------------------------------------------------ */
 
-// NOLINTNEXTLINE(modernize-concat-nested-namespaces): C++11, the floor for C++ readers of the C headers
 namespace blasius {
+extern "C" {
 namespace abi {
 /**
  * @brief What this libblasius was built with, and the run-time state those
@@ -545,6 +548,7 @@ struct build_info {
     int adapter_pin_cap;           /**< Slots per width at run time, at most: 64; 0 without the Adapter. */
 };
 } // namespace abi
+} // extern "C"
 } // namespace blasius
 
 /**
@@ -564,7 +568,5 @@ struct build_info {
  * @retval BLASIUS_STATUS_BAD_VALUE `out` is NULL.
  */
 extern "C" BLASIUS_API ::blasius::abi::status blasius_get_build_info(::blasius::abi::build_info* out);
-
-// NOLINTEND(performance-enum-size)
 
 #endif /* BLASIUS_ABI_RUNTIME_HPP */

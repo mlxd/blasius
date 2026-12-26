@@ -1031,27 +1031,17 @@ expected<SymbolTable*, Failure> DispatchTable::prepareRetainedLocked(const confi
 
     // A provider prepared here before is used as it is: its table keeps every
     // entry it filled, and only the every-swap steps run again.
-    SymbolTable* incoming = nullptr;
-    std::unique_ptr<SymbolTable> fresh;
     for (const auto& t : s.retained) {
-        if (sameProvider(t->cfg, cfg)) {
-            incoming = t.get();
-            break;
-        }
-    }
-    if (incoming == nullptr) {
-        fresh = std::make_unique<SymbolTable>();
-        fresh->cfg = cfg;
-        incoming = fresh.get();
+        if (!sameProvider(t->cfg, cfg)) { continue; }
+        if (auto prepared = prepare(*t, false, false, best_available); !prepared) { return unexpected{std::move(prepared.error())}; }
+        return t.get();
     }
 
     // A failure drops a fresh table here, never having been visible.
-    if (auto prepared = prepare(*incoming, fresh != nullptr, false, best_available); !prepared) {
-        return unexpected{std::move(prepared.error())};
-    }
-
-    if (fresh != nullptr) { s.retained.push_back(std::move(fresh)); }
-    return incoming;
+    auto fresh = std::make_unique<SymbolTable>();
+    fresh->cfg = cfg;
+    if (auto prepared = prepare(*fresh, true, false, best_available); !prepared) { return unexpected{std::move(prepared.error())}; }
+    return s.retained.emplace_back(std::move(fresh)).get();
 }
 
 SwapResult DispatchTable::swapLocked(const config::ProviderConfig& cfg, const config::caller_info& who, bool best_available) {
@@ -1480,7 +1470,6 @@ Lookup DispatchTable::lookupNamed(const config::provider_choice& choice, config:
         }
     }
     if (table == nullptr) { return failed; }
-    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDelete): prepareRetainedLocked moves a fresh table into the retained list, never freed
     return lookupIn(*table, base_name);
 }
 

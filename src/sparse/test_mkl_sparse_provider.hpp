@@ -10,8 +10,6 @@
 #define BLASIUS_SPARSE_TEST_MKL_SPARSE_PROVIDER_HPP
 #include <cstdint>
 
-// NOLINTBEGIN(misc-use-internal-linkage,readability-identifier-naming): a fixture shared library's exported names, with oneMKL's signatures
-
 /** @brief MKL_Complex8 and MKL_Complex16. */
 struct FakeComplex8 {
     float real;
@@ -181,7 +179,5 @@ inline int sp2m(const char* name, int op_a, const matrix_descr& descr, int op_b,
 }
 
 } // namespace fake_mkl
-
-// NOLINTEND(misc-use-internal-linkage,readability-identifier-naming)
 
 #endif // BLASIUS_SPARSE_TEST_MKL_SPARSE_PROVIDER_HPP

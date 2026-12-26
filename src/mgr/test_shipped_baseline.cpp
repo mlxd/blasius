@@ -29,8 +29,6 @@
  * tree. Those need a different library build, so they are
  * tests/package_check.cmake modes (package_none_*, package_installed_shared).
  */
-// NOLINTBEGIN(bugprone-unchecked-optional-access): test assertions dereference the optional under test; the check does not model Catch2's REQUIRE
-// NOLINTBEGIN(concurrency-mt-unsafe): the test sets and reads the process environment on the Catch2 thread, before the code under test reads it
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -57,6 +55,7 @@
 #include "shipped_baseline_build.hpp"
 #include "sparse_slots.hpp"
 #include "static_registry.hpp"
+#include "test_helpers.hpp"
 #ifdef __linux__
 #include <link.h>
 #elif defined(__APPLE__)
@@ -94,7 +93,7 @@ constexpr int kNoTrans = 111;
 // unconfigured path must start from none of it.
 void clearProviderEnvironment() {
     for (const char* name : {"BLASIUS_BLAS_LIB", "BLASIUS_BLAS_PREFIX", "BLASIUS_BLAS_SUFFIX", "BLASIUS_INDEX_WIDTH"}) {
-        unsetenv(name);
+        blasius::test::unsetEnv(name);
     }
 }
 
@@ -357,8 +356,8 @@ TEST_CASE("The Shipped baseline computes correctly at both widths", "[shipped_ba
 
 TEST_CASE("An unavailable named provider falls back to the Baseline provider", "[shipped_baseline][default]") {
     clearProviderEnvironment();
-    setenv("BLASIUS_BLAS_LIB", kNoSuchLibrary, 1);
-    setenv("BLASIUS_INDEX_WIDTH", "lp64", 1);
+    blasius::test::setEnv("BLASIUS_BLAS_LIB", kNoSuchLibrary);
+    blasius::test::setEnv("BLASIUS_INDEX_WIDTH", "lp64");
     DispatchTable table;
     REQUIRE(table.loadDefaultProvider(LP64).has_value());
     REQUIRE(isBaselineName(table.slotInfo(LP64).provider_name, LP64));
@@ -386,8 +385,8 @@ TEST_CASE("A Gap on a fake Active provider goes to the Shipped baseline of the s
 
         const auto route = table.routeOf("cblas_dscal", width);
         REQUIRE(route.has_value());
-        REQUIRE(route->route == Route::GapBaseline);
-        REQUIRE(isBaselinePath(route->provider, width));
+        REQUIRE(blasius::test::required(route).route == Route::GapBaseline);
+        REQUIRE(isBaselinePath(blasius::test::required(route).provider, width));
 
         void* dscal = table.lookup("cblas_dscal", width).fn;
         REQUIRE(dscal != nullptr);
@@ -415,8 +414,8 @@ TEST_CASE("A spec lookup in a fresh process runs first-use resolution", "[shippe
 
 TEST_CASE("An unloadable baseline= falls back to the Shipped baseline with a Warning", "[shipped_baseline][gap]") {
     clearProviderEnvironment();
-    setenv("BLASIUS_DENSE_LP64_PROVIDER", GAP_ACTIVE_LIB ",prefix=fxa_", 1);
-    setenv("BLASIUS_DENSE_LP64_BASELINE", "/nonexistent/libno_such_baseline.so", 1);
+    blasius::test::setEnv("BLASIUS_DENSE_LP64_PROVIDER", GAP_ACTIVE_LIB ",prefix=fxa_");
+    blasius::test::setEnv("BLASIUS_DENSE_LP64_BASELINE", "/nonexistent/libno_such_baseline.so");
     DispatchTable table; // its resolver reads the environment at first use
     std::ostringstream captured;
     auto* old = std::cerr.rdbuf(captured.rdbuf());
@@ -424,16 +423,16 @@ TEST_CASE("An unloadable baseline= falls back to the Shipped baseline with a War
     REQUIRE(table.ensureProvider(LP64).has_value());
     const auto dscal = table.lookup("cblas_dscal", LP64);
     std::cerr.rdbuf(old);
-    unsetenv("BLASIUS_DENSE_LP64_PROVIDER");
-    unsetenv("BLASIUS_DENSE_LP64_BASELINE");
+    blasius::test::unsetEnv("BLASIUS_DENSE_LP64_PROVIDER");
+    blasius::test::unsetEnv("BLASIUS_DENSE_LP64_BASELINE");
     (void)route;
 
     REQUIRE(dscal.found());
     REQUIRE(dscalWorks<std::int32_t>(dscal.fn));
     const auto after = table.routeOf("cblas_dscal", LP64);
     REQUIRE(after.has_value());
-    REQUIRE(after->route == Route::GapBaseline);
-    REQUIRE(isBaselinePath(after->provider, LP64));
+    REQUIRE(blasius::test::required(after).route == Route::GapBaseline);
+    REQUIRE(isBaselinePath(blasius::test::required(after).provider, LP64));
     REQUIRE(captured.str().find("baseline '/nonexistent/libno_such_baseline.so' (env BLASIUS_DENSE_LP64_BASELINE) for lp64 could not be "
                                 "loaded; the Shipped baseline serves Gaps instead") != std::string::npos);
 }
@@ -733,5 +732,3 @@ TEST_CASE("The Shipped baseline serves the Fortran names Accelerate lacks", "[sh
     }
 }
 #endif // __APPLE__
-// NOLINTEND(concurrency-mt-unsafe)
-// NOLINTEND(bugprone-unchecked-optional-access)

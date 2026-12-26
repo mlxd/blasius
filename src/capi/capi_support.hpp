@@ -111,7 +111,6 @@ template <class T>
     std::size_t space = cap;
     if (std::align(alignof(T), n * sizeof(T), at, space) == nullptr) { return nullptr; }
     auto* first = static_cast<T*>(at);
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): byte address of the end of an array in a raw buffer
     end = reinterpret_cast<char*>(first + n);
     return first;
 }

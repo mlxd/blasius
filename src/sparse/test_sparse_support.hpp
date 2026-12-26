@@ -392,7 +392,7 @@ inline constexpr std::array<std::pair<std::size_t, std::size_t>, 5> kShapes{
 inline std::vector<blasius_sparse_hint> everyHint(bool solve = false) {
     std::vector<blasius_sparse_hint> hints;
     for (const auto op : kOps) {
-        blasius_sparse_hint h{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+        blasius_sparse_hint h{};
         h.task = solve ? BLASIUS_SPARSE_TASK_TRSV : BLASIUS_SPARSE_TASK_SPMV;
         h.op = op;
         h.expected_calls = 100000;

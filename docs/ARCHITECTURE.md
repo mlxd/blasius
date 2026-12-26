@@ -376,7 +376,7 @@ types and the position of INFO out of Reference-LAPACK's `BLAS/SRC`, `SRC` and `
 `include/blasius/fortran_functions.inc` (the public list), and under `src/mgr/generated/` the
 `FortranRoutine` index and one assembler row per routine.
 
-[fortran_trampolines.cpp](../src/mgr/fortran_trampolines.cpp) turns each row into two entry
+[fortran_trampolines.S](../src/mgr/fortran_trampolines.S) turns each row into two entry
 points, `blasius_dgemm_` and `blasius_dgemm_64_`. An entry point loads its number and joins a
 shared tail, which saves the integer argument registers, calls the C++ lookup, restores them and
 jumps to the provider's routine. The lookup is the C stubs' own (§3.5) over a second array of the
@@ -387,7 +387,7 @@ Fortran routine. The six functions with a COMPLEX result are C++
 
 `cmake/BlasiusFortranNames.cmake` decides whether the target has them: ELF or Mach-O on
 x86_64 or aarch64. Both formats share the instructions; the assembler macros that differ are at the
-top of `fortran_trampolines.cpp`.
+top of `fortran_trampolines.S`.
 
 ### 4.5 Fortran modules
 

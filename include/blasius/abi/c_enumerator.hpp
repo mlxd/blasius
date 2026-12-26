@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * @file abi/c_enumerator.hpp
- * @brief How a C enumerator name reads under C++: ::blasius::abi::c_enumerator.
+ * @brief How a C enumerator name reads under C++: ::blasius::c_enumerator.
  *
  * BLASius's enums are defined in C++ as `enum class … : int` (include/blasius/abi/),
  * and under C++ the generated C headers make the C names refer to them:
@@ -19,9 +19,7 @@
 #ifndef BLASIUS_ABI_C_ENUMERATOR_HPP
 #define BLASIUS_ABI_C_ENUMERATOR_HPP
 
-// NOLINTNEXTLINE(modernize-concat-nested-namespaces): C++11, the floor for C++ readers of the C headers
 namespace blasius {
-namespace abi {
 
 /**
  * @brief A C enumerator name under C++: one value of enum @p E that also converts to `int`.
@@ -38,11 +36,9 @@ struct c_enumerator {
     constexpr explicit c_enumerator(E v) noexcept : value(v) {}
 
     /** @brief The enumerator as its enum, as a C enumerator converts to its enum type. @return The value. */
-    // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions): implicit, as in C
     constexpr operator E() const noexcept { return value; }
 
     /** @brief The enumerator as an `int`, as a C enumerator is one. @return The value as an `int`. */
-    // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions): implicit, as in C
     constexpr operator int() const noexcept { return static_cast<int>(value); }
 
     /**
@@ -62,7 +58,6 @@ struct c_enumerator {
     friend constexpr bool operator!=(c_enumerator a, c_enumerator b) noexcept { return a.value != b.value; }
 };
 
-} // namespace abi
 } // namespace blasius
 
 #endif /* BLASIUS_ABI_C_ENUMERATOR_HPP */

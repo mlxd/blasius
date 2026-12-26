@@ -8,12 +8,15 @@
  *
  *     taskset -c 0 ./bench_consumer_scan /usr/lib/libfoo.so ...
  */
-// NOLINTBEGIN(cppcoreguidelines-pro-type-vararg): a command-line tool whose report is printf-formatted
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
-#include <cstdio>
 #include <dlfcn.h>
+#include <filesystem>
+#include <iomanip>
+#include <iostream>
+#include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -45,10 +48,11 @@ std::size_t objectsMapped() {
 } // namespace
 
 int main(int argc, char** argv) {
+    const std::vector<std::string> names(argv + 1, argv + argc);
     std::size_t opened = 0;
-    for (int i = 1; i < argc; ++i) {
-        // NOLINTNEXTLINE(clang-analyzer-optin.taint.GenericTaint): opening the libraries named on the command line is the benchmark
-        if (dlopen(argv[i], RTLD_LAZY | RTLD_LOCAL) != nullptr) { ++opened; }
+    for (const auto& name : names) {
+        std::error_code ec;
+        if (std::filesystem::is_regular_file(name, ec) && dlopen(name.c_str(), RTLD_LAZY | RTLD_LOCAL) != nullptr) { ++opened; }
     }
     const std::size_t objects = objectsMapped();
 
@@ -70,12 +74,14 @@ int main(int argc, char** argv) {
     }
     const auto skip_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count() / kSkips;
 
-    std::printf("objects mapped: %zu (opened %zu of %d named)\n", objects, opened, argc - 1);
-    std::printf("bypasses found: lp64 %zu, ilp64 %zu\n", d::bypassesAt(IndexWidth::LP64).size(), d::bypassesAt(IndexWidth::ILP64).size());
-    std::printf("first scan:     %.1f us\n", static_cast<double>(first_ns) / 1e3);
-    std::printf("full scan:      min %.1f us, median %.1f us, max %.1f us (51 runs)\n", static_cast<double>(full.front()) / 1e3,
-                static_cast<double>(full[full.size() / 2]) / 1e3, static_cast<double>(full.back()) / 1e3);
-    std::printf("skipped scan:   %lld ns per request (%d requests)\n", static_cast<long long>(skip_ns), kSkips);
+    const auto us = [](std::uint64_t ns) { return static_cast<double>(ns) / 1e3; };
+    std::cout << std::fixed << std::setprecision(1) << "objects mapped: " << objects << " (opened " << opened << " of " << names.size()
+              << " named)\n"
+              << "bypasses found: lp64 " << d::bypassesAt(IndexWidth::LP64).size() << ", ilp64 " << d::bypassesAt(IndexWidth::ILP64).size()
+              << '\n'
+              << "first scan:     " << us(first_ns) << " us\n"
+              << "full scan:      min " << us(full.front()) << " us, median " << us(full[full.size() / 2]) << " us, max " << us(full.back())
+              << " us (51 runs)\n"
+              << "skipped scan:   " << skip_ns << " ns per request (" << kSkips << " requests)\n";
     return std::cmp_equal(found, -1) ? 1 : 0;
 }
-// NOLINTEND(cppcoreguidelines-pro-type-vararg)

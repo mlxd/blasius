@@ -15,7 +15,7 @@ names (ref_lapack.py; read, never compiled) and writes:
                         result, which argument INFO is, and the provider name
                         tried first (PREFER).
   src/mgr/generated/fortran_trampolines.inc
-                        one assembly row per routine for fortran_trampolines.cpp,
+                        one assembly row per routine for fortran_trampolines.S,
                         less the COMPLEX functions, which fortran_stubs.cpp
                         writes in C++.
 
@@ -276,15 +276,13 @@ def trampolines_inc(sets, version: str) -> str:
     typed = [r.name for r in rows if r.result in TYPED]
     out = header(SPDX_CXX, TRAMPOLINES.name,
                  ["One trampoline row per Fortran entry point: its name and FortranRoutine index."],
-                 ["Included by fortran_trampolines.cpp after the assembler macro",
+                 ["Included by fortran_trampolines.S after the assembler macro",
                   "blasius_fortran_entry, which emits both widths of a row. Left out, because",
                   "a COMPLEX result depends on the provider's Fortran return convention and",
                   "fortran_stubs.cpp writes them in C++:",
                   *(f"  {n}" for n in typed)], version)
-    out += "// NOLINTNEXTLINE(portability-no-assembler): see fortran_trampolines.cpp\n"
-    out += 'asm(R"(\n'
     out += "".join(f"    blasius_fortran_entry {r.name}, {i}\n" for i, r in enumerate(rows) if r.result not in TYPED)
-    return out + ')");\n'
+    return out
 
 
 def generate(ref: Path, out: Path) -> str:

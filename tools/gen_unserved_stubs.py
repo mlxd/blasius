@@ -55,7 +55,7 @@ def main() -> None:
             continue
         types = [] if params.strip() == "void" else [param_type(p) for p in params.split(",")]
         targs = ", ".join([f"DenseRoutine::{name}", "Int", *types])
-        stubs.append(f"        case DenseRoutine::{name}: return erase(&unserved<{targs}>);")
+        stubs.append(f"        UnservedStub{{.routine = DenseRoutine::{name}, .stub = erase(&unserved<{targs}>)}},")
 
     # The licence tag is split so `reuse lint` reads only this file's own tag.
     header = (
@@ -68,7 +68,7 @@ def main() -> None:
         " * Do not hand-edit; regenerate instead.\n"
         " *\n"
         " * Included by unserved_stubs.cpp inside its anonymous namespace, after the\n"
-        " * `unserved` template and `erase`. Each stub has the routine's own parameter\n"
+        " * `unserved` template, `erase` and `UnservedStub`. Each stub has the routine's own parameter\n"
         " * types, returns BLASIUS_LAPACK_INFO_UNSERVED, and reads and writes no\n"
         " * argument (ADR 0008).\n"
         " *\n"
@@ -82,12 +82,13 @@ def main() -> None:
         " *        with no `info` channel (CBLAS, and the LAPACKE entries listed above).\n"
         " */\n"
         "template <class Int>\n"
-        "// NOLINTNEXTLINE(readability-function-size): one case per LAPACKE routine, generated, so its length is the table's\n"
         "void* unservedStubFor(DenseRoutine routine) {\n"
-        "    switch (routine) {\n"
+        "    // In the order of DenseRoutine.\n"
+        f"    static const std::array<UnservedStub, {len(stubs)}> stubs{{\n    {{\n"
         + "\n".join(stubs)
-        + "\n        default: return nullptr;\n"
-        "    }\n"
+        + "\n    },\n    };\n"
+        "    const auto* const at = std::ranges::lower_bound(stubs, routine, {}, &UnservedStub::routine);\n"
+        "    return at != stubs.end() && at->routine == routine ? at->stub : nullptr;\n"
         "}\n"
     )
     generated_tree.write(out / DST, header + body)

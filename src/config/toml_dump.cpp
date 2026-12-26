@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <string_view>
 
 #include "blasius_toml.hpp"
 
@@ -23,10 +24,10 @@ void json_string(std::string& out, const std::string& s) {
         } else if (ch == '\\') {
             out += "\\\\";
         } else if (c < 0x20) {
-            char buf[8];
-            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): a fixed-width escape into a stack buffer
-            std::snprintf(buf, sizeof buf, "\\u%04x", c);
-            out += buf;
+            constexpr std::string_view kHex = "0123456789abcdef";
+            out += "\\u00";
+            out += kHex[c >> 4U];
+            out += kHex[c & 0xFU];
         } else {
             out += ch;
         }

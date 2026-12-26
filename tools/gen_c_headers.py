@@ -45,7 +45,7 @@ The mapping, which tools/gen_c_headers.cpp implements the same way:
     Ordinary comments are not doc comments and are not copied.
   - Under C++ the C header includes the abi header and spells the C names as
     aliases of the C++ types (`using blasius_status = ::blasius::abi::status;`)
-    and each enumerator as a ::blasius::abi::c_enumerator constant, which
+    and each enumerator as a ::blasius::c_enumerator constant, which
     converts to its enum and, as a C enumerator does, to `int`
     (abi/c_enumerator.hpp). C and C++ callers of the C header and the
     library all see one set of declarations. All of it is C++11.
@@ -166,7 +166,7 @@ def emit(stem: str, decls: list) -> str:
         if d.kind in ("enum", "struct", "alias") and d.cxx_name:
             out.append(f"using {d.c_name} = {d.cxx_name};")
         for c, e in d.enumerators:
-            out.append(f"constexpr ::blasius::abi::c_enumerator<{d.c_name}> {c}({d.c_name}::{e});")
+            out.append(f"constexpr ::blasius::c_enumerator<{d.c_name}> {c}({d.c_name}::{e});")
     out += ["#else"]
     for d in decls:
         out.append("")
@@ -385,7 +385,8 @@ class Libclang:
     def _qual(self, c):
         parts = []
         while c is not None and c.kind != self.ci.CursorKind.TRANSLATION_UNIT:
-            parts.append(c.spelling)
+            if c.kind != self.ci.CursorKind.LINKAGE_SPEC:
+                parts.append(c.spelling)
             c = c.semantic_parent
         return parts[::-1]
 

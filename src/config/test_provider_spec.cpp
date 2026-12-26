@@ -5,7 +5,9 @@
  *        (src/config/corpus): statuses, the parse-format-parse round trip,
  *        the C layer agreeing with C++, and buffer sizes.
  */
+#include <bit>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <cstring>
 #include <fstream>
 #include <string>
@@ -226,12 +228,10 @@ TEST_CASE("format from a typed spec", "[provider_spec]") {
         const provider_spec s{.name = "mkl", .lapacke = lapacke::adapter, .fortran_returns = fortran_returns::f2c, .cblas = cblas::native};
         REQUIRE(s.to_string() == "mkl,lapacke=adapter,fortran_returns=f2c,cblas=native");
         provider_spec bad{.name = "mkl"};
-        // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): an out-of-range value is the case under test
-        bad.fortran_returns = static_cast<fortran_returns>(42);
+        bad.fortran_returns = std::bit_cast<fortran_returns>(std::uint8_t{42});
         REQUIRE(bad.format().error() == status::bad_value);
         provider_spec bad_cblas{.name = "mkl"};
-        // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): an out-of-range value is the case under test
-        bad_cblas.cblas = static_cast<cblas>(42);
+        bad_cblas.cblas = std::bit_cast<cblas>(std::uint8_t{42});
         REQUIRE(bad_cblas.format().error() == status::bad_value);
     }
 

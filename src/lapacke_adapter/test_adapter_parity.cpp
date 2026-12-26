@@ -9,8 +9,11 @@
  * variables; the system OpenBLAS by default, which carries netlib LAPACKE and
  * Fortran LAPACK in one library). A test skips when its library won't load or has no LAPACKE.
  */
+#include <array>
+#include <bit>
 #include <catch2/catch_test_macros.hpp>
 #include <complex>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <dlfcn.h>
@@ -38,8 +41,8 @@ bool sameBits(const std::vector<T>& a, const std::vector<T>& b) {
 /** @brief Whether two scalars hold the same bits. */
 template <class T>
 bool sameBits(T a, T b) {
-    // NOLINTNEXTLINE(bugprone-suspicious-memory-comparison): bit identity is the point (NaN payloads, signed zeros)
-    return std::memcmp(&a, &b, sizeof(T)) == 0;
+    using Bits = std::array<std::byte, sizeof(T)>;
+    return std::bit_cast<Bits>(a) == std::bit_cast<Bits>(b);
 }
 
 /** @brief Deterministic values in [-1, 1). */

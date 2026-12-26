@@ -18,7 +18,7 @@
  * A runtime pin library (pin_library.cpp) includes it too and instantiates
  * pinnedSlotEntries<kDynamicSlot>: the same source, except that the slot number is not a constant
  * but is given by libblasius when it loads the library, and the entries reach libblasius through
- * the blasius_pin_host it lends (pin_library_abi.h) instead of by symbol.
+ * the blasius_pin_host it lends (pin_library_abi.hpp) instead of by symbol.
  */
 #ifndef BLASIUS_MGR_LAPACKE_PINNED_SLOT_HPP
 #define BLASIUS_MGR_LAPACKE_PINNED_SLOT_HPP
@@ -32,7 +32,7 @@
 #include "generated/dense_signatures.hpp"
 #include "lapacke_adapter.hpp"
 #include "lapacke_pinned.hpp"
-#include "pin_library_abi.h"
+#include "pin_library_abi.hpp"
 
 namespace blasius::detail {
 

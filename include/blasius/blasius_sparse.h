@@ -127,48 +127,51 @@
 using blasius_sparse_mat = ::blasius::abi::sparse_mat;
 using blasius_sparse_plan = ::blasius::abi::sparse_plan;
 using blasius_sparse_status = ::blasius::abi::sparse_status;
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_status> BLASIUS_SPARSE_OK(blasius_sparse_status::ok);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_status> BLASIUS_SPARSE_INVALID_ARG(blasius_sparse_status::invalid_arg);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_status> BLASIUS_SPARSE_UNSUPPORTED(blasius_sparse_status::unsupported);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_status> BLASIUS_SPARSE_PROVIDER_FAILURE(blasius_sparse_status::provider_failure);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_status> BLASIUS_SPARSE_ALLOC_FAILED(blasius_sparse_status::alloc_failed);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_status> BLASIUS_SPARSE_TYPE_MISMATCH(blasius_sparse_status::type_mismatch);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_status> BLASIUS_SPARSE_SINGULAR(blasius_sparse_status::singular);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_status> BLASIUS_SPARSE_OVERFLOW(blasius_sparse_status::overflow);
+constexpr ::blasius::c_enumerator<blasius_sparse_status> BLASIUS_SPARSE_OK(blasius_sparse_status::ok);
+constexpr ::blasius::c_enumerator<blasius_sparse_status> BLASIUS_SPARSE_INVALID_ARG(blasius_sparse_status::invalid_arg);
+constexpr ::blasius::c_enumerator<blasius_sparse_status> BLASIUS_SPARSE_UNSUPPORTED(blasius_sparse_status::unsupported);
+constexpr ::blasius::c_enumerator<blasius_sparse_status> BLASIUS_SPARSE_PROVIDER_FAILURE(blasius_sparse_status::provider_failure);
+constexpr ::blasius::c_enumerator<blasius_sparse_status> BLASIUS_SPARSE_ALLOC_FAILED(blasius_sparse_status::alloc_failed);
+constexpr ::blasius::c_enumerator<blasius_sparse_status> BLASIUS_SPARSE_TYPE_MISMATCH(blasius_sparse_status::type_mismatch);
+constexpr ::blasius::c_enumerator<blasius_sparse_status> BLASIUS_SPARSE_SINGULAR(blasius_sparse_status::singular);
+constexpr ::blasius::c_enumerator<blasius_sparse_status> BLASIUS_SPARSE_OVERFLOW(blasius_sparse_status::overflow);
 using blasius_sparse_op = ::blasius::abi::sparse_op;
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_op> BLASIUS_SPARSE_NO_TRANS(blasius_sparse_op::no_trans);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_op> BLASIUS_SPARSE_TRANS(blasius_sparse_op::trans);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_op> BLASIUS_SPARSE_CONJ_TRANS(blasius_sparse_op::conj_trans);
+constexpr ::blasius::c_enumerator<blasius_sparse_op> BLASIUS_SPARSE_NO_TRANS(blasius_sparse_op::no_trans);
+constexpr ::blasius::c_enumerator<blasius_sparse_op> BLASIUS_SPARSE_TRANS(blasius_sparse_op::trans);
+constexpr ::blasius::c_enumerator<blasius_sparse_op> BLASIUS_SPARSE_CONJ_TRANS(blasius_sparse_op::conj_trans);
 using blasius_sparse_layout = ::blasius::abi::sparse_layout;
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_layout> BLASIUS_SPARSE_ROW_MAJOR(blasius_sparse_layout::row_major);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_layout> BLASIUS_SPARSE_COL_MAJOR(blasius_sparse_layout::col_major);
+constexpr ::blasius::c_enumerator<blasius_sparse_layout> BLASIUS_SPARSE_LAYOUT_UNSET(blasius_sparse_layout::layout_unset);
+constexpr ::blasius::c_enumerator<blasius_sparse_layout> BLASIUS_SPARSE_ROW_MAJOR(blasius_sparse_layout::row_major);
+constexpr ::blasius::c_enumerator<blasius_sparse_layout> BLASIUS_SPARSE_COL_MAJOR(blasius_sparse_layout::col_major);
 using blasius_sparse_format = ::blasius::abi::sparse_format;
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_format> BLASIUS_SPARSE_FORMAT_CSR(blasius_sparse_format::csr);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_format> BLASIUS_SPARSE_FORMAT_CSC(blasius_sparse_format::csc);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_format> BLASIUS_SPARSE_FORMAT_COO(blasius_sparse_format::coo);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_format> BLASIUS_SPARSE_FORMAT_BSR(blasius_sparse_format::bsr);
+constexpr ::blasius::c_enumerator<blasius_sparse_format> BLASIUS_SPARSE_FORMAT_CSR(blasius_sparse_format::csr);
+constexpr ::blasius::c_enumerator<blasius_sparse_format> BLASIUS_SPARSE_FORMAT_CSC(blasius_sparse_format::csc);
+constexpr ::blasius::c_enumerator<blasius_sparse_format> BLASIUS_SPARSE_FORMAT_COO(blasius_sparse_format::coo);
+constexpr ::blasius::c_enumerator<blasius_sparse_format> BLASIUS_SPARSE_FORMAT_BSR(blasius_sparse_format::bsr);
 using blasius_sparse_dtype = ::blasius::abi::sparse_dtype;
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_dtype> BLASIUS_SPARSE_DTYPE_S(blasius_sparse_dtype::s);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_dtype> BLASIUS_SPARSE_DTYPE_D(blasius_sparse_dtype::d);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_dtype> BLASIUS_SPARSE_DTYPE_C(blasius_sparse_dtype::c);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_dtype> BLASIUS_SPARSE_DTYPE_Z(blasius_sparse_dtype::z);
+constexpr ::blasius::c_enumerator<blasius_sparse_dtype> BLASIUS_SPARSE_DTYPE_UNSET(blasius_sparse_dtype::unset);
+constexpr ::blasius::c_enumerator<blasius_sparse_dtype> BLASIUS_SPARSE_DTYPE_S(blasius_sparse_dtype::s);
+constexpr ::blasius::c_enumerator<blasius_sparse_dtype> BLASIUS_SPARSE_DTYPE_D(blasius_sparse_dtype::d);
+constexpr ::blasius::c_enumerator<blasius_sparse_dtype> BLASIUS_SPARSE_DTYPE_C(blasius_sparse_dtype::c);
+constexpr ::blasius::c_enumerator<blasius_sparse_dtype> BLASIUS_SPARSE_DTYPE_Z(blasius_sparse_dtype::z);
 using blasius_sparse_kind = ::blasius::abi::sparse_kind;
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_kind> BLASIUS_SPARSE_KIND_GENERAL(blasius_sparse_kind::general);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_kind> BLASIUS_SPARSE_KIND_SYMMETRIC(blasius_sparse_kind::symmetric);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_kind> BLASIUS_SPARSE_KIND_HERMITIAN(blasius_sparse_kind::hermitian);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_kind> BLASIUS_SPARSE_KIND_TRIANGULAR(blasius_sparse_kind::triangular);
+constexpr ::blasius::c_enumerator<blasius_sparse_kind> BLASIUS_SPARSE_KIND_GENERAL(blasius_sparse_kind::general);
+constexpr ::blasius::c_enumerator<blasius_sparse_kind> BLASIUS_SPARSE_KIND_SYMMETRIC(blasius_sparse_kind::symmetric);
+constexpr ::blasius::c_enumerator<blasius_sparse_kind> BLASIUS_SPARSE_KIND_HERMITIAN(blasius_sparse_kind::hermitian);
+constexpr ::blasius::c_enumerator<blasius_sparse_kind> BLASIUS_SPARSE_KIND_TRIANGULAR(blasius_sparse_kind::triangular);
 using blasius_sparse_fill = ::blasius::abi::sparse_fill;
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_fill> BLASIUS_SPARSE_FILL_NONE(blasius_sparse_fill::none);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_fill> BLASIUS_SPARSE_FILL_LOWER(blasius_sparse_fill::lower);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_fill> BLASIUS_SPARSE_FILL_UPPER(blasius_sparse_fill::upper);
+constexpr ::blasius::c_enumerator<blasius_sparse_fill> BLASIUS_SPARSE_FILL_NONE(blasius_sparse_fill::none);
+constexpr ::blasius::c_enumerator<blasius_sparse_fill> BLASIUS_SPARSE_FILL_LOWER(blasius_sparse_fill::lower);
+constexpr ::blasius::c_enumerator<blasius_sparse_fill> BLASIUS_SPARSE_FILL_UPPER(blasius_sparse_fill::upper);
 using blasius_sparse_diag = ::blasius::abi::sparse_diag;
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_diag> BLASIUS_SPARSE_DIAG_NON_UNIT(blasius_sparse_diag::non_unit);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_diag> BLASIUS_SPARSE_DIAG_UNIT(blasius_sparse_diag::unit);
+constexpr ::blasius::c_enumerator<blasius_sparse_diag> BLASIUS_SPARSE_DIAG_NON_UNIT(blasius_sparse_diag::non_unit);
+constexpr ::blasius::c_enumerator<blasius_sparse_diag> BLASIUS_SPARSE_DIAG_UNIT(blasius_sparse_diag::unit);
 using blasius_sparse_task = ::blasius::abi::sparse_task;
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_task> BLASIUS_SPARSE_TASK_SPMV(blasius_sparse_task::spmv);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_task> BLASIUS_SPARSE_TASK_SPMM(blasius_sparse_task::spmm);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_task> BLASIUS_SPARSE_TASK_TRSV(blasius_sparse_task::trsv);
-constexpr ::blasius::abi::c_enumerator<blasius_sparse_task> BLASIUS_SPARSE_TASK_TRSM(blasius_sparse_task::trsm);
+constexpr ::blasius::c_enumerator<blasius_sparse_task> BLASIUS_SPARSE_TASK_UNSET(blasius_sparse_task::unset);
+constexpr ::blasius::c_enumerator<blasius_sparse_task> BLASIUS_SPARSE_TASK_SPMV(blasius_sparse_task::spmv);
+constexpr ::blasius::c_enumerator<blasius_sparse_task> BLASIUS_SPARSE_TASK_SPMM(blasius_sparse_task::spmm);
+constexpr ::blasius::c_enumerator<blasius_sparse_task> BLASIUS_SPARSE_TASK_TRSV(blasius_sparse_task::trsv);
+constexpr ::blasius::c_enumerator<blasius_sparse_task> BLASIUS_SPARSE_TASK_TRSM(blasius_sparse_task::trsm);
 using blasius_sparse_desc = ::blasius::abi::sparse_desc;
 using blasius_sparse_hint = ::blasius::abi::sparse_hint;
 #else
@@ -207,8 +210,9 @@ typedef enum blasius_sparse_op {
 
 /** @brief How a dense matrix argument is stored; the values are CBLAS's and LAPACKE's. */
 typedef enum blasius_sparse_layout {
-    BLASIUS_SPARSE_ROW_MAJOR = 101, /**< Rows are contiguous; the leading dimension is at least the number of columns. */
-    BLASIUS_SPARSE_COL_MAJOR = 102, /**< Columns are contiguous; the leading dimension is at least the number of rows. */
+    BLASIUS_SPARSE_LAYOUT_UNSET = 0, /**< Not stated; refused where a layout is required. */
+    BLASIUS_SPARSE_ROW_MAJOR = 101,  /**< Rows are contiguous; the leading dimension is at least the number of columns. */
+    BLASIUS_SPARSE_COL_MAJOR = 102,  /**< Columns are contiguous; the leading dimension is at least the number of rows. */
 } blasius_sparse_layout;
 
 /** @brief How the arrays of a ::blasius_sparse_desc describe the matrix. */
@@ -220,12 +224,13 @@ typedef enum blasius_sparse_format {
         3, /**< Compressed rows of dense blocks: `offsets` counts blocks by block row, `indices` holds each one's block column. */
 } blasius_sparse_format;
 
-/** @brief A matrix's datatype, by its BLAS letter. 0 is no member, so a datatype left out is refused. */
+/** @brief A matrix's datatype, by its BLAS letter. */
 typedef enum blasius_sparse_dtype {
-    BLASIUS_SPARSE_DTYPE_S = 1, /**< Single precision. */
-    BLASIUS_SPARSE_DTYPE_D = 2, /**< Double precision. */
-    BLASIUS_SPARSE_DTYPE_C = 3, /**< Single-precision complex. */
-    BLASIUS_SPARSE_DTYPE_Z = 4, /**< Double-precision complex. */
+    BLASIUS_SPARSE_DTYPE_UNSET = 0, /**< Not stated; refused, since a matrix has no default datatype. */
+    BLASIUS_SPARSE_DTYPE_S = 1,     /**< Single precision. */
+    BLASIUS_SPARSE_DTYPE_D = 2,     /**< Double precision. */
+    BLASIUS_SPARSE_DTYPE_C = 3,     /**< Single-precision complex. */
+    BLASIUS_SPARSE_DTYPE_Z = 4,     /**< Double-precision complex. */
 } blasius_sparse_dtype;
 
 /** @brief What the stored entries stand for. */
@@ -249,12 +254,13 @@ typedef enum blasius_sparse_diag {
     BLASIUS_SPARSE_DIAG_UNIT = 1,     /**< The diagonal is all ones and is not read. */
 } blasius_sparse_diag;
 
-/** @brief The operation a ::blasius_sparse_hint is about. 0 is no member, so a task left out is refused. */
+/** @brief The operation a ::blasius_sparse_hint is about. */
 typedef enum blasius_sparse_task {
-    BLASIUS_SPARSE_TASK_SPMV = 1, /**< Sparse matrix times vector. */
-    BLASIUS_SPARSE_TASK_SPMM = 2, /**< Sparse matrix times dense matrix. */
-    BLASIUS_SPARSE_TASK_TRSV = 3, /**< Triangular solve with one right-hand side. */
-    BLASIUS_SPARSE_TASK_TRSM = 4, /**< Triangular solve with a dense matrix of right-hand sides. */
+    BLASIUS_SPARSE_TASK_UNSET = 0, /**< Not stated; refused, since a hint has no default operation. */
+    BLASIUS_SPARSE_TASK_SPMV = 1,  /**< Sparse matrix times vector. */
+    BLASIUS_SPARSE_TASK_SPMM = 2,  /**< Sparse matrix times dense matrix. */
+    BLASIUS_SPARSE_TASK_TRSV = 3,  /**< Triangular solve with one right-hand side. */
+    BLASIUS_SPARSE_TASK_TRSM = 4,  /**< Triangular solve with a dense matrix of right-hand sides. */
 } blasius_sparse_task;
 
 /**

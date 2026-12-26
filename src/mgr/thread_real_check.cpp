@@ -14,15 +14,16 @@
  */
 #include <algorithm>
 #include <chrono>
-#include <cstdio>
 #include <cstdlib>
-#include <dirent.h>
 #include <dlfcn.h>
+#include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <map>
 #include <sstream>
 #include <string>
 #include <sys/wait.h>
+#include <system_error>
 #include <thread>
 #include <unistd.h>
 #include <vector>
@@ -30,13 +31,13 @@
 #include "blasius/blasius.h"
 #include "blasius_test_nocore.h"
 #include "dispatch_table.hpp"
+#include "dl.hpp"
 #include "registry.hpp"
 
 #ifdef __APPLE__
 #include <mach/mach.h>
 #endif
 
-// NOLINTBEGIN(cppcoreguidelines-pro-type-vararg,concurrency-mt-unsafe): a command-line check whose report is printf-formatted; dlerror and readdir are used from one thread
 namespace {
 
 namespace cfg = blasius::config;
@@ -45,7 +46,7 @@ constexpr int kThreads = 3;
 
 /** @brief A skip, with its reason. */
 int skip(const std::string& why) {
-    std::printf("skipped: %s\n", why.c_str());
+    std::cout << "skipped: " << why << '\n';
     return kSkip;
 }
 
@@ -81,12 +82,11 @@ std::map<long, long> cpuTicks() {
 /** @brief User plus system ticks per thread of this process (/proc/self/task/<tid>/stat). */
 std::map<long, long> cpuTicks() {
     std::map<long, long> ticks;
-    DIR* dir = opendir("/proc/self/task");
-    if (dir == nullptr) { return ticks; }
-    while (const dirent* e = readdir(dir)) {
-        const long tid = std::strtol(e->d_name, nullptr, 10);
+    std::error_code ec; // a thread may end while it is looked at
+    for (std::filesystem::directory_iterator it("/proc/self/task", ec), end; !ec && it != end; it.increment(ec)) {
+        const long tid = std::strtol(it->path().filename().c_str(), nullptr, 10);
         if (tid <= 0) { continue; }
-        std::ifstream in(std::string{"/proc/self/task/"} + e->d_name + "/stat");
+        std::ifstream in(it->path() / "stat");
         std::string line;
         std::getline(in, line);
         // The command name may hold spaces: fields restart after the last ')'.
@@ -102,7 +102,6 @@ std::map<long, long> cpuTicks() {
         }
         ticks[tid] = utime + stime;
     }
-    closedir(dir);
     return ticks;
 }
 #endif
@@ -134,7 +133,7 @@ int threadsThatWorked(Fn work) {
     }
     int count = 0;
     for (const auto& [tid, d] : delta) {
-        std::printf("  thread %ld: %ld ticks\n", tid, d);
+        std::cout << "  thread " << tid << ": " << d << " ticks\n";
         if (busiest > 0 && d * 4 >= busiest) { ++count; }
     }
     return count;
@@ -164,7 +163,7 @@ void waitUntilIdle() {
 bool load(const cfg::ProviderConfig& config) {
     const auto status = blasius::toStatus(blasius::DispatchTable::instance().loadProvider(config));
     if (!blasius::ok(status)) {
-        std::printf("could not load '%s': %s\n", config.lib_path.c_str(), blasius::to_string(status));
+        std::cout << "could not load '" << config.lib_path << "': " << blasius::to_string(status) << '\n';
         return false;
     }
     return true;
@@ -178,8 +177,8 @@ int checkThree(const char* what) {
     std::thread caller([&] { workers = threadsThatWorked([] { gemmFor(0.6); }); });
     caller.join();
     const auto info = blasius::DispatchTable::instance().slotInfo(cfg::IndexWidth::LP64);
-    std::printf("%s: %d threads did CPU work (expected %d); thread_control=%d serving runtime='%s'\n", what, workers, kThreads,
-                static_cast<int>(info.thread_control), info.serving_runtime.c_str());
+    std::cout << what << ": " << workers << " threads did CPU work (expected " << kThreads
+              << "); thread_control=" << static_cast<int>(info.thread_control) << " serving runtime='" << info.serving_runtime << "'\n";
     return workers == kThreads ? 0 : 1;
 }
 
@@ -233,7 +232,9 @@ int main(int argc, char** argv) {
             // the Consumer (here, this program) has made global before the provider opens.
             const auto omp = library(argv, argc, 3);
             if (omp.empty()) { return skip("BLASIUS_TEST_LIBOMP names no LLVM libomp"); }
-            if (dlopen(omp.c_str(), RTLD_NOW | RTLD_GLOBAL) == nullptr) { return skip(std::string{"cannot load libomp: "} + dlerror()); }
+            if (dlopen(omp.c_str(), RTLD_NOW | RTLD_GLOBAL) == nullptr) {
+                return skip(std::string{"cannot load libomp: "} + blasius::detail::dl::error_text());
+            }
         }
         if (!load(provider(lib, "", "", presets::ThreadControl::Openblas, presets::OpenMpFamily::Gnu))) { return 1; }
         const auto info = blasius::DispatchTable::instance().slotInfo(cfg::IndexWidth::LP64);
@@ -241,15 +242,15 @@ int main(int argc, char** argv) {
             return skip("BLASIUS_TEST_OPENBLAS_OPENMP names an OpenBLAS built without OpenMP: " + lib);
         }
         if (info.thread_control != blasius::ThreadControlKind::OpenMP) {
-            std::printf("expected the OpenMP family, got %d\n", static_cast<int>(info.thread_control));
+            std::cout << "expected the OpenMP family, got " << static_cast<int>(info.thread_control) << '\n';
             return 1;
         }
         if (libomp && !has(info.serving_runtime, "libomp")) {
-            std::printf("expected libomp to serve the provider, got '%s'\n", info.serving_runtime.c_str());
+            std::cout << "expected libomp to serve the provider, got '" << info.serving_runtime << "'\n";
             return 1;
         }
         if (!libomp && !has(info.serving_runtime, "libgomp")) {
-            std::printf("expected libgomp to serve the provider, got '%s'\n", info.serving_runtime.c_str());
+            std::cout << "expected libgomp to serve the provider, got '" << info.serving_runtime << "'\n";
             return 1;
         }
         if (c != "openblas_libomp_fork") { return checkThree(libomp ? "OpenBLAS OpenMP on LLVM libomp" : "OpenBLAS OpenMP on libgomp"); }
@@ -260,7 +261,7 @@ int main(int argc, char** argv) {
         void* runtime = dlopen(info.serving_runtime.c_str(), RTLD_NOW | RTLD_NOLOAD);
         auto* maxThreads = runtime != nullptr ? reinterpret_cast<int (*)()>(dlsym(runtime, "omp_get_max_threads")) : nullptr;
         if (maxThreads == nullptr) { return 1; }
-        std::fflush(stdout);
+        std::cout << std::flush;
         const pid_t pid = fork();
         if (pid < 0) { return 1; }
         if (pid == 0) {
@@ -269,8 +270,7 @@ int main(int argc, char** argv) {
             const double x[2] = {1.0, 2.0};
             (void)cblas_ddot(2, x, 1, x, 1);
             const int seen = maxThreads();
-            std::printf("fork child: omp_get_max_threads=%d (requested %d)\n", seen, kThreads);
-            std::fflush(stdout);
+            std::cout << "fork child: omp_get_max_threads=" << seen << " (requested " << kThreads << ")\n" << std::flush;
             _exit(seen == kThreads ? 0 : 1);
         }
         int wstatus = 0;
@@ -293,4 +293,3 @@ int main(int argc, char** argv) {
     }
     return 2;
 }
-// NOLINTEND(cppcoreguidelines-pro-type-vararg,concurrency-mt-unsafe)

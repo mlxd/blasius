@@ -254,7 +254,7 @@ int main() {
         auto a = make();
         const blasius_sparse_mat* raw = a.get();
         blasius::sparse_mat b(std::move(a));
-        CHECK(!a && a.get() == nullptr && b.get() == raw); // NOLINT(bugprone-use-after-move): the moved-from state is specified
+        CHECK(!a && a.get() == nullptr && b.get() == raw); // the moved-from state is specified
         CHECK(live() == 1);
     }
     CHECK(live() == 0 && g_destroyed == 2);

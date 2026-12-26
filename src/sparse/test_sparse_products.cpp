@@ -6,7 +6,9 @@
  */
 #include "test_sparse_products.hpp"
 
+#include <algorithm>
 #include <array>
+#include <bit>
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <climits>
@@ -15,6 +17,7 @@
 #include <functional>
 #include <memory>
 #include <numeric>
+#include <ranges>
 #include <string_view>
 #include <vector>
 
@@ -62,7 +65,7 @@ struct Arrays {
 /** @brief 0, 1, ... @p n - 1. */
 std::vector<int> counted(int n) {
     std::vector<int> v(static_cast<std::size_t>(n));
-    std::iota(v.begin(), v.end(), 0); // NOLINT(modernize-use-ranges): std::ranges::iota is C++23
+    std::ranges::copy(std::views::iota(0, n), v.begin());
     return v;
 }
 
@@ -274,10 +277,9 @@ TEST_CASE("The arguments of a product and a sum are checked", "[sparse][spgemm]"
     auto* other_width = wide.create();
     auto* other_index = mixed.create();
     auto* other_type = single.create();
-    const auto bad_op = static_cast<blasius_sparse_op>(9); // NOLINT(clang-analyzer-optin.core.EnumCastOutOfRange): the case under test
+    const auto bad_op = std::bit_cast<blasius_sparse_op>(9);
     int not_a_plan = 0;
-    auto* const junk =
-        reinterpret_cast<blasius_sparse_plan*>(&not_a_plan); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast): never read
+    auto* const junk = reinterpret_cast<blasius_sparse_plan*>(&not_a_plan);
     auto* plan = junk;
     blasius_int64 nnz = -7;
     const auto refused = [&](blasius_sparse_status st, blasius_sparse_status want) {
@@ -317,8 +319,7 @@ TEST_CASE("The arguments of a product and a sum are checked", "[sparse][spgemm]"
     refused(blasius_sparse_convert_bsr_plan(&plan, kNoTrans, mat, 0, 2, BLASIUS_SPARSE_ROW_MAJOR, &nnz), kInvalid);
     refused(blasius_sparse_convert_bsr_plan(&plan, kNoTrans, mat, 3, 3, BLASIUS_SPARSE_ROW_MAJOR, &nnz), kInvalid);
     refused(blasius_sparse_convert_bsr_plan(&plan, kTrans, mat, 3, 1, BLASIUS_SPARSE_ROW_MAJOR, &nnz), kInvalid);
-    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): an out-of-range value is the case under test
-    refused(blasius_sparse_convert_bsr_plan(&plan, kNoTrans, mat, 3, 2, static_cast<blasius_sparse_layout>(0), &nnz), kInvalid);
+    refused(blasius_sparse_convert_bsr_plan(&plan, kNoTrans, mat, 3, 2, BLASIUS_SPARSE_LAYOUT_UNSET, &nnz), kInvalid);
     CHECK(blasius_sparse_convert_bsr_plan(nullptr, kNoTrans, mat, 3, 2, BLASIUS_SPARSE_ROW_MAJOR, &nnz) == kInvalid);
     for (auto* m : {mat, other_width, other_index, other_type}) {
         REQUIRE(blasius_sparse_destroy(m) == BLASIUS_SPARSE_OK);
@@ -326,7 +327,7 @@ TEST_CASE("The arguments of a product and a sum are checked", "[sparse][spgemm]"
 
     // 32-bit indices can't count the columns of the result.
     const std::vector<blasius_int64> no_columns(2);
-    blasius_sparse_desc d{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+    blasius_sparse_desc d{};
     d.format = BLASIUS_SPARSE_FORMAT_CSC;
     d.dtype = BLASIUS_SPARSE_DTYPE_D;
     d.offset_width = BLASIUS_WIDTH_ILP64;
@@ -383,8 +384,7 @@ TEST_CASE("A result that 32-bit offsets can't count is an OVERFLOW", "[sparse][s
     constexpr int n = 46341; // n * n is just above INT_MAX
     static_assert(static_cast<long long>(n) * n > INT_MAX && static_cast<long long>(n) * (n - 1) <= INT_MAX);
     int not_a_plan = 0;
-    auto* const junk =
-        reinterpret_cast<blasius_sparse_plan*>(&not_a_plan); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast): never read
+    auto* const junk = reinterpret_cast<blasius_sparse_plan*>(&not_a_plan);
     auto* plan = junk;
     blasius_int64 nnz = -7;
     const auto overflows = [&](blasius_sparse_status st) {
@@ -404,7 +404,7 @@ TEST_CASE("A result that 32-bit offsets can't count is an OVERFLOW", "[sparse][s
     const std::array offsets{0, 1};
     const std::array index{0};
     const double unread_value = 0.0;
-    blasius_sparse_desc d{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+    blasius_sparse_desc d{};
     d.format = BLASIUS_SPARSE_FORMAT_BSR;
     d.dtype = BLASIUS_SPARSE_DTYPE_D;
     d.rows = d.cols = d.block_rows = d.block_cols = n;

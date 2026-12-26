@@ -59,16 +59,14 @@
 #ifndef BLASIUS_ABI_CONFIG_HPP
 #define BLASIUS_ABI_CONFIG_HPP
 
-// NOLINTBEGIN(performance-enum-size): a C API enum is int-sized, as its C enum is
-
 #include <cstddef>
 
 #include "../blasius_export.h"
 #include "provider_spec.hpp"
 #include "status.hpp"
 
-// NOLINTNEXTLINE(modernize-concat-nested-namespaces): C++11, the floor for C++ readers of the C headers
 namespace blasius {
+extern "C" {
 namespace abi {
 /**
  * @brief What a request targets: one Slot (a Surface and index width), or
@@ -89,7 +87,7 @@ enum class slot : int {
 
 /** @brief C spelling: `BLASIUS_DENSE_LP64` and `BLASIUS_SLOT_NONE`, not `BLASIUS_SLOT_DENSE_LP64`. @return The C
  * spelling. */
-constexpr const char* c_enumerator_prefix(slot /*tag*/) { return "BLASIUS_"; }
+extern "C++" constexpr const char* c_enumerator_prefix(slot /*tag*/) { return "BLASIUS_"; }
 
 /**
  * @brief The configuration fields, as blasius_explain() names them.
@@ -179,7 +177,7 @@ enum class preload : int {
  * @param b The other.
  * @return Their union.
  */
-constexpr preload operator|(preload a, preload b) noexcept {
+extern "C++" constexpr preload operator|(preload a, preload b) noexcept {
     return static_cast<preload>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
 }
 /**
@@ -188,7 +186,7 @@ constexpr preload operator|(preload a, preload b) noexcept {
  * @param b The other.
  * @return Their intersection.
  */
-constexpr preload operator&(preload a, preload b) noexcept {
+extern "C++" constexpr preload operator&(preload a, preload b) noexcept {
     return static_cast<preload>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
 }
 
@@ -211,7 +209,7 @@ enum class shadow_reason : int {
 };
 
 /** @brief C spelling: `BLASIUS_SHADOW_LATE`, not `BLASIUS_SHADOW_REASON_LATE`. @return The C spelling. */
-constexpr const char* c_enumerator_prefix(shadow_reason /*tag*/) { return "BLASIUS_SHADOW_"; }
+extern "C++" constexpr const char* c_enumerator_prefix(shadow_reason /*tag*/) { return "BLASIUS_SHADOW_"; }
 
 /** @brief The object a programmatic request came from. */
 struct caller {
@@ -239,6 +237,7 @@ struct provenance {
     std::size_t n_shadowed;                   /**< The length of `shadowed`. */
 };
 } // namespace abi
+} // extern "C"
 } // namespace blasius
 
 /* ---- Per-Slot fields ---------------------------------------------------- */
@@ -475,8 +474,8 @@ extern "C" BLASIUS_API ::blasius::abi::status blasius_default_preload(unsigned f
 
 /* ---- Log sink ------------------------------------------------------------ */
 
-// NOLINTNEXTLINE(modernize-concat-nested-namespaces): C++11, the floor for C++ readers of the C headers
 namespace blasius {
+extern "C" {
 namespace abi {
 /**
  * @brief The level of a log record.
@@ -493,7 +492,7 @@ enum class log_level : int {
 };
 
 /** @brief C spelling: `BLASIUS_LOG_ERROR`, not `BLASIUS_LOG_LEVEL_ERROR`. @return The C spelling. */
-constexpr const char* c_enumerator_prefix(log_level /*tag*/) { return "BLASIUS_LOG_"; }
+extern "C++" constexpr const char* c_enumerator_prefix(log_level /*tag*/) { return "BLASIUS_LOG_"; }
 
 /**
  * @brief What a log record is about.
@@ -549,6 +548,7 @@ struct log_record {
  */
 using log_fn = void (*)(void* user, const ::blasius::abi::log_record* rec);
 } // namespace abi
+} // extern "C"
 } // namespace blasius
 
 /**
@@ -655,7 +655,5 @@ extern "C" BLASIUS_API ::blasius::abi::status blasius_set_config_text(const char
 extern "C" BLASIUS_API ::blasius::abi::status blasius_explain(::blasius::abi::field field, ::blasius::abi::slot slot,
                                                               ::blasius::abi::provenance* out, void* buf, std::size_t cap,
                                                               std::size_t* needed);
-
-// NOLINTEND(performance-enum-size)
 
 #endif /* BLASIUS_ABI_CONFIG_HPP */

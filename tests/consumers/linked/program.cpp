@@ -32,7 +32,7 @@
 #include "../common/oracle.hpp"
 #include "kernels.hpp"
 
-using namespace oracle; // NOLINT(google-build-using-namespace)
+using namespace oracle;
 
 namespace {
 

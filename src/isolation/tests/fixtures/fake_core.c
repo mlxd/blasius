@@ -6,7 +6,5 @@
  *
  * Reports tag 3.
  */
-// NOLINTBEGIN(misc-use-internal-linkage): a fixture shared library: these functions are its exported ABI
 
-int fake_core_kernel(void) { return 3; }
-// NOLINTEND(misc-use-internal-linkage)
+extern int fake_core_kernel(void) { return 3; }

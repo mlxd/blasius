@@ -37,6 +37,7 @@ struct LoadedImage {
 struct ImageCounts {
     std::uint64_t added{0};
     std::uint64_t removed{0};
+    std::uint64_t unlisted{0}; /**< Loaded when memory was out, so missing from the list. */
 };
 
 /** @brief The counts now. */

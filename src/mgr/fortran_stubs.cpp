@@ -4,7 +4,7 @@
  * @brief The C++ half of the Fortran entry points: the trampolines' target lookup, and the
  *        functions with a COMPLEX result.
  *
- * Built only where fortran_trampolines.cpp is.
+ * Built only where fortran_trampolines.S is.
  */
 #include <cstdint>
 #include <type_traits>
@@ -66,7 +66,7 @@ extern "C" {
  * @brief The Active provider's routine for a trampoline's code: twice the routine's index, plus one
  *        for 64-bit integers.
  *
- * Its only caller is the trampolines' shared tail (fortran_trampolines.cpp), which a compiler does
+ * Its only caller is the trampolines' shared tail (fortran_trampolines.S), which a compiler does
  * not see; hence `used`. noexcept, because nothing may unwind into Fortran.
  */
 [[gnu::used, gnu::visibility("hidden")]] void* blasius_detail_fortran_target(std::uint32_t code) noexcept {

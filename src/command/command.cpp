@@ -28,8 +28,10 @@
 #include "blasius/blasius.h"
 #include "build_config.hpp"
 
-// The process environment, for building each worker's. POSIX declares it only in programs.
-extern "C" char** environ; // NOLINT(readability-redundant-declaration): unistd.h declares it only under _GNU_SOURCE
+// The process environment, for building each worker's. Only glibc's <unistd.h> declares it.
+#ifndef __GLIBC__
+extern "C" char** environ;
+#endif
 
 namespace fs = std::filesystem;
 
@@ -66,7 +68,6 @@ std::vector<char*> pointers(std::vector<std::string>& strings) {
 
 std::string library_path() {
     Dl_info info{};
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): dladdr takes any address in the object
     if (dladdr(reinterpret_cast<const void*>(&blasius_version), &info) == 0 || info.dli_fname == nullptr) { return {}; }
     const fs::path p(info.dli_fname);
     return p.is_absolute() ? p.lexically_normal().string() : std::string{};

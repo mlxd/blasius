@@ -6,8 +6,6 @@
  *
  * Rebinding resolves it eagerly to the own definition.
  */
-// NOLINTBEGIN(misc-use-internal-linkage): a fixture shared library: these functions are its exported ABI
 
-__attribute__((visibility("default"), noinline)) int fake_lazy_kernel(void) { return 1; }
-__attribute__((visibility("default"), noinline)) int fake_call_lazy(void) { return fake_lazy_kernel(); }
-// NOLINTEND(misc-use-internal-linkage)
+extern __attribute__((visibility("default"), noinline)) int fake_lazy_kernel(void) { return 1; }
+extern __attribute__((visibility("default"), noinline)) int fake_call_lazy(void) { return fake_lazy_kernel(); }

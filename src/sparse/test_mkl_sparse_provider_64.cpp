@@ -8,7 +8,6 @@
  */
 #include "test_mkl_sparse_provider.hpp"
 
-// NOLINTBEGIN(misc-use-internal-linkage,readability-non-const-parameter): a fixture shared library: these are its exported ABI, with oneMKL's signatures
 extern "C" {
 
 int mkl_sparse_s_create_csr_64(void** a, int /*base*/, std::int64_t /*rows*/, std::int64_t /*cols*/, std::int64_t* /*rows_start*/,
@@ -133,4 +132,3 @@ int mkl_sparse_sp2m_64(int op_a, matrix_descr descr_a, void* /*a*/, int op_b, ma
 }
 
 } // extern "C"
-// NOLINTEND(misc-use-internal-linkage,readability-non-const-parameter)

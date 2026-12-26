@@ -18,13 +18,13 @@
  * adds (stub, composite, thread binding, the wrapper and, for LAPACKE, its
  * thunk).
  */
-// NOLINTBEGIN(cppcoreguidelines-pro-type-vararg): a command-line tool whose report is printf-formatted
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
-#include <cstdio>
 #include <cstdlib>
 #include <dlfcn.h>
+#include <iomanip>
+#include <iostream>
 
 #include "blasius/blasius.h"
 #include "dispatch_table.hpp"
@@ -49,12 +49,17 @@ double bestNsPerCall(Call&& call, double expected = 1.0) {
         }
         const auto stop = std::chrono::steady_clock::now();
         if (sink != static_cast<double>(kCallsPerRound) * expected) {
-            std::fprintf(stderr, "unexpected result %g\n", sink);
-            std::exit(2); // NOLINT(concurrency-mt-unsafe): a single-threaded benchmark giving up
+            std::cerr << "unexpected result " << sink << '\n';
+            std::_Exit(2); // a benchmark giving up: nothing to clean up
         }
         best = std::min(best, std::chrono::duration<double, std::nano>(stop - start).count() / kCallsPerRound);
     }
     return best;
+}
+
+/** @brief One line of the report; @p difference writes the sign of a positive number too. */
+void printCost(const char* what, double ns, bool difference = false) {
+    std::cout << what << ": " << (difference ? std::showpos : std::noshowpos) << std::fixed << std::setprecision(3) << ns << " ns/call\n";
 }
 
 } // namespace
@@ -64,7 +69,7 @@ int main() {
     auto& table = blasius::DispatchTable::instance();
     const cfg::ProviderConfig fixture{.lib_path = FORTRAN_PROVIDER_A, .prefix = "fxf_", .index_width = cfg::IndexWidth::LP64};
     if (!table.swap(fixture).has_value()) {
-        std::fprintf(stderr, "cannot load provider '%s'\n", FORTRAN_PROVIDER_A);
+        std::cerr << "cannot load provider '" FORTRAN_PROVIDER_A "'\n";
         return 1;
     }
     void* handle = dlopen(FORTRAN_PROVIDER_A, RTLD_NOW | RTLD_NOLOAD);
@@ -82,15 +87,15 @@ int main() {
     const double t_direct = bestNsPerCall([&] { return direct(&norm, &one, &one, a, &one, work, 1); });
     const double t_adapter = bestNsPerCall([&] { return LAPACKE_dlange_work(102, 'M', 1, 1, a, 1, work); });
 
-    std::printf("direct Fortran call : %.3f ns/call\n", t_direct);
-    std::printf("Adapter path        : %.3f ns/call\n", t_adapter);
-    std::printf("Adapter route cost  : %+.3f ns/call\n", t_adapter - t_direct);
+    printCost("direct Fortran call ", t_direct);
+    printCost("Adapter path        ", t_adapter);
+    printCost("Adapter route cost  ", t_adapter - t_direct, true);
     dlclose(handle);
 
     // CBLAS: the fixture with Fortran BLAS, whose ddot returns sum + 1000 * 11.
     const cfg::ProviderConfig blas_fixture{.lib_path = FORTRAN_PROVIDER_BLAS_A, .prefix = "fxf_", .index_width = cfg::IndexWidth::LP64};
     if (!table.swap(blas_fixture).has_value()) {
-        std::fprintf(stderr, "cannot load provider '%s'\n", FORTRAN_PROVIDER_BLAS_A);
+        std::cerr << "cannot load provider '" FORTRAN_PROVIDER_BLAS_A "'\n";
         return 1;
     }
     void* blas_handle = dlopen(FORTRAN_PROVIDER_BLAS_A, RTLD_NOW | RTLD_NOLOAD);
@@ -104,10 +109,9 @@ int main() {
     const double t_ddot_direct = bestNsPerCall([&] { return direct_ddot(&one, x, &one, y, &one); }, kExpected);
     const double t_ddot_composite = bestNsPerCall([&] { return cblas_ddot(1, x, 1, y, 1); }, kExpected);
 
-    std::printf("cblas_ddot n=1, direct Fortran ddot_ : %.3f ns/call\n", t_ddot_direct);
-    std::printf("cblas_ddot n=1, composite + Adapter  : %.3f ns/call\n", t_ddot_composite);
-    std::printf("CBLAS Adapter route cost             : %+.3f ns/call\n", t_ddot_composite - t_ddot_direct);
+    printCost("cblas_ddot n=1, direct Fortran ddot_ ", t_ddot_direct);
+    printCost("cblas_ddot n=1, composite + Adapter  ", t_ddot_composite);
+    printCost("CBLAS Adapter route cost             ", t_ddot_composite - t_ddot_direct, true);
     dlclose(blas_handle);
     return 0;
 }
-// NOLINTEND(cppcoreguidelines-pro-type-vararg)

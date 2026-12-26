@@ -36,7 +36,7 @@ class DLMgr {
      * @brief Open a library and hold its handle.
      * @tparam T The name's type; only `const char*` is defined.
      * @param lib_name A path, or a name for the loader's search.
-     * @return The handle, or null when the loader failed (see lastError()).
+     * @return The handle, or null when the loader failed (see detail::dl::error_text()).
      */
     template <class T>
     blasius::detail::dl::Handle loadLibrary(T lib_name);
@@ -79,18 +79,11 @@ class DLMgr {
     /** @brief Whether a library handle is currently held. */
     [[nodiscard]] bool isLoaded() const { return lib_handle_ != nullptr; }
 
-    /** @brief Human-readable description of the most recent loader error. */
-    // NOLINTNEXTLINE(readability-convert-member-functions-to-static): callers ask the loader that failed
-    [[nodiscard]] const char* lastError() const {
-        const char* msg = blasius::detail::dl::last_error();
-        return (msg != nullptr) ? msg : "unknown dynamic-loader error";
-    }
-
     /** @brief Close the held library; a failure is logged as a Warning. */
     virtual ~DLMgr() {
         // A destructor has no caller to tell; the record says what the loader said.
         if ((lib_handle_ != nullptr) && (!closeLibrary())) {
-            blasius::log(blasius::LogLevel::Warning, {}, "could not close a provider library: ", lastError());
+            blasius::log(blasius::LogLevel::Warning, {}, "could not close a provider library: ", blasius::detail::dl::error_text());
         }
     };
 };

@@ -8,16 +8,15 @@
  * libmkl_rt comes from BLASIUS_MKL_RT, else the BLASIUS_TEST_MKL_RT cache
  * path. Absent, the tests skip; BLASIUS_EXPECT_PROVIDER=mkl makes that a failure.
  */
-// NOLINTBEGIN(cppcoreguidelines-pro-type-vararg): the test prints its own failures and report with printf
-// NOLINTBEGIN(concurrency-mt-unsafe): the test sets and reads the process environment on the Catch2 thread, before the code under test reads it
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
-#include <cstdio>
 #include <cstdlib>
 #include <ctime>
 #include <dlfcn.h>
 #include <fnmatch.h>
+#include <iomanip>
+#include <iostream>
 #include <link.h>
 #include <set>
 #include <span>
@@ -28,6 +27,7 @@
 
 #include "elf_rebind.hpp"
 #include "provider_presets.hpp"
+#include "secure_env.hpp"
 #include "test_support.hpp"
 
 extern "C" {
@@ -69,9 +69,9 @@ F sym(void* h, const char* name) {
 
 /** @brief The libmkl_rt to test, or a skip (a failure under BLASIUS_EXPECT_PROVIDER=mkl). */
 std::string mkl_path_or_skip() {
-    const char* env = std::getenv("BLASIUS_MKL_RT");
+    const char* env = blasius::config::secure_env("BLASIUS_MKL_RT");
     const std::string path = (env != nullptr) && ((*env) != 0) ? env : BLASIUS_TEST_MKL_RT;
-    const char* expect = std::getenv("BLASIUS_EXPECT_PROVIDER");
+    const char* expect = blasius::config::secure_env("BLASIUS_EXPECT_PROVIDER");
     const bool required = (expect != nullptr) && std::string{expect} == "mkl";
     if (path.empty() || access(path.c_str(), R_OK) != 0) {
         if (required) { FAIL("BLASIUS_EXPECT_PROVIDER=mkl but libmkl_rt is not readable at '" << path << "'"); }
@@ -153,10 +153,11 @@ TEST_CASE("rebinding primed libmkl_rt stays well under the prepare gate", "[isol
     const double prepare_ms = cpu_ms() - t0;
     REQUIRE(res.status == RebindStatus::Ok);
 
-    std::printf("mkl: %zu objects, %zu relocations, %zu outside, rebound %zu fn + %zu data, %zu skipped\n"
-                "mkl: CPU time: rebind %.2f ms, prepare (dlopen + prime + rebind) %.2f ms%s\n",
-                res.counts.objects, res.counts.relocations, res.counts.outside, res.counts.rebound_functions, res.counts.rebound_data,
-                res.counts.skipped, rebind_ms, prepare_ms, kSanitized ? " [sanitized: gate not asserted]" : "");
+    std::cout << "mkl: " << res.counts.objects << " objects, " << res.counts.relocations << " relocations, " << res.counts.outside
+              << " outside, rebound " << res.counts.rebound_functions << " fn + " << res.counts.rebound_data << " data, "
+              << res.counts.skipped << " skipped\n"
+              << std::fixed << std::setprecision(2) << "mkl: CPU time: rebind " << rebind_ms << " ms, prepare (dlopen + prime + rebind) "
+              << prepare_ms << " ms" << (kSanitized ? " [sanitized: gate not asserted]" : "") << '\n';
     CHECK(res.counts.objects >= 2);
     CHECK(res.counts.rebound_functions > 0);
 
@@ -206,7 +207,7 @@ TEST_CASE("primed libmkl_rt owns exactly its closure and the preset's layers", "
     CHECK((has("/libmkl_intel_thread.so") || has("/libmkl_gnu_thread.so") || has("/libmkl_sequential.so") || has("/libmkl_tbb_thread.so")));
     CHECK((has("/libmkl_intel_lp64.so") || has("/libmkl_intel_ilp64.so") || has("/libmkl_gf_lp64.so") || has("/libmkl_gf_ilp64.so")));
     for (const std::string& p : got) {
-        std::printf("mkl owned: %s\n", p.c_str());
+        std::cout << "mkl owned: " << p << '\n';
     }
 }
 
@@ -227,9 +228,7 @@ TEST_CASE("rewrite set on primed libmkl_rt equals the prototype walker's", "[iso
     const ts::ChildDiff module = ts::diff_in_child(owned, [&] { return rebind(owned).status == RebindStatus::Ok; });
     REQUIRE(proto.ok);
     REQUIRE(module.ok);
-    std::printf("mkl: %zu words rewritten by the module, %zu by the prototype\n", module.words.size(), proto.words.size());
+    std::cout << "mkl: " << module.words.size() << " words rewritten by the module, " << proto.words.size() << " by the prototype\n";
     CHECK(!module.words.empty());
     CHECK(module.words == proto.words);
 }
-// NOLINTEND(concurrency-mt-unsafe)
-// NOLINTEND(cppcoreguidelines-pro-type-vararg)

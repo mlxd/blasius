@@ -50,15 +50,13 @@
 #ifndef BLASIUS_ABI_PROVIDER_SPEC_HPP
 #define BLASIUS_ABI_PROVIDER_SPEC_HPP
 
-// NOLINTBEGIN(performance-enum-size): a C API enum is int-sized, as its C enum is
-
 #include <cstddef>
 
 #include "../blasius_export.h"
 #include "status.hpp"
 
-// NOLINTNEXTLINE(modernize-concat-nested-namespaces): C++11, the floor for C++ readers of the C headers
 namespace blasius {
+extern "C" {
 namespace abi {
 /** @brief Binding mode: how BLASius obtains a provider's entry points (GLOSSARY.md). */
 enum class binding : int {
@@ -155,6 +153,7 @@ struct provider_spec {
     ::blasius::abi::cblas cblas;                     /**< Where CBLAS comes from. */
 };
 } // namespace abi
+} // extern "C"
 } // namespace blasius
 
 /**
@@ -199,7 +198,5 @@ extern "C" BLASIUS_API ::blasius::abi::status blasius_provider_spec_parse(const 
  */
 extern "C" BLASIUS_API ::blasius::abi::status blasius_provider_spec_format(const ::blasius::abi::provider_spec* spec, char* buf,
                                                                            std::size_t cap, std::size_t* needed);
-
-// NOLINTEND(performance-enum-size)
 
 #endif /* BLASIUS_ABI_PROVIDER_SPEC_HPP */

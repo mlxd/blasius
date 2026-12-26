@@ -38,8 +38,7 @@ void onAdd(const mach_header* header, std::intptr_t slide) noexcept {
     try {
         r.images.push_back(
             {.header = reinterpret_cast<const mach_header_64*>(header), .slide = slide, .path = named ? info.dli_fname : ""});
-    } catch (const std::bad_alloc&) { // NOLINT(bugprone-empty-catch): an image the scans then don't see
-    }
+    } catch (const std::bad_alloc&) { ++r.counts.unlisted; }
 }
 
 /** @brief dyld's image-removed callback, before the image is unmapped. */

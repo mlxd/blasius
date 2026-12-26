@@ -108,8 +108,8 @@ Terms: [Adapter](../glossary.md), [Surface](../glossary.md), [Fortran return con
 :project: blasius-internals
 ```
 
-## `src/mgr/pin_library_abi.h`
+## `src/mgr/pin_library_abi.hpp`
 
-```{doxygenfile} pin_library_abi.h
+```{doxygenfile} pin_library_abi.hpp
 :project: blasius-internals
 ```

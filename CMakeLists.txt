@@ -602,7 +602,7 @@ if(BLASIUS_FORTRAN_ADAPTERS)
     # (CBLAS and LAPACKE) it expands come with the public headers above.
     install(FILES
             src/mgr/pin_library.cpp
-            src/mgr/pin_library_abi.h
+            src/mgr/pin_library_abi.hpp
             # Configured per pin library with the version and table hash.
             src/mgr/pin_library_build.hpp.in
             src/mgr/lapacke_pinned.hpp

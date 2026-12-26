@@ -22,8 +22,6 @@
  * for libmkl_rt and libflame, as in test_one_word.cpp. ctest runs every
  * case in its own process (some map libraries on purpose).
  */
-// NOLINTBEGIN(bugprone-unchecked-optional-access): test assertions dereference the optional under test; the check does not model Catch2's REQUIRE
-// NOLINTBEGIN(concurrency-mt-unsafe): the test sets and reads the process environment on the Catch2 thread, before the code under test reads it
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
@@ -50,6 +48,7 @@
 #include "logging.hpp"
 #include "registry.hpp"
 #include "sparse_slots.hpp"
+#include "test_helpers.hpp"
 
 #ifdef __ELF__
 #include <elf.h>
@@ -573,8 +572,8 @@ TEST_CASE("auto: this build's -DBLASIUS_AUTO_ORDER reaches dispatch", "[auto][or
         root, build);
     REQUIRE(table->loadDefaultProvider(LP64).has_value());
     const auto info = table->slotInfo(LP64);
-    const auto first = build->substr(0, build->find(','));
-    if (build->empty()) {
+    const auto first = blasius::test::required(build).substr(0, blasius::test::required(build).find(','));
+    if (blasius::test::required(build).empty()) {
         CHECK(isBaselineName(info.provider_name, LP64));
     } else if (first == "mkl" || first == "aocl") {
         CHECK(info.library_path == (first == "mkl" ? mkl : aocl));
@@ -767,7 +766,6 @@ template <typename T>
 std::vector<T> readAt(std::ifstream& in, std::uint64_t at, std::uint64_t n) {
     std::vector<T> out(n);
     in.seekg(static_cast<std::streamoff>(at));
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): ELF headers and symbols are plain structs read as bytes
     if (!in.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(n * sizeof(T)))) { out.clear(); }
     return out;
 }
@@ -783,9 +781,7 @@ std::vector<T> readAt(std::ifstream& in, std::uint64_t at, std::uint64_t n) {
 bool definesName(const fs::path& file, std::string_view name) {
     std::ifstream in{file, std::ios::binary};
     const auto eh = readAt<Elf64_Ehdr>(in, 0, 1);
-    if (eh.empty() ||
-        std::string_view{reinterpret_cast<const char*>(eh[0].e_ident), SELFMAG} !=
-            ELFMAG || // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast): e_ident is bytes
+    if (eh.empty() || std::string_view{reinterpret_cast<const char*>(eh[0].e_ident), SELFMAG} != ELFMAG ||
         eh[0].e_ident[EI_CLASS] != ELFCLASS64) {
         return true;
     }
@@ -863,13 +859,13 @@ std::string slotPath(blasius_slot slot) {
 
 TEST_CASE("Opt-in: auto lands on the first available word of this machine's row", "[auto][real]") {
     // `mkl` from the PyPI wheel, as the one-word real test finds it.
-    if (std::getenv("MKLROOT") == nullptr) {
-        const char* over = std::getenv("BLASIUS_TEST_MKLROOT");
+    if (blasius::test::secure_env("MKLROOT") == nullptr) {
+        const char* over = blasius::test::secure_env("BLASIUS_TEST_MKLROOT");
         const fs::path mklroot = over != nullptr && *over != '\0' ? over : BLASIUS_TEST_MKLROOT;
-        if (fs::exists(mklroot / "lib" / "libmkl_rt.so.3")) { ::setenv("MKLROOT", mklroot.c_str(), 1); }
+        if (fs::exists(mklroot / "lib" / "libmkl_rt.so.3")) { blasius::test::setEnv("MKLROOT", mklroot); }
     }
-    ::setenv("BLASIUS_DENSE_ALL_PROVIDER", "auto", 1);
-    ::setenv("BLASIUS_LOG", "info", 1);
+    blasius::test::setEnv("BLASIUS_DENSE_ALL_PROVIDER", "auto");
+    blasius::test::setEnv("BLASIUS_LOG", "info");
 
     // This machine's row (cpu vendor, or the build's order).
     const auto order = cfg::process_resolver().view(cfg::surface::dense, cfg::width::lp64).auto_order;
@@ -877,7 +873,7 @@ TEST_CASE("Opt-in: auto lands on the first available word of this machine's row"
     for (const auto& w : order) {
         row += (row.empty() ? "" : ",") + w;
     }
-    const char* expect = std::getenv("BLASIUS_EXPECT_PROVIDER");
+    const char* expect = blasius::test::secure_env("BLASIUS_EXPECT_PROVIDER");
     // LP64 resolves first (blasius_load_all), so ILP64 sees what LP64 prepared.
     std::map<cfg::IndexWidth, std::pair<std::string, std::vector<std::string>>> want;
     std::optional<std::pair<std::string, presets::Mangling>> lp64Winner;
@@ -922,5 +918,3 @@ TEST_CASE("Opt-in: auto lands on the first available word of this machine's row"
         CHECK(has(log, std::string{"dense."} + (width == ILP64 ? "ilp64" : "lp64") + ".provider = auto: " + why));
     }
 }
-// NOLINTEND(concurrency-mt-unsafe)
-// NOLINTEND(bugprone-unchecked-optional-access)
