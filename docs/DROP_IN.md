@@ -100,24 +100,55 @@ see a BLAS that is linked into a module, or routines that a program looks up by 
 
 ## JAX
 
-What BLASius serves depends on the version of `jaxlib`, on Linux and on the CPU:
+This needs JAX on the CPU, on Linux, and BLASius with the optional package for JAX:
 
-| JAX operation | `jaxlib` 0.12.1 and older | 0.12.2 |
-|---|---|---|
-| `jax.numpy.linalg`, `jax.scipy.linalg`: factorizations, eigenvalues, solves | served | **not served** |
-| Products (`matmul`, `dot`, `einsum`) and convolutions | not served | not served |
-| NumPy and SciPy calls of your program, also in `jax.pure_callback` | served | served |
+```sh
+pip install blasius[jax]
+```
 
-- **Up to 0.12.1**, JAX takes its LAPACK from SciPy. Import `blasius.dropin` before JAX, and compiled
-  functions (`jax.jit`) are served too. A change of the provider reaches them without a new compilation.
-- **0.12.2** has a LAPACK of its own inside, which nothing outside can replace. It gives right
-  results, and the [report](#check-what-is-served) can't see it.
-- **Products** are compiled by JAX itself. No version calls a BLAS library for them.
-- **Many small LAPACK calls from several threads** are faster with `BLASIUS_THREADS=1`: otherwise each
-  call uses all cores.
+Import `blasius.dropin` before JAX. Nothing else changes, and there is no other module to import:
 
-Tested with `jaxlib` 0.7.1, 0.7.2, 0.10.2, 0.12.1 and 0.12.2 on x86_64. JAX on a GPU calls the vendor's
-libraries, which BLASius doesn't change.
+```pycon
+>>> import blasius.dropin  # first
+>>> # skip: needs JAX installed.
+>>> import jax  # doctest: +SKIP
+```
+
+After JAX, the import raises `RuntimeError`, because JAX brings NumPy in.
+
+The LAPACK calls of JAX then go to BLASius, also from compiled functions (`jax.jit`), and with `vmap`,
+`grad` and several devices. A change of the provider reaches a compiled function without a new
+compilation. Programs from JAX's compilation cache and exported programs are served too, whether or not
+BLASius was there when they were compiled.
+
+| JAX operation | Served |
+|---|---|
+| `jax.numpy.linalg`, `jax.scipy.linalg`: factorizations, eigenvalues, solves | yes |
+| Products (`matmul`, `dot`, `einsum`) and convolutions | **no**: JAX compiles them itself and calls no BLAS |
+| NumPy and SciPy calls of your program, also in `jax.pure_callback` | yes |
+
+**Versions.** How the calls arrive depends on `jaxlib`:
+
+| `jaxlib` | LAPACK calls |
+|---|---|
+| 0.7.1 to 0.12.1 | JAX takes its LAPACK from SciPy, which `blasius.dropin` serves. The optional package does nothing |
+| 0.12.2 | JAX has a LAPACK of its own inside. The optional package puts BLASius in its place |
+| newer | not tested, so JAX keeps its own LAPACK, and a Warning says so. NumPy and SciPy are still served |
+
+Tested with `jaxlib` 0.7.1, 0.10.2, 0.12.1 and 0.12.2 on x86_64. Without the optional package, 0.12.2 and
+newer keep their own LAPACK with no Warning.
+
+- **Batches of matrices** (`vmap`), and small LAPACK calls from several threads, are faster with
+  `BLASIUS_THREADS=1`: otherwise each call uses all cores, and the calls compete for them. With the
+  default, a batch can be slower than with the LAPACK inside `jaxlib` 0.12.2. Large single matrices are
+  faster with the default.
+- **The slot.** `jaxlib` 0.12.2 calls with 64-bit integers, so it is on `blasius.dense_ilp64`. Older ones
+  are on SciPy's, `blasius.dense_lp64`. `dense_all` sets both.
+- **The [report](#check-what-is-served)** can't see the LAPACK inside `jaxlib`, so it doesn't say
+  whether JAX uses it.
+- **Child processes:** JAX can't be used in a child that was forked after JAX ran, with or without BLASius.
+
+JAX on a GPU calls the vendor's libraries, which BLASius doesn't change.
 
 ## Import it first
 

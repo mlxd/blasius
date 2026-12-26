@@ -314,7 +314,7 @@ def test_contents(a) -> None:
                 assert f"blasius/lib/{f}" in names, f"blasius/lib/{f} is missing"
 
         # blasius.dropin, and on Linux the drop-in libraries it opens.
-        for file in ("dropin.py", "__main__.py", "_run.py"):
+        for file in ("dropin.py", "_addons.py", "__main__.py", "_run.py"):
             assert f"blasius/{file}" in names, f"blasius/{file} is missing"
         dropin = sorted(n for n in names if n.startswith("blasius/lib/libblasius_scipy"))
         want = [f"blasius/lib/libblasius_scipy_{w}.so.{sov}" for w in ("ilp64", "lp64")]

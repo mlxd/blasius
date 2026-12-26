@@ -731,6 +731,7 @@ CMake installs into `site-packages/blasius/` (`wheel.install-dir`), with
 | `_blasius.abi3.so`                  | nanobind module; `NEEDED libblasius.so.0.N`, `RUNPATH $ORIGIN/lib` |
 | `lib/libblasius.so.0.N`, `lib/libblasius.so` | the one real library and its `-lblasius` shim (and the same for `libblasius_override`) |
 | `__main__.py`, `_command.py`, `_run.py`, `bin/blasius` | the `blasius` command; `_run.py` is its `run` |
+| `_addons.py`                        | the import hook of `blasius.dropin` for [optional packages](#the-jax-add-on) |
 | `dropin.py`, `lib/libblasius_scipy_{lp64,ilp64}.so.0.N` | `blasius.dropin` and the libraries it opens (Linux) |
 | `lib/blasius/`                      | the Shipped baseline files, found through `dladdr` |
 | `lib/blasius/dropin/`               | the drop-in libraries with a distribution's names (Linux) |
@@ -812,6 +813,46 @@ tooling venv.
 On macOS the extension's rpath is `@loader_path/lib`, `get_library()` names
 `libblasius.0.N.dylib` and `blasius_wheel_rpath` gives `@loader_path/...`. The same
 checks run there, `python.readelf` with `otool`, but none of `blasius.dropin`.
+
+### The JAX add-on
+
+`python/addons/jax` is the source of `blasius-jax`, the optional package that `pip install blasius[jax]`
+brings ([DROP_IN.md](DROP_IN.md#jax)). It is a wheel with a patch version of its own, built against an
+installed `blasius`:
+
+```sh
+.venv/bin/python -m pip wheel python/addons/jax --no-deps -w dist
+```
+
+It holds a small Python module, `_blasius_jax`, and `libblasius_jax.so`: JAX's own CPU LAPACK handlers,
+compiled unchanged, with `libblasius_fortran64.a` as their LAPACK and Abseil linked in statically. The
+build downloads the sources that `ext/*.pin` names. `-C cmake.define.BLASIUS_JAX_DOWNLOADS=<folder>` keeps
+them in a folder, and a build that finds them there downloads nothing.
+
+**How an add-on is found.** It registers an entry point in the group `blasius.dropin`. The name of the
+entry point is a module, here `jaxlib.lapack`. When the program imports that module, `blasius.dropin` calls
+the add-on's `before()` just before the module's code runs and `after(module)` just after it
+(`python/blasius/_addons.py`). `python.addons_unit` and `python.dropin_addon` test this with a made-up
+add-on.
+
+**Tests.** The label `jax` builds the wheel, installs it with each version in
+`tests/addons/jax/jax_versions.txt` into an environment of its own, and runs `jax_cases.py` there. The
+versions need about 100 MB of downloads each, so the label is also `slow`. Version 0.7.1 has no wheels for
+Python 3.14 and needs a Python 3.12 or 3.13 (`-DBLASIUS_PYTHON_JAX=<python>`). Offline, the tests report
+Skipped.
+
+```sh
+taskset -c 0-7 ctest --test-dir build/default -L jax
+```
+
+**A new jaxlib.** The add-on touches only the versions from `_FIRST` to `_LAST` in
+`_blasius_jax/__init__.py`, and leaves a newer one alone with a Warning. To accept a new version:
+
+1. Compare the files in `ext/jax.pin` with those of the new version. When a handler changed, take the new
+   files. A changed handler may no longer fit the older versions.
+2. Add the version to `jax_versions.txt`, raise `_LAST`, and run the tests.
+3. Leave `ext/xla.pin` as it is while that works. JAX refuses a handler that was built with newer FFI
+   headers than its own, and takes one that was built with older ones.
 
 ## Linker-name shims
 

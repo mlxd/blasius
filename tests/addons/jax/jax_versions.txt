@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# The jaxlib versions that the blasius-jax tests run on, oldest first: version, then the newest
+# Python it has wheels for (empty: the tooling's own). Each gets an environment of its own. The last
+# line is the newest tested version, _LAST in python/addons/jax/_blasius_jax/__init__.py.
+0.7.1 3.13
+0.10.2
+0.12.1
+0.12.2

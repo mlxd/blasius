@@ -12,6 +12,8 @@ Cases:
     alone        `import blasius` on its own puts no `scipy_` name in the global scope
     late_numpy   importing it after NumPy raises RuntimeError, and changes nothing
     late_scipy   the same after SciPy
+    addon        an installed add-on acts when its trigger is imported, and is not imported before
+    late_addon   importing it after an add-on's trigger raises RuntimeError
     absent       a build without the drop-in libraries raises ImportError
     results      linear algebra on the Shipped baseline: right answers, both Slots used
     bindings     every `scipy_` name of every NumPy and SciPy extension binds to BLASius
@@ -159,6 +161,51 @@ def test_late_scipy() -> None:
     import scipy  # noqa: F401
 
     late("scipy")
+
+
+def install_addon(tmp_path, monkeypatch) -> None:
+    """A made-up add-on, as pip would install it, for the made-up module `fake_target`."""
+    (tmp_path / "fake_addon.py").write_text("""
+import blasius
+def before():
+    assert "blasius.dropin" in __import__("sys").modules
+    blasius.fake_events = ["before"]
+def after(module):
+    blasius.fake_events += [module.value]
+""")
+    (tmp_path / "fake_target.py").write_text("import blasius\nblasius.fake_events += ['trigger']\nvalue = 'after'\n")
+    info = tmp_path / "fake_addon-1.0.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text("Metadata-Version: 2.1\nName: fake-addon\nVersion: 1.0\n")
+    (info / "entry_points.txt").write_text("[blasius.dropin]\nfake_target = fake_addon\n")
+    monkeypatch.syspath_prepend(tmp_path)
+
+
+def test_addon(tmp_path, monkeypatch) -> None:
+    import blasius
+
+    install_addon(tmp_path, monkeypatch)
+    import blasius.dropin
+
+    assert not {"fake_addon", "fake_target", "numpy"} & set(sys.modules)
+    import fake_target  # noqa: F401
+
+    assert blasius.fake_events == ["before", "trigger", "after"]
+    check_results()
+    no_bypass()
+
+
+def test_late_addon(tmp_path, monkeypatch) -> None:
+    import blasius
+
+    install_addon(tmp_path, monkeypatch)
+    blasius.fake_events = []
+    import fake_target  # noqa: F401
+
+    with pytest.raises(RuntimeError, match="imported after fake_target.*Import it first"):
+        import blasius.dropin
+    assert not in_global_scope("scipy_ddot_"), "a refused import opened the drop-in libraries"
+    assert blasius.fake_events == ["trigger"] and "fake_addon" not in sys.modules
 
 
 def test_absent() -> None:

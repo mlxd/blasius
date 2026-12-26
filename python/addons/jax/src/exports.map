@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: Apache-2.0
+# What libblasius_jax.so exports: the handlers, by JAX's own names. Nothing of Abseil or BLASius.
+{ global: lapack_*_ffi; local: *; };
