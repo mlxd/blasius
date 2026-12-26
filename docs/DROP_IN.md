@@ -150,6 +150,84 @@ newer keep their own LAPACK with no Warning.
 
 JAX on a GPU calls the vendor's libraries, which BLASius doesn't change.
 
+## PyTorch
+
+PyTorch from PyPI has oneMKL built in. BLASius can serve it in the same process as NumPy and SciPy,
+with an optional package. It needs Linux on x86_64 and PyTorch 2.4 or newer from PyPI:
+
+```sh
+pip install "blasius[torch]"
+```
+
+This doesn't install PyTorch itself: choose its build (CPU or CUDA) as usual.
+
+**By default nothing changes for PyTorch.** It stays on its own oneMKL, also with the package
+installed and `blasius.dropin` imported.
+
+**Opt-in: name a provider for dense LP64**, by any of the [usual ways](CONFIGURATION.md#choosing-the-implementation),
+before the program imports `torch`:
+
+```sh
+BLASIUS_DENSE_LP64_PROVIDER=mkl python app.py
+```
+
+```pycon
+>>> import blasius
+>>> import blasius.dropin
+>>> # skip: needs oneMKL installed.
+>>> blasius.set_provider(blasius.dense_lp64, blasius.provider_spec.parse("mkl"))  # doctest: +SKIP
+```
+
+SciPy is on the same Slot, so it gets the same provider. A provider named only after `import torch`
+serves SciPy but not PyTorch, whose calls are bound by then. Once PyTorch is served, every later Swap
+reaches it. A configuration file or text that the program sets itself has to come before `import torch`
+too. Name `shipped-baseline` to begin with BLASius's own OpenBLAS.
+
+| PyTorch on the CPU | Served |
+|---|---|
+| `mm`, `matmul` of two matrices, `einsum`, `linear`, attention, `conv2d` in float64 | yes |
+| `torch.linalg`: factorizations, eigenvalues, SVD, solves, least squares | yes |
+| `mv` and `dot`, real | yes; not under `torch.compile`, which makes loops of its own |
+| Gradients and `vmap` of these | yes, except `vmap` of a product |
+| `dot`, `vdot` and `mv`, complex | no |
+| `bmm` and other batched products | no |
+| `conv2d` in float32, LSTM | no: oneDNN |
+| Sparse matrices, models frozen by `torch.compile` | no: oneMKL's own interface |
+
+What isn't served runs as without BLASius. The complex dot products stay with oneMKL because
+PyTorch expects their result in another way than BLASius returns it.
+
+**With oneMKL as the provider, import `torch` before NumPy and SciPy,** and after `blasius.dropin`.
+Once oneMKL has run a call for them, it takes PyTorch's calls itself: they no longer follow a Swap, and
+with `MKL_INTERFACE_LAYER=GNU` PyTorch's complex dot products are wrong. BLASius logs a Warning.
+
+- **Compiled code is served too:** `torch.compile`, `torch.export`, and an AOTInductor package,
+  also one built without BLASius. A Swap reaches it with no new compilation.
+- **`DataLoader` workers** that are forked are served like their parent. Spawned ones run your
+  script's imports again: put `import blasius.dropin` at its top, and name the provider there or in the
+  environment.
+- **The [report](#check-what-is-served) can't see PyTorch's own oneMKL.** With `logging` at `INFO`, the
+  `blasius` logger says when PyTorch keeps it.
+
+**What gets slower.** PyTorch calls BLAS from its own OpenMP threads in attention and in float64
+`conv2d`:
+
+| Provider | Slower than PyTorch alone |
+|---|---|
+| Shipped baseline, or another OpenBLAS with threads of its own | attention 4 to 9 times, float64 `conv2d` 8 times, LAPACK up to 4 times. `torch.set_num_threads` has no effect: use `BLASIUS_THREADS` |
+| OpenBLAS built with OpenMP | many small LAPACK calls from several Python threads: about 65 times |
+| oneMKL | nothing found |
+
+Set the thread count of an OpenMP OpenBLAS with `BLASIUS_THREADS`. After a direct call of its own
+`openblas_set_num_threads` with more than one thread, attention never returns (OpenBLAS 0.3.34).
+
+Measured with PyTorch 2.16.0 on a Ryzen 7 5800X3D with 4 threads. Large products in float32 were
+faster with OpenBLAS.
+
+Tested with PyTorch 2.4.1, 2.9.1 and 2.16.0 for the CPU. PyTorch on a GPU calls the vendor's
+libraries, which BLASius doesn't change. For PyTorch from conda-forge, which takes BLAS from a shared
+library, see [DROP_IN_SYSTEM.md](DROP_IN_SYSTEM.md).
+
 ## Import it first
 
 - **After NumPy or SciPy, the import raises `RuntimeError`.** Their calls are bound by then and

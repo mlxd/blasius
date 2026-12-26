@@ -806,6 +806,20 @@ test programs. What isn't installed is Skipped.
 
 `tests/dropin/run_aarch64_qemu.sh` runs these and the wheels' tests on [aarch64](#aarch64) under qemu.
 
+`python/addons/torch` is the `blasius-torch` package, which serves [PyTorch](DROP_IN.md#pytorch) behind
+`import blasius.dropin`. `python.torch_*` build its wheel and test when it acts, without PyTorch.
+`torch.<version>.<case>` run it with real ones, which `-DBLASIUS_TEST_TORCH` names: a list of Python
+interpreters, each with another PyTorch from PyPI (for the CPU), NumPy and SciPy. The tests install nothing
+there. For a new PyTorch version, run `torch.<version>.names` first. It fails when PyTorch calls a routine
+that `python/addons/torch/names.txt` lacks.
+
+```sh
+pip install torch --index-url https://download.pytorch.org/whl/cpu   # in a venv of its own
+pip install numpy scipy setuptools
+cmake --preset default -DBLASIUS_TEST_TORCH="<venv>/bin/python;<another venv>/bin/python"
+taskset -c 0-7 ctest --test-dir build/default -R 'torch'
+```
+
 `python.bindings_scipy_openblas` is opt-in: it reports Skipped unless
 `scipy-openblas32` (and optionally `scipy-openblas64`) is installed in the
 tooling venv.
@@ -1215,10 +1229,12 @@ cmake --preset default \
     -DBLASIUS_TEST_AOCL_LIBFLAME=<aoclda.libs>/libflame-<hash>.so \
     -DBLASIUS_TEST_AOCL_SPARSE_LIB=<aoclda.libs>/libaoclsparse-<hash>.so.<version> \
     -DBLASIUS_TEST_SCIPY_OPENBLAS=<venv>/lib/python3.14/site-packages/scipy.libs/libscipy_openblas-<hash>.so \
-    -DBLASIUS_TEST_OPENBLAS_STATIC=<libopenblas.a>
+    -DBLASIUS_TEST_OPENBLAS_STATIC=<libopenblas.a> \
+    -DBLASIUS_TEST_TORCH=<torch venv>/bin/python
 ```
 
 - `<venv>` has `pip install mkl scipy`, and `<aoclda.libs>` comes with the `aoclda` wheel.
+- `<torch venv>`: see [Python package tests](#python-package-tests).
 - The static OpenBLAS needs plain names, LAPACKE and no Fortran runtime: build it with `C_LAPACK=1 NOFORTRAN=1`.
 - The Python tests also need `pip install scipy-openblas32 scipy-openblas64` in the tooling venv.
 - arpack-ng, for the `slow` tests: `-DBLASIUS_TEST_ARPACK=<archive>` ([Fortran entry points](#fortran-entry-points)).

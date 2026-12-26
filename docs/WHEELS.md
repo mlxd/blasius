@@ -70,6 +70,21 @@ wheel (`auditwheel repair`, `delocate-wheel`) and runs `tests/wheels/smoke.py`
 with pytest in a fresh environment: the package imports, a free-threaded build keeps the GIL
 off, and `cblas_ddot` at both widths loads the Shipped baseline.
 
+### The optional package for PyTorch
+
+`blasius-torch` ([DROP_IN.md](DROP_IN.md#pytorch)) is a wheel of its own, with its own version, built from
+`python/addons/torch`. The extra `blasius[torch]` installs it. It holds one small library that links
+`libblasius` as a [Consumer wheel](#consumer-wheels) does, so `auditwheel` gets the same `--exclude`. It has
+no Python extension: one `py3-none` wheel for Linux x86_64 serves every Python and every PyTorch.
+
+```sh
+pip wheel python/addons/torch                      # for this machine
+cibuildwheel --platform linux python/addons/torch  # for others, with docker
+```
+
+There is no wheel for aarch64 or macOS. PyTorch takes its BLAS from other libraries there, and none has been
+tried.
+
 ## The sdist
 
 - It bundles neither OpenBLAS nor Reference-LAPACK. A build from it downloads the

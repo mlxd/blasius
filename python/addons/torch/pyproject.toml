@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The `blasius-torch` wheel: what `pip install blasius[torch]` adds, so that `import blasius.dropin`
+# can serve PyTorch (docs/DROP_IN.md, "PyTorch"). It holds one small library with the BLAS and LAPACK
+# names that PyTorch calls, and no interface of its own.
+#
+#   pip wheel python/addons/torch
+#
+# The build needs a compiler and the `blasius` wheel, and neither PyTorch nor its headers: one wheel
+# serves every PyTorch version and every Python. tests/python/torch_check.py checks it.
+
+[build-system]
+requires = ["scikit-build-core>=1.1.2,<2", "blasius>=0.2.0.dev0,<0.3"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "blasius-torch"
+version = "0.2.0.dev0"
+description = "Lets BLASius serve the BLAS and LAPACK calls of PyTorch"
+authors = [{ name = "Lee James O'Riordan" }]
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+# blasius 0.1.0 doesn't look for optional packages: with it, this one would do nothing, silently. The
+# upper limit is the library's libblasius.so.0.2, whose name changes at every 0.x minor. PyTorch is not
+# listed: which build of it to install (CPU or CUDA) is the user's choice.
+dependencies = ["blasius>=0.2.0.dev0,<0.3"]
+keywords = ["BLAS", "LAPACK", "PyTorch", "linear algebra"]
+classifiers = [
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+
+[project.readme]
+content-type = "text/markdown"
+text = """
+# blasius-torch
+
+Lets [BLASius](https://github.com/mlxd/blasius) serve the BLAS and LAPACK calls of
+[PyTorch](https://pytorch.org) on the CPU. There is nothing to import from this package. Install it with
+`pip install blasius[torch]`, import `blasius.dropin` before PyTorch, and name a provider:
+
+```sh
+BLASIUS_DENSE_LP64_PROVIDER=mkl python app.py
+```
+
+With no provider named, PyTorch keeps the oneMKL it is built with. It needs Linux on x86_64 and
+PyTorch from PyPI. What is served, and what gets slower, is in
+[the documentation](https://blasius.readthedocs.io/en/latest/DROP_IN.html#pytorch).
+"""
+
+[project.urls]
+Homepage = "https://github.com/mlxd/blasius"
+Documentation = "https://blasius.readthedocs.io/en/latest/DROP_IN.html#pytorch"
+Issues = "https://github.com/mlxd/blasius/issues"
+
+# blasius.dropin looks for this group: the name is the module to act on, the value has before().
+[project.entry-points."blasius.dropin"]
+torch = "_blasius_torch"
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.version = ">=3.24"
+# No extension module, so nothing depends on the Python version.
+wheel.py-api = "py3"
+wheel.packages = ["src/_blasius_torch"]
+
+[tool.cibuildwheel]
+build = ["cp312-*"]
+skip = ["*-musllinux_*"]
+
+[tool.cibuildwheel.linux]
+archs = ["x86_64"]
+manylinux-x86_64-image = "manylinux_2_28"
+repair-wheel-command = "auditwheel repair --exclude libblasius.so.0.2 -w {dest_dir} {wheel}"
