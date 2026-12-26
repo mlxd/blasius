@@ -24,6 +24,7 @@ adapters
 capi
 compat
 sparse
+gpu
 command
 utils
 ```

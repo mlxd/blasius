@@ -39,7 +39,7 @@ GENERATORS = {
                                    "src/mgr/generated/fortran_trampolines.inc"),
     # The public C headers, from the C++ declarations in include/blasius/abi/ (venv Python).
     "tools/gen_c_headers.py": tuple(f"include/blasius/blasius_{s}.h" for s in (
-        "config", "lapack_info", "provider_spec", "runtime", "sparse", "status", "types", "width")),
+        "config", "gpu", "lapack_info", "provider_spec", "runtime", "sparse", "status", "types", "width")),
 }
 # Generators that need the tooling venv's Python rather than /usr/bin/python3.
 VENV_GENERATORS = {"tools/gen_c_headers.py"}

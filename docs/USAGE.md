@@ -140,6 +140,7 @@ the configuration file and the thread count. [PROVIDERS.md](PROVIDERS.md) lists 
 | Choose providers, set threads, write a configuration file | [CONFIGURATION.md](CONFIGURATION.md) |
 | Configure and inspect BLASius from code | [C](API_C.md), [C++](API_CXX.md), [Python](API_PYTHON.md), [Fortran](API_FORTRAN.md) |
 | Call sparse routines | [SPARSE.md](SPARSE.md) |
+| Run on an NVIDIA GPU | [GPU.md](GPU.md) |
 | Know what happens when a routine or a provider is missing | [FAILURES.md](FAILURES.md) |
 | Link a provider statically into your program | [STATIC_LINKING.md](STATIC_LINKING.md) |
 | Serve NumPy and SciPy, or Octave and Julia, without a rebuild | [DROP_IN.md](DROP_IN.md), [DROP_IN_SYSTEM.md](DROP_IN_SYSTEM.md) |

@@ -17,6 +17,11 @@ if(UNIX AND BLASIUS_SHARED)
              COMMAND blasius_duplicate_instance_test $<TARGET_FILE:blasius>)
 endif()
 
+# The GPU library's exports, and its description of cuBLAS.
+if(BLASIUS_GPU)
+    add_subdirectory(gpu)
+endif()
+
 # blasius_add_adapter_pin_library() from an installed package, and static pin archives (ELF only).
 if(UNIX)
     add_subdirectory(pin_library)
@@ -105,6 +110,9 @@ if(UNIX)
             "-DCONSUMER_LINK_FLAGS=${CMAKE_EXE_LINKER_FLAGS}")
     if(TARGET dropin_program)
         list(APPEND _pkg_common -DDROPIN_PROGRAM=$<TARGET_FILE:dropin_program>)
+    endif()
+    if(TARGET blasius_gpu)
+        list(APPEND _pkg_common -DGPU=ON)
     endif()
     set(_pkg_script ${CMAKE_CURRENT_SOURCE_DIR}/package_check.cmake)
 

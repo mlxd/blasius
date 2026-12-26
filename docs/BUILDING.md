@@ -118,6 +118,7 @@ The options work the same way when BLASius is [built inside your project](CONSUM
 | `BLASIUS_INSTALL` | `ON`, also in a subproject | Register BLASius's `install()` rules, in [two components](CONSUMING.md#install-a-project-that-builds-blasius) |
 | `BLASIUS_COMMAND` | `ON` | Build and install the `blasius` command: [`blasius info`](CONFIGURATION.md#what-a-machine-gets-blasius-info) and [`blasius bench`](PROVIDERS.md#23-ranking-this-machines-providers-blasius-bench) |
 | `BLASIUS_BENCH_ON_INSTALL` | `OFF` | Run `blasius bench --write` at the end of `cmake --install`, which writes `<prefix>/etc/blasius/blasius.toml`, or the file in `BLASIUS_CONFIG_DIR`. Skipped with a Warning when cross-compiling or when `DESTDIR` is set; ignored in a wheel build. `BLASIUS_BENCH_INSTALL_ARGS` (a CMake list, e.g. `--budget;20`) adds arguments |
+| `BLASIUS_GPU` | `OFF` (`ON` in the presets, but `lapack` and `wheels`) | Build and install `libblasius_gpu`, the experimental [GPU library](GPU.md) for NVIDIA cuBLAS. It needs no CUDA toolkit. Linux only |
 | `BLASIUS_CHECK_NAMES` | `ON` | Check shared libraries that link `BLASius::blasius` for [standard names nothing serves](CONSUMING.md#the-check-for-missing-libraries) |
 | `BLASIUS_TESTS` | `OFF` (`ON` in the presets, but `lapack` and `wheels`) | Build the tests and register them with CTest. Downloads Catch2 |
 | `BLASIUS_EXAMPLES` | `OFF` (`ON` in the presets, but `wheels`) | Build [the examples](../examples/README.md). Those that need nothing else run under CTest, label `example` |
@@ -136,6 +137,7 @@ The options work the same way when BLASius is [built inside your project](CONSUM
 | `BLASius::override` | shared | The standard names as weak forwarders. Exists for a shared `libblasius` |
 | `BLASius::fortran`, `BLASius::fortran64` | static | The plain Fortran names (`dgemm_`), with 32-bit or 64-bit integers ([Calling from Fortran](API_FORTRAN.md#calling-from-fortran)) |
 | `BLASius::static_<preset>_<width>` | interface | The registration object for a statically linked provider, e.g. `BLASius::static_openblas_lp64` ([STATIC_LINKING.md](STATIC_LINKING.md)). Not on macOS |
+| `BLASius::gpu` | shared | The [GPU library](GPU.md), `libblasius_gpu.so.0.N`, with `BLASIUS_GPU=ON` |
 
 `libblasius` exports only names that start with `blasius_`.
 

@@ -215,6 +215,14 @@ option(BLASIUS_INSTALL "Register BLASius's install() rules (components BLASius_R
 include(cmake/BlasiusPreloadSources.cmake)
 blasius_preload_sources_option()
 
+# libblasius_gpu, the experimental GPU Surface (ADR 0019): a library of its own that calls cuBLAS,
+# opened at run time. CUDA has no macOS version, and nothing here is tested on Windows.
+option(BLASIUS_GPU "Build libblasius_gpu, the experimental GPU library for NVIDIA cuBLAS (Linux only)" OFF)
+if(BLASIUS_GPU AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    message(WARNING "BLASIUS_GPU is ignored: libblasius_gpu is for Linux only")
+    set(BLASIUS_GPU OFF)
+endif()
+
 # The Python extension module, for the `blasius` wheel (pyproject.toml sets it,
 # with BLASIUS_WHEEL_LAYOUT). Needs Python >= 3.12 and nanobind.
 option(BLASIUS_PYTHON "Build the blasius Python extension module (nanobind)" OFF)
@@ -420,6 +428,11 @@ add_subdirectory(src/compat)
 ## Prebuilt registration objects for static link (ADR 0003): BLASius::static_<preset>_<width>
 add_subdirectory(src/registration)
 
+## The GPU library
+if(BLASIUS_GPU)
+    add_subdirectory(src/gpu)
+endif()
+
 ## The `blasius` command: `info` reports providers and settings, `bench` ranks the providers (ADR 0007)
 option(BLASIUS_COMMAND "Build and install the blasius command" ON)
 if(BLASIUS_COMMAND)
@@ -527,6 +540,7 @@ install(DIRECTORY include/blasius/abi/
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/blasius/abi
         COMPONENT BLASius_Development
         FILES_MATCHING PATTERN "*.hpp"
+        PATTERN "gpu.hpp" EXCLUDE # installed with libblasius_gpu (src/gpu)
 )
 endif()
 

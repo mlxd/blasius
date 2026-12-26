@@ -208,7 +208,8 @@ The CBLAS Adapter checks only what it must to translate a call:
 
 **What is not there**
 
-- GPU providers: there is only a design, in [GPU_SPARSE.md](GPU_SPARSE.md).
+- CBLAS and LAPACKE calls never run on a GPU. The separate, experimental
+  [GPU library](GPU.md) serves three routines on NVIDIA GPUs. AMD and Intel GPUs are not supported yet.
 - `cblas_xerbla` is not exported, because it takes a variable number of arguments.
 - Sparse providers other than the built-in reference, oneMKL and AOCL-Sparse. Both vendor ones are
   experimental and opt-in, and AOCL-Sparse with 64-bit integers has been tested only through a

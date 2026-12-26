@@ -503,7 +503,7 @@ an edit, run the generator and commit its output too:
 
 BLASius's own C API (`blasius_config.h`, `blasius_runtime.h`, `blasius_status.h`,
 `blasius_width.h`, `blasius_types.h`, `blasius_sparse.h`, `blasius_provider_spec.h`,
-`blasius_lapack_info.h`) is generated from C++ (ADR 0005). The C++ is
+`blasius_lapack_info.h`, `blasius_gpu.h`) is generated from C++ (ADR 0005). The C++ is
 the definition; the C headers are the interop surface and say "generated, do not edit".
 `blasius.h`, `blasius_int.h` (the `BLASIUS_INT64` switch), `blasius_export.h` and the raw
 CBLAS/LAPACKE tables stay hand-written or keep their own generators.
@@ -1182,6 +1182,16 @@ cmake --preset default \
 - The Python tests also need `pip install scipy-openblas32 scipy-openblas64` in the tooling venv.
 - arpack-ng, for the `slow` tests: `-DBLASIUS_TEST_ARPACK=<archive>` ([Fortran entry points](#fortran-entry-points)).
 - FlexiBLAS: see [Coexistence tests](#coexistence-tests).
+
+The [GPU library](internals/gpu.md#tests)'s tests on a real GPU need cuBLAS libraries, and name them as a
+list. Two versions also check that they share a process. `BLASIUS_EXPECT_PROVIDER=cublas` turns their skips
+into failures:
+
+```sh
+cmake --preset default \
+    "-DBLASIUS_TEST_CUBLAS=<nvidia-cublas-cu12 wheel>/nvidia/cublas/lib/libcublas.so.12;<cuda>/lib64/libcublas.so.13" \
+    -DBLASIUS_TEST_CUDA_INCLUDE=<cuda>/include
+```
 
 A test that a platform or a build cannot have is not registered there: the tests of the `armpl` word
 exist on Arm only, and the test of `BLASIUS_AUTO_ORDER` in builds that set it, as the clang presets do.

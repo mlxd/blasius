@@ -23,6 +23,7 @@ as Provider, Slot and Swap, are in the [glossary](../GLOSSARY.md).
 | [API_PYTHON.md](API_PYTHON.md) | The `blasius` Python package |
 | [API_FORTRAN.md](API_FORTRAN.md) | The Fortran names and modules |
 | [SPARSE.md](SPARSE.md) | The sparse operations, in C and C++ |
+| [GPU.md](GPU.md) | The opt-in GPU library for NVIDIA cuBLAS, in C |
 
 ## Follow a guide
 
@@ -40,7 +41,7 @@ as Provider, Slot and Swap, are in the [glossary](../GLOSSARY.md).
 | Page | Contents |
 |----------|----------|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | What BLASius exports, how a call reaches a provider, the generated API surface, the run-time components |
-| [GPU_SPARSE.md](GPU_SPARSE.md) | Why sparse (implemented) and GPU (a design only) need surfaces apart from the dense dispatch |
+| [GPU_SPARSE.md](GPU_SPARSE.md) | Why sparse and GPU routines need interfaces apart from the dense dispatch |
 | [adr/](adr.md) | Architecture decision records: each hard-to-reverse decision, its reasons and the options rejected |
 | [findings/](findings.md) | The experiments and studies behind the design: method, results, conclusion and limits |
 | [ROADMAP.md](ROADMAP.md) | Planned work outside the current release |

@@ -83,6 +83,15 @@ hand-written; the C API headers with BLASius's own types and functions are gener
 :project: blasius
 ```
 
+## GPU library
+
+`<blasius/blasius_gpu.h>` declares the functions of `libblasius_gpu`, a library of its own that is
+built only with `BLASIUS_GPU` ([GPU.md](../GPU.md)).
+
+```{doxygenfile} blasius_gpu.h
+:project: blasius
+```
+
 ## Export macro
 
 `<blasius/blasius_export.h>`

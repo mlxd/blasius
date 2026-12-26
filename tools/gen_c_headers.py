@@ -70,7 +70,7 @@ ROOT = Path(__file__).resolve().parent.parent
 INC = ROOT / "include" / "blasius"
 ABI = INC / "abi"
 # The headers, in a fixed order: abi/<x>.hpp gives blasius_<x>.h.
-HEADERS = ("config", "lapack_info", "provider_spec", "runtime", "sparse", "status", "types", "width")
+HEADERS = ("config", "gpu", "lapack_info", "provider_spec", "runtime", "sparse", "status", "types", "width")
 
 BUILTINS = {
     "VOID": "void",

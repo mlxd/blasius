@@ -39,6 +39,7 @@
 #define BLASIUS_INT64 long long
 
 #include "blasius/abi/config.hpp"
+#include "blasius/abi/gpu.hpp"
 #include "blasius/abi/lapack_info.hpp"
 #include "blasius/abi/provider_spec.hpp"
 #include "blasius/abi/runtime.hpp"
@@ -53,7 +54,7 @@ namespace meta = std::meta;
 using meta::info;
 
 /** @brief The headers, in a fixed order: abi/<x>.hpp gives blasius_<x>.h. */
-constexpr std::string_view headers[] = {"config", "lapack_info", "provider_spec", "runtime", "sparse", "status", "types", "width"};
+constexpr std::string_view headers[] = {"config", "gpu", "lapack_info", "provider_spec", "runtime", "sparse", "status", "types", "width"};
 
 /** @brief One declaration of a header, as compile time renders it; the doc comment comes later. */
 struct decl_rec {

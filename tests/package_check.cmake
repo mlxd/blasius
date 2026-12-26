@@ -33,6 +33,7 @@
 #   -DTEST_PROVIDER=<fixture provider library>  (mode shared)
 #   -DDROPIN_PROGRAM=<a program linked with a libblas.so.3 that is not BLASius's>  (mode shared,
 #       where the build has the drop-in libraries)
+#   -DGPU=ON  (mode shared: the main build has BLASIUS_GPU, so its install has libblasius_gpu)
 #   -DLAPACK_SRC=<Reference-LAPACK source tree: a nested build with the Adapters downloads nothing>
 #   -DCC=<C compiler>  -DTHREADS_LIB=<CMAKE_THREAD_LIBS_INIT of the main build>
 #       (mode shared: the consumer linked without -pthread)
@@ -203,7 +204,24 @@ if(MODE STREQUAL "shared")
     # table) are installed; no internal C++ header is.
     file(GLOB_RECURSE cxx_headers RELATIVE ${prefix}/include ${prefix}/include/*.hpp)
     list(SORT cxx_headers)
+    # libblasius_gpu is opt-in: its library and both headers are there with BLASIUS_GPU, and else nothing is.
     set(_abi "c_enumerator;config;lapack_info;provider_spec;runtime;sparse;status;types;width")
+    file(GLOB gpu_files RELATIVE ${prefix} ${prefix}/lib/*gpu* ${prefix}/include/blasius/*gpu*)
+    if(GPU AND NOT NESTED_ADAPTER) # a nested tree has the option's default, OFF
+        list(INSERT _abi 2 gpu)
+        string(REPLACE "libblasius" "libblasius_gpu" _gpu_full ${EXPECT_FULL})
+        string(REPLACE "libblasius" "libblasius_gpu" _gpu_soname ${EXPECT_SONAME})
+        set(_gpu_want include/blasius/blasius_gpu.h lib/libblasius_gpu${SO_SUFFIX} lib/${_gpu_soname} lib/${_gpu_full})
+        so_soname(${prefix}/lib/${_gpu_full} soname)
+        if(NOT soname STREQUAL _gpu_soname)
+            message(FATAL_ERROR "wrong SONAME: ${soname}, expected ${_gpu_soname}")
+        endif()
+    else()
+        set(_gpu_want "")
+    endif()
+    if(NOT gpu_files STREQUAL _gpu_want)
+        message(FATAL_ERROR "the installed GPU library must be '${_gpu_want}', got '${gpu_files}'")
+    endif()
     list(TRANSFORM _abi PREPEND "blasius/abi/")
     list(TRANSFORM _abi APPEND ".hpp")
     list(APPEND _abi blasius/blasius.hpp blasius/blasius_expected.hpp)
@@ -259,6 +277,12 @@ if(MODE STREQUAL "shared")
     # Out-of-tree consumer.
     build_consumer(${prefix} ${WORK_DIR}/consumer 0.1 exe)
     run(${WORK_DIR}/consumer/consumer)
+    # BLASius::gpu, and only where it was installed.
+    if(GPU AND NOT NESTED_ADAPTER)
+        run(${WORK_DIR}/consumer/consumer_gpu)
+    elseif(EXISTS ${WORK_DIR}/consumer/consumer_gpu)
+        message(FATAL_ERROR "the package has a BLASius::gpu that was not built")
+    endif()
     # The default header binds source-level cblas_ddot to the prefixed symbol:
     # the object references no unprefixed name, and the call dispatches.
     so_undefined(${WORK_DIR}/consumer/consumer_dot undefined)
@@ -325,6 +349,11 @@ elseif(MODE STREQUAL "none")
     file(GLOB baseline_files LIST_DIRECTORIES FALSE ${prefix}/lib/blasius/*)
     if(baseline_files)
         message(FATAL_ERROR "a none build must not install baseline files: ${baseline_files}")
+    endif()
+    # This tree has every option's default, so no part of the GPU library.
+    file(GLOB_RECURSE gpu_files ${prefix}/*gpu*)
+    if(gpu_files)
+        message(FATAL_ERROR "the GPU library is opt-in, but a default build installs ${gpu_files}")
     endif()
     build_consumer(${prefix} ${WORK_DIR}/consumer 0.1 exe)
     # With a system BLAS on the machine and nothing configured: no probing, an
