@@ -265,6 +265,9 @@ add_subdirectory(python)
 # The optional packages behind blasius.dropin (python/addons), each with the package it serves.
 add_subdirectory(addons/jax)
 
+# The programs of the tutorials.
+add_subdirectory(tutorials/python)
+
 # macOS: static registration is refused, with a message.
 if(APPLE AND BLASIUS_SHARED)
     add_subdirectory(static_reg)

@@ -90,6 +90,7 @@ Read the documentation online at [blasius.readthedocs.io](https://blasius.readth
 
 The [usage guide](docs/USAGE.md) picks up from here, and takes you from this first call to CMake, 64-bit integers and choosing a provider (our word for the library behind BLASius). From there:
 
+* **Learning by doing:** our [tutorials and demos](docs/tutorials/index.md) solve a whole problem, from the first import to choosing your library.
 * **Putting it to work:** [using BLASius in your build](docs/CONSUMING.md), [configuring it](docs/CONFIGURATION.md), and [adopting it in a package](docs/ADOPTING.md) that already calls a BLAS.
 * **Leaving programs as they are:** [NumPy and SciPy](docs/DROP_IN.md), or [Octave, Julia and others](docs/DROP_IN_SYSTEM.md) that use the system's BLAS.
 * **From your language:** [C](docs/API_C.md), [C++](docs/API_CXX.md), [Python](docs/API_PYTHON.md) and [Fortran](docs/API_FORTRAN.md), plus a small [sparse API](docs/SPARSE.md).
