@@ -48,3 +48,15 @@ def run(cmd, status: int = 0, **kw) -> subprocess.CompletedProcess:
     p = subprocess.run([str(c) for c in cmd], text=True, errors="replace", capture_output=True, **kw)
     assert p.returncode == status, f"{' '.join(str(c) for c in cmd)}: {p.returncode}\n{p.stdout}{p.stderr}"
     return p
+
+
+def check_program(program, env, second) -> None:
+    """The program's table, and the library it names: with nothing set, with another one in the
+    environment, and with one that isn't there."""
+    spec, library = second
+    baseline = f"BLASius used libblasius_openblas_lp64{library.suffix}\n"
+    assert run([program], env=env).stdout == table() + baseline
+    assert run([program], env=env | {"BLASIUS_DENSE_PROVIDER": spec}).stdout == table() + f"BLASius used {library.name}\n"
+    missing = run([program], env=env | {"BLASIUS_DENSE_PROVIDER": "/nowhere/libnone.so"})
+    assert "/nowhere/libnone.so" in missing.stderr and "could not be used" in missing.stderr, missing.stderr
+    assert missing.stdout == table() + baseline

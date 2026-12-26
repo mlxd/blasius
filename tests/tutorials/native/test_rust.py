@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""examples/tutorials/rust: one program, linked to an installed BLASius and to the wheel's.
+"""docs/tutorials/rust.md, and its program: examples/tutorials/rust, linked to an installed BLASius and
+to the wheel's.
 
 The crates come from crates.io, at the versions in Cargo.lock; cargo keeps them, so later runs need
 no network. Nothing is written beside the sources.
@@ -8,9 +9,11 @@ no network. Nothing is written beside the sources.
 import json
 import re
 import subprocess
+from pathlib import Path
 
 import pytest
-from programs import ROOT, run, table
+from page import check_page, commands
+from programs import ROOT, check_program, run
 
 SOURCE = ROOT / "examples" / "tutorials" / "rust"
 PERMISSIVE = {"MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0"}
@@ -31,15 +34,11 @@ def build(cargo, env, *features):
 
 
 def check(work, env, library_dir, second):
-    """The program's numbers, and the library it says did the work, before and after a change from outside."""
+    """The program's output, and that it runs on the BLASius in `library_dir`."""
     program = work / "target" / "debug" / "gaussian-process"
-    out = run([program], env=env).stdout
-    assert table() in out, out
-    assert out.splitlines()[-1].endswith("libblasius_openblas_lp64" + second[1].suffix), out
-    assert str(library_dir.resolve()) in out.splitlines()[-1], out
-    other = run([program], env=env | {"BLASIUS_DENSE_PROVIDER": second[0]}).stdout
-    assert table() in other, other
-    assert other.splitlines()[-1].endswith(str(second[1])), other
+    check_program(program, env, second)
+    log = run([program], env=env | {"BLASIUS_LOG": "info"}).stderr
+    assert f"opened provider '{library_dir.resolve()}/blasius/libblasius_openblas_lp64" in log, log
 
 
 def test_installed_blasius_without_python(cargo, work, prefix, no_python, second):
@@ -48,6 +47,35 @@ def test_installed_blasius_without_python(cargo, work, prefix, no_python, second
     build(cargo, env)
     check(work, env, prefix / "lib", second)
     assert not record.exists(), record.read_text()
+
+
+def test_named_folder_without_python(cargo, work, unpacked, no_python, second):
+    """BLASIUS_LIB_DIR needs no pkg-config either."""
+    env, record = no_python
+    env = env | {"BLASIUS_LIB_DIR": str(unpacked / "lib"), "PKG_CONFIG": "/nowhere/pkg-config"}
+    build(cargo, env)
+    check(work, env, unpacked / "lib", second)
+    assert not record.exists(), record.read_text()
+
+    p = cargo("build", env | {"BLASIUS_LIB_DIR": "/nowhere"})
+    assert p.returncode != 0 and "BLASIUS_LIB_DIR named the folder `/nowhere`" in p.stderr, p.stderr
+
+
+def test_page(request, work, wheel, scipy_openblas, env, tmp_path):
+    """The whole page, with the wheel and then with the same wheel unpacked."""
+    packages = tmp_path / "packages"
+    packages.mkdir()
+    (packages / "scipy_openblas32").symlink_to(scipy_openblas)
+    python = ["env", f"PYTHONPATH={packages}", wheel["python"]]
+    bin_dir = commands(tmp_path / "bin", {"python": python, "python3": python,
+                                          "cargo": [request.config.getoption("--cargo"), "--quiet"]})
+    # Beside the reader's files: the crates' tested versions, and the wheel, as if downloaded.
+    folder = tmp_path / "gaussian-process"
+    folder.mkdir()
+    (folder / "Cargo.lock").write_bytes((SOURCE / "Cargo.lock").read_bytes())
+    (folder / Path(wheel["wheel"]).name).symlink_to(wheel["wheel"])
+    out = check_page("rust", tmp_path, env | {"CARGO_TARGET_DIR": str(work / "target"), "CARGO_BUILD_JOBS": "2"}, bin_dir)
+    assert out.count("BLASius used libblasius_openblas_lp64") == 2, out
 
 
 def test_unpacked_wheel_without_python(cargo, work, unpacked, no_python, second):

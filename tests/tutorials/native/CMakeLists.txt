@@ -1,10 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# The C and Rust tutorial programs (examples/tutorials), each built against an installed BLASius as a user builds it, run, and checked against a solution that uses no
-# BLAS (label tutorials):
+# The C, C++, Fortran and Rust tutorials: each program (examples/tutorials) is built against an
+# installed BLASius as a user builds it, run, and checked against a solution that uses no BLAS. Then
+# the commands of its page (docs/tutorials) run in order, and print what the page shows (label tutorials):
 #
-#   tutorials.c        the C program, with CMake and with pkg-config
-#   tutorials.rust     the Rust program, on an installed BLASius and on the wheel
+#   tutorials.c                   the C program, with CMake and with pkg-config
+#   tutorials.cpp                 the C++ program, which also changes library while it runs
+#   tutorials.fortran.<compiler>  the Fortran program, with flang and with gfortran
+#   tutorials.rust                the Rust program, on an installed BLASius and on the wheel
+#
+# A Fortran compiler that is missing, or a tooling venv without scipy-openblas32, reports Skipped.
 #
 # tutorials.rust is opt-in, -DBLASIUS_TEST_RUST=ON: it needs cargo, and the network for the crates of
 # the first run. It takes the wheel of the `python` tests, so it needs their tooling venv too, and has
@@ -24,14 +29,26 @@ if(CMAKE_CROSSCOMPILING OR NOT UNIX OR NOT BLASIUS_SHARED OR NOT BLASIUS_BASELIN
     return()
 endif()
 
-function(_blasius_add_tutorial_test name)
-    blasius_add_pytest(tutorials.${name} ${CMAKE_CURRENT_SOURCE_DIR}/test_${name}.py
+function(_blasius_add_tutorial_test name file)
+    blasius_add_pytest(tutorials.${name} ${CMAKE_CURRENT_SOURCE_DIR}/test_${file}.py
         --main-build ${PROJECT_BINARY_DIR} --baseline $<TARGET_FILE_DIR:blasius>/blasius
-        --work ${CMAKE_CURRENT_BINARY_DIR}/work-${name} --cc ${CMAKE_C_COMPILER} ${ARGN})
-    set_tests_properties(tutorials.${name} PROPERTIES LABELS "tutorials;package" TIMEOUT 1200)
+        --work ${CMAKE_CURRENT_BINARY_DIR}/work-${name} --cc ${CMAKE_C_COMPILER} --cxx ${CMAKE_CXX_COMPILER} ${ARGN})
+    set_tests_properties(tutorials.${name} PROPERTIES LABELS "tutorials;package"
+                         SKIP_REGULAR_EXPRESSION "BLASIUS_SKIP" TIMEOUT 1200)
 endfunction()
 
-_blasius_add_tutorial_test(c)
+_blasius_add_tutorial_test(c c)
+_blasius_add_tutorial_test(cpp cpp)
+
+if(BLASIUS_HAVE_FORTRAN_NAMES)
+    set(_compilers gfortran)
+    if(NOT APPLE) # pip has no Flang for macOS on Intel
+        list(PREPEND _compilers flang)
+    endif()
+    foreach(_compiler IN LISTS _compilers)
+        _blasius_add_tutorial_test(fortran.${_compiler} fortran --fc ${_compiler})
+    endforeach()
+endif()
 
 if(BLASIUS_TEST_RUST)
     find_program(BLASIUS_CARGO cargo DOC "cargo, for the test of the Rust tutorial")
@@ -39,7 +56,7 @@ if(BLASIUS_TEST_RUST)
         message(FATAL_ERROR "BLASIUS_TEST_RUST: no cargo on PATH. Install Rust, name cargo with "
                             "-DBLASIUS_CARGO=<path>, or turn the option off")
     endif()
-    _blasius_add_tutorial_test(rust --cargo ${BLASIUS_CARGO}
+    _blasius_add_tutorial_test(rust rust --cargo ${BLASIUS_CARGO}
         --wheel-state ${PROJECT_BINARY_DIR}/tests/python/work/abi3.json)
     set_tests_properties(tutorials.rust PROPERTIES FIXTURES_REQUIRED blasius_wheel)
 else()

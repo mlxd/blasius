@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Options and fixtures of the tests of the C and Rust tutorial programs.
+"""Options and fixtures of the tests of the C, C++, Fortran and Rust tutorials.
 
 The second provider is a copy of the Shipped baseline under another path, so no test needs a library
 that a machine may lack.
 """
 
+import importlib.util
 import json
 import os
 import shutil
@@ -12,6 +13,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from page import commands, python_for_installed
 from programs import run
 
 SUFFIX = ".dylib" if sys.platform == "darwin" else ".so"
@@ -23,6 +25,8 @@ def pytest_addoption(parser):
     group.addoption("--baseline", type=Path, required=True, help="the directory of the Shipped baseline's libraries")
     group.addoption("--work", type=Path, required=True, help="scratch directory; kept for cargo's crates, emptied for the rest")
     group.addoption("--cc", default="cc", help="C compiler")
+    group.addoption("--cxx", default="c++", help="C++ compiler")
+    group.addoption("--fc", default="flang", help="Fortran compiler")
     group.addoption("--cargo", default="cargo", help="cargo, for the Rust program")
     group.addoption("--wheel-state", type=Path, help="the python.wheel_build state file (abi3.json)")
 
@@ -57,6 +61,26 @@ def second(request, work) -> tuple[str, Path]:
     library = work / f"second{SUFFIX}"
     shutil.copy2(request.config.getoption("--baseline") / f"libblasius_openblas_lp64{SUFFIX}", library)
     return f"{library},prefix=blasius_lp64_", library
+
+
+@pytest.fixture(scope="session")
+def scipy_openblas() -> Path:
+    """The package that the pages install as a second library, from the tooling venv."""
+    spec = importlib.util.find_spec("scipy_openblas32")
+    if spec is None:
+        pytest.skip(f"BLASIUS_SKIP: {sys.prefix} has no scipy-openblas32; pip install it there")
+    return Path(spec.origin).parent
+
+
+@pytest.fixture
+def reader(request, tmp_path, prefix, scipy_openblas) -> tuple[Path, Path]:
+    """An empty folder to follow a page in, and one with its commands, on an installed BLASius."""
+    get = request.config.getoption
+    folder = tmp_path / "reader"
+    folder.mkdir()
+    return folder, commands(tmp_path / "bin", {
+        "python": python_for_installed(tmp_path / "python", prefix),
+        "cc": [get("--cc")], "c++": [get("--cxx")], "flang": [get("--fc")]})
 
 
 @pytest.fixture(scope="session")

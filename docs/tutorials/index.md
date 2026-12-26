@@ -55,4 +55,8 @@ underneath. We show how with [Octave, Julia and others](../DROP_IN_SYSTEM.md).
 :hidden:
 
 numpy-scipy
+c
+cpp
+fortran
+rust
 ```
