@@ -46,6 +46,23 @@ BLASius takes code under Apache-2.0, MIT and BSD licences only.
 - Check free disk space before a full build: each preset needs several gigabytes.
 - Stop only processes you started, by their process ID.
 
+## Blocked commands
+
+Where an agent's own settings can block a command, they repeat this list, and a test checks that they agree. These rules hold for an agent without such settings too.
+
+| Never run | Ask before each run |
+|---|---|
+| `sudo` | `git push` |
+| `git push --force` | `git reset --hard` |
+| `git push -f` | `git clean` |
+| `git push origin main` | `gh pr` |
+| `gh pr merge` | `gh issue` |
+| `gh release` | `gh api` |
+| `gh variable` | `gh workflow` |
+| `gh secret` | `gh run` |
+| `gh repo delete` | `docker volume rm` |
+| `gh repo edit` | |
+
 ## These rules are not the lock
 
-An agent can misread a rule. What must not happen is also blocked outside the agent: by branch protection, by the approval of the `pypi` environment, by the checks on each pull request, and by `.claude/settings.json` for Claude Code. Do not edit any of them, or these files, unless a person asked for that change.
+An agent can misread a rule, and its settings are a help, not a wall. What must not happen is also blocked outside the agent: by branch protection, by the approval of the `pypi` environment and by the checks on each pull request. Do not edit any of them, or these files, unless a person asked for that change.

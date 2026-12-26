@@ -118,7 +118,7 @@ Pins live in `tools/ci/requirements-dev.txt`: `clang-format`, `clang-tidy` and
 `reuse` for lint, `libclang` for the C header generator, `pytest` for the Python
 tests, the wheel and sdist tooling, and the documentation toolchain.
 
-`cmake --workflow --preset lint` runs nine CTest tests (label `lint`):
+`cmake --workflow --preset lint` runs these CTest tests (label `lint`):
 
 - `lint.format`: a hard gate. `tools/ci/run_clang_format.py` checks that the
   venv clang-format is the pinned version, then runs it with
@@ -158,6 +158,8 @@ tests, the wheel and sdist tooling, and the documentation toolchain.
 - `lint.private-refs`: a hard gate. `tools/ci/check_private_refs.py`: no
   tracked file cites a bare issue number; it states the fact or the reason itself.
 - `lint.private-refs-matcher`: unit tests of that script's match rules.
+- `lint.agent-files`: every coding agent's settings block the commands that `agents/safety.md`
+  lists, and `CLAUDE.md` and `GEMINI.md` only point to `AGENTS.md`.
 
 A build with `-DBLASIUS_REGENERATE=ON` adds two for the provider presets, `presets.regen.determinism` and
 `presets.regen.fixtures`. The other presets leave out every `lint` test.
