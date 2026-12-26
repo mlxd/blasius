@@ -54,6 +54,10 @@ library when you start it. The C++ one even changes library while it's running.
 
 **If you're working in Julia**, there's [a short demo](julia.md) that uses the switch Julia already has.
 
+**If you're wondering whether to mix libraries**, one for each kind of work, we've got
+[a demo that measures it](library-per-step.md). It didn't pay off for us, and it shows you how to find out
+whether it does for you.
+
 **If it's somebody else's program**, and it uses your system's BLAS, you can still choose what runs
 underneath. We show how with [Octave, Julia and others](../DROP_IN_SYSTEM.md).
 
@@ -68,4 +72,5 @@ cpp
 fortran
 rust
 julia
+library-per-step
 ```

@@ -1,7 +1,8 @@
-# Tutorial programs: C, C++, Fortran and Rust
+# Tutorial and demo programs: C, C++, Fortran and Rust
 
-Each program here solves the same problem, Gaussian process regression: a smooth curve with error
-bars through 400 noisy points. So you can read them side by side.
+The tutorial programs all solve the same problem, Gaussian process regression: a smooth curve with error
+bars through 400 noisy points. So you can read them side by side. The demo at the end has a problem of its
+own.
 
 ## C
 
@@ -84,4 +85,22 @@ through it step by step.
 ```{literalinclude} ../../examples/tutorials/rust/Cargo.lock
 :language: toml
 :lines: 1-12
+```
+
+## A library for each step
+
+This one finds the few patterns behind a large table of measurements. It times
+each of its steps on every library it can find, and then the whole job with a change of library in between.
+[A library for each step](../tutorials/library-per-step.md) shows how that went, and how to try it yourself.
+
+### `fastest_per_step.c`
+
+```{literalinclude} ../../examples/demos/fastest_per_step.c
+:language: c
+```
+
+### `CMakeLists.txt`
+
+```{literalinclude} ../../examples/demos/CMakeLists.txt
+:language: cmake
 ```

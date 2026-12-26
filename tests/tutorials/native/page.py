@@ -40,7 +40,8 @@ def steps(page: str) -> list[tuple[list[str], str]]:
         if language == "{literalinclude}":
             source = (ROOT / "docs" / "tutorials" / argument).resolve()
             if argument not in seen:  # later ones show a part of it again
-                target = source.relative_to(ROOT / "examples" / "tutorials").as_posix().split("/", 1)[1]
+                folder, *inside = source.relative_to(ROOT / "examples").parts  # tutorials/<language>/, or demos/
+                target = "/".join(inside[1:] if folder == "tutorials" else inside)
                 files.append(f"cp {shlex.quote(str(source))} {shlex.quote(target)}")
             seen.add(argument)
         elif language == "sh":
@@ -55,8 +56,9 @@ def steps(page: str) -> list[tuple[list[str], str]]:
     return out
 
 
-def check_page(page: str, cwd: Path, env: dict[str, str], bin_dir: Path) -> str:
-    """Run the page in `cwd`. Returns everything that it printed."""
+def check_page(page: str, cwd: Path, env: dict[str, str], bin_dir: Path, times: bool = False) -> str:
+    """Run the page in `cwd`. Returns everything that it printed. With `times`, the page shows times, which differ from
+    run to run, and only the first word of each line has to be there."""
     mac = sys.platform == "darwin"
     todo = [step for step in steps(page) if mac or not any(FOR_MACS in line for line in step[0])]
     assert any(shown for _, shown in todo)
@@ -69,6 +71,10 @@ def check_page(page: str, cwd: Path, env: dict[str, str], bin_dir: Path) -> str:
     printed = p.stdout.split(mark + "\n")
     assert len(printed) == len(todo) + 1
     for (lines, shown), output in zip(todo, printed):
+        if times:
+            rows = [[line.split()[0] for line in text.splitlines() if re.match("[a-z]", line)] for text in (shown, output)]
+            assert set(rows[0]) <= set(rows[1]), f"{lines}\nprinted\n{output}\nand the page shows\n{shown}"
+            continue
         if mac:
             shown = shown.replace(".so\n", ".dylib\n")
         assert output.endswith(shown), f"{lines}\nprinted\n{output}\nand the page shows\n{shown}"

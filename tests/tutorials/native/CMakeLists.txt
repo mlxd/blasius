@@ -7,6 +7,7 @@
 #   tutorials.c                   the C program, with CMake and with pkg-config
 #   tutorials.cpp                 the C++ program, which also changes library while it runs
 #   tutorials.fortran.<compiler>  the Fortran program, with flang and with gfortran
+#   tutorials.demos               the demo in examples/demos, which takes times, so it runs alone
 #   tutorials.rust                the Rust program, on an installed BLASius and on the wheel
 #
 # A Fortran compiler that is missing, or a tooling venv without scipy-openblas32, reports Skipped.
@@ -39,6 +40,8 @@ endfunction()
 
 _blasius_add_tutorial_test(c c)
 _blasius_add_tutorial_test(cpp cpp)
+_blasius_add_tutorial_test(demos demos)
+set_tests_properties(tutorials.demos PROPERTIES RUN_SERIAL TRUE)
 
 if(BLASIUS_HAVE_FORTRAN_NAMES)
     set(_compilers gfortran)

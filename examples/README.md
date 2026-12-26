@@ -29,6 +29,7 @@ another Python in `PYTHON_BIN`.
 | [bench/](bench/) | One kernel, three binding modes, every provider: see [Benchmarks](#benchmarks) |
 | [python/blas_paths.py](python/blas_paths.py) | Finds the BLAS libraries on the machine (wheel-bundled, pip-installed oneMKL, system) and reports each one's symbol mangling |
 | [tutorials/](tutorials/) | One workload, Gaussian process regression, in C, C++, Fortran, Rust, Julia and Python; the [tutorials](../docs/tutorials/index.md) go through it |
+| [demos/](demos/) | One job timed on every library, and with the fastest library for each step, in C; [its page](../docs/tutorials/library-per-step.md) says how that went |
 | [run_examples.sh](run_examples.sh) | Builds everything and runs each example under every provider path |
 
 The script writes `.venv/`, `build/`, `install/` and `build-external/` here; git ignores them.
