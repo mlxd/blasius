@@ -89,7 +89,11 @@ add_test(NAME lint.private-refs
 add_test(NAME lint.private-refs-matcher
     COMMAND "${BLASIUS_VENV}/bin/python" ${BLASIUS_PYTEST_ARGS}
             "${PROJECT_SOURCE_DIR}/tools/ci/test_check_private_refs.py")
+# Every coding agent gets the same rules (agents/safety.md).
+add_test(NAME lint.agent-files
+    COMMAND "${BLASIUS_VENV}/bin/python" ${BLASIUS_PYTEST_ARGS}
+            "${PROJECT_SOURCE_DIR}/tools/ci/test_agent_files.py")
 
 set_tests_properties(lint.clang-tidy lint.clang-tidy-runner lint.clang-tidy-config lint.format lint.codegen lint.codegen-untouched lint.reuse
-                     lint.private-refs lint.private-refs-matcher
+                     lint.private-refs lint.private-refs-matcher lint.agent-files
                      PROPERTIES LABELS lint)

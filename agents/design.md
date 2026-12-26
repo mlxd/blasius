@@ -15,6 +15,7 @@ What a reviewer checks first. The reasons are in the linked records.
 - Write definitions in C++ and generate the C headers from them.
 - Use the language before the preprocessor: templates, `constexpr`, `enum class`, `using`. A macro needs a reason that C++ cannot meet, such as composing an `extern "C"` name.
 - The code must build as C++20.
+- Follow clang-tidy: change the code, not the check. A `NOLINT` needs a person's yes ([DEVELOPMENT.md](../docs/DEVELOPMENT.md#clang-tidy)).
 
 **Simple first**
 

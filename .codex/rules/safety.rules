@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# The blocked commands of agents/safety.md, for Codex. Change the list there first:
+# tools/ci/test_agent_files.py checks that every agent's file has the same one.
+prefix_rule(pattern = ["sudo"], decision = "forbidden", justification = "Install into .venv or a container instead.")
+prefix_rule(pattern = ["git", "push", ["--force", "-f"]], decision = "forbidden", justification = "Published history stays. Push a new branch.")
+prefix_rule(pattern = ["git", "push", "origin", "main"], decision = "forbidden", justification = "main changes through pull requests that a person merges.")
+prefix_rule(pattern = ["gh", "pr", "merge"], decision = "forbidden", justification = "A person merges.")
+prefix_rule(pattern = ["gh", ["release", "variable", "secret"]], decision = "forbidden", justification = "Releases and settings are a person's to change.")
+prefix_rule(pattern = ["gh", "repo", ["delete", "edit"]], decision = "forbidden", justification = "Repository settings are a person's to change.")
+
+prefix_rule(pattern = ["git", "push"], decision = "prompt", justification = "Each push needs its own yes.")
+prefix_rule(pattern = ["git", "reset", "--hard"], decision = "prompt", justification = "It may delete work that is not yours.")
+prefix_rule(pattern = ["git", "clean"], decision = "prompt", justification = "It may delete work that is not yours.")
+prefix_rule(pattern = ["gh", ["pr", "issue", "api", "workflow", "run"]], decision = "prompt", justification = "What reaches GitHub needs its own yes.")
+prefix_rule(pattern = ["docker", "volume", "rm"], decision = "prompt", justification = "It may delete data that is not yours.")
