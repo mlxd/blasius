@@ -42,11 +42,17 @@ yours: you keep the code you have, and pick the library when you run it. We call
 
 **If you're working in Python**, head over to [NumPy and SciPy](numpy-scipy.md). We'll solve the whole
 problem in about 40 lines, see which library did the work, and swap it for another without touching the
-code. There's a version for Macs on the same page. From BLASius 0.2 on, the same import can also serve
-[JAX](../DROP_IN.md#jax) and [PyTorch](../DROP_IN.md#pytorch) on Linux, with an optional package for each.
+code. There's a version for Macs on the same page.
 
-**If you're writing C, C++ or Fortran**, [Using BLASius](../USAGE.md) gets you from nothing to your first
-call in C, and we have a page each for [C++](../API_CXX.md) and [Fortran](../API_FORTRAN.md).
+**If you're using JAX or PyTorch**, the same import can serve [JAX](jax.md) and [PyTorch](pytorch.md) on
+Linux, from BLASius 0.2 on. We take our curve through compiled functions and gradients there, and change the
+library without compiling again.
+
+**If you're writing C, C++, Fortran or Rust**, we have a page for each: [C](c.md), [C++](cpp.md),
+[Fortran](fortran.md) and [Rust](rust.md). You'll build the whole program with a command or two, and pick the
+library when you start it. The C++ one even changes library while it's running.
+
+**If you're working in Julia**, there's [a short demo](julia.md) that uses the switch Julia already has.
 
 **If it's somebody else's program**, and it uses your system's BLAS, you can still choose what runs
 underneath. We show how with [Octave, Julia and others](../DROP_IN_SYSTEM.md).
@@ -55,11 +61,11 @@ underneath. We show how with [Octave, Julia and others](../DROP_IN_SYSTEM.md).
 :hidden:
 
 numpy-scipy
+jax
+pytorch
 c
 cpp
 fortran
 rust
-jax
-pytorch
 julia
 ```
