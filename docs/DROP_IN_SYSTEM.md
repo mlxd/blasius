@@ -78,10 +78,20 @@ first. Preload the libraries instead:
 LD_PRELOAD=<prefix>/lib/blasius/dropin/liblapacke.so.3 python app.py
 ```
 
+Not for NumPy or PyTorch from PyPI: see the first two [limits](#limits).
+
 Neither variable has an effect on a setuid program: the loader ignores both.
 
 ## Limits
 
+- **Don't preload under NumPy from PyPI.** With `liblapack.so.3` or `liblapacke.so.3` preloaded,
+  `numpy.linalg.svd`, `qr`, `eig` and `eigh` end the program: `cannot dispatch 'dlarf1f'`. The OpenBLAS
+  in that wheel calls LAPACK helpers that the Shipped baseline does not export. Use
+  [`import blasius.dropin`](DROP_IN.md) instead.
+- **Don't preload under a program built for Intel's Fortran convention,** such as PyTorch from PyPI on
+  x86_64. Its complex dot products (`cdotc_`, `cdotu_`, `zdotc_`, `zdotu_`) then give a wrong result
+  with no error; in PyTorch it is 0. Such a program expects the result through a hidden first argument,
+  and BLASius returns it [the way gfortran does](API_FORTRAN.md#calling-from-fortran).
 - **A name BLASius doesn't have.** The program ends at that call with the loader's message,
   `symbol lookup error: … undefined symbol: dgegs_`. One that binds all its names at the start
   (`-z now`) ends there. Under `LD_PRELOAD` the original library serves the call instead. The
