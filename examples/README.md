@@ -65,7 +65,7 @@ cmake --build ext-build
 ```
 
 ```cmake
-find_package(BLASius 0.1 REQUIRED)
+find_package(BLASius 0.2 REQUIRED)
 target_link_libraries(my_app PRIVATE BLASius::blasius)
 ```
 

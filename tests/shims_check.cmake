@@ -478,10 +478,10 @@ elseif(MODE STREQUAL "macho")
         file(READ ${d}/lib/libblasius.tbd old_tbd)
         file(COPY_FILE ${d}/lib/libblasius.tbd ${d}/old.tbd)
 
-        dylib(libblasius 0.2 ${d}/b.c ${archs})
-        tbd_check(${filetype} libblasius 0.2)
+        dylib(libblasius 0.99 ${d}/b.c ${archs})
+        tbd_check(${filetype} libblasius 0.99)
         if(CHECK_RC EQUAL 0)
-            message(FATAL_ERROR "${filetype}: a .tbd for 0.1 passed against the 0.2 dylib")
+            message(FATAL_ERROR "${filetype}: a .tbd for ${N} passed against the 0.99 dylib")
         endif()
         expect_match("${CHECK_OUT}" "stale shim" "${filetype} stale message")
 

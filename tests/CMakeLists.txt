@@ -93,6 +93,8 @@ if(UNIX)
             -DBUILD_DIR=${PROJECT_BINARY_DIR}
             -DEXPECT_SONAME=${_pkg_soname}
             -DEXPECT_FULL=${_pkg_file}
+            -DVERSION=${PROJECT_VERSION}
+            -DVERSION_FULL=${BLASIUS_VERSION}
             -DBASELINE_LINK=${BLASIUS_BASELINE_LINK}
             -DTEST_PROVIDER=$<TARGET_FILE:test_provider>
             -DLAPACK_SRC=${blasius_ref_lapack_SOURCE_DIR}
@@ -434,6 +436,8 @@ blasius_add_pytest(ref_lapack_cache ${PROJECT_SOURCE_DIR}/tools/ci/test_ref_lapa
 
 # tools/ci/check_release.py, and the switches that keep the GitHub workflows off.
 blasius_add_pytest(check_release ${PROJECT_SOURCE_DIR}/tools/ci/test_check_release.py)
+# One version in CMakeLists.txt, and every sample, test project and pin that repeats it.
+blasius_add_pytest(set_version ${PROJECT_SOURCE_DIR}/tools/test_set_version.py)
 
 # python/PYPI.md, the page on PyPI, is README.md with full links.
 blasius_add_pytest(pypi_readme ${PROJECT_SOURCE_DIR}/tools/ci/test_pypi_readme.py)

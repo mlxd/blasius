@@ -16,7 +16,7 @@
 cmake_minimum_required(VERSION 3.24)
 project(blasius_external_example LANGUAGES CXX)
 
-find_package(BLASius 0.1 REQUIRED)
+find_package(BLASius 0.2 REQUIRED)
 
 add_executable(example_external_consumer consume_installed.cpp)
 target_link_libraries(example_external_consumer PRIVATE BLASius::blasius)

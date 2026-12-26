@@ -76,6 +76,7 @@ While BLASius is at 0.x, the SONAME tracks the minor and the ABI may break at ea
 - `libblasius_override` (ADR 0002) is versioned in lockstep.
 - Consumers pin `blasius>=0.N.P,<0.(N+1)`, where P is the lowest patch they need. `BLASiusConfigVersion.cmake` uses CMake's `SameMinorVersion`.
 - There are no run-time version checks: the SONAME rejects a different minor, and a patch doesn't change the ABI. `blasius_version()` and `blasius.__version__` are diagnostics only. The one exception is the exact-build check of a pin library (above): a pin library holds code compiled from `libblasius`'s own generated tables, so it is accepted only from the same full version and the same table hash.
+- Between releases the version is the next one with `-dev` (`0.2.0-dev`; pip writes `0.2.0.dev0`), and the SONAME already carries the new minor. `CMakeLists.txt` states it; it is not derived from git tags, because a tag says what was released, not which minor comes next, and a source archive has no tags. `blasius_version()`, `blasius.__version__` and the pkg-config files have the mark. CMake's package version is numbers only, so a development build satisfies `find_package(BLASius 0.2)`, and `BLASIUS_VERSION_FULL` has the mark. A pin library from a development build is refused by the release, and the other way round.
 - Two Consumers built against different minors can't be installed together at 0.x. Under pip that is a resolver conflict. Standard SemVer starts at 1.0.
 
 ## Duplicate-instance guard

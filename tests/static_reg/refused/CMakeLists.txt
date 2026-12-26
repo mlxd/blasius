@@ -11,7 +11,7 @@ cmake_minimum_required(VERSION 3.24)
 project(blasius_static_refused LANGUAGES C CXX)
 
 if(BLASIUS_FROM STREQUAL "package")
-    find_package(BLASius 0.1 REQUIRED)
+    find_package(BLASius 0.2 REQUIRED)
 else()
     add_subdirectory(${BLASIUS_SRC} blasius EXCLUDE_FROM_ALL)
 endif()

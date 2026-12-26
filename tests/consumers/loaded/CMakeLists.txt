@@ -13,7 +13,7 @@ project(blasius_consumer_loaded LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(BLASius 0.1 REQUIRED)
+find_package(BLASius 0.2 REQUIRED)
 
 set(CONSUMER_BLAS_SONAME "" CACHE STRING "libblasius SONAME for the bare-name dlopen")
 if(NOT CONSUMER_BLAS_SONAME)

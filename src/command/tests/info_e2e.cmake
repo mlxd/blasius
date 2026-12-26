@@ -261,7 +261,7 @@ elseif(MODE STREQUAL "crash")
 
 elseif(MODE STREQUAL "usage")
     foreach(_case IN ITEMS "0|usage: blasius <command>|--help" "0|usage: blasius info|info;--help" "0|usage: blasius bench|bench;--help"
-                           "0|blasius [0-9]+\\.[0-9]+\\.[0-9]+\n$|--version" "2|usage: blasius <command>|"
+                           "0|blasius [0-9]+\\.[0-9]+\\.[0-9]+(-dev)?\n$|--version" "2|usage: blasius <command>|"
                            "2|unknown command 'nope'|nope" "2|python -m blasius run|run;app.py" "2|unknown argument '--nope'|info;--nope"
                            "2|blasius bench: unknown argument '--nope'|bench;--nope")
         string(REGEX MATCH "^([^|]*)\\|([^|]*)\\|(.*)$" _ "${_case}")

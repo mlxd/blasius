@@ -8,7 +8,7 @@
 cmake_minimum_required(VERSION 3.24)
 project(blasius_consumer LANGUAGES C)
 
-set(CONSUMER_VERSION "0.1" CACHE STRING "version requested from find_package")
+set(CONSUMER_VERSION "0.2" CACHE STRING "version requested from find_package")
 set(CONSUMER_MODE "exe" CACHE STRING "exe | sharedlib")
 set(CONSUMER_TEST_INCLUDE "" CACHE PATH "directory holding blasius_test_nocore.h")
 
@@ -32,6 +32,7 @@ if(CONSUMER_MODE STREQUAL "sharedlib")
 else()
     add_executable(consumer main.c)
     target_link_libraries(consumer PRIVATE BLASius::blasius)
+    target_compile_definitions(consumer PRIVATE CONSUMER_EXPECTED_VERSION="${BLASIUS_VERSION_FULL}")
     # Source says cblas_ddot; the object must reference blasius_cblas_ddot.
     add_executable(consumer_dot dot.c)
     target_link_libraries(consumer_dot PRIVATE BLASius::blasius)

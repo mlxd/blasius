@@ -3,10 +3,14 @@
 cmake_minimum_required(VERSION 3.24)
 
 project("blasius"
-        VERSION 0.1.0
+        VERSION 0.2.0
         DESCRIPTION "BLAS dynamic dispatch wrapper"
         LANGUAGES CXX C
 )
+# `-dev` between releases, empty in a release: project() takes numbers only. BLASIUS_VERSION is what
+# the library says of itself. tools/set_version.py sets both lines, and the files that repeat them.
+set(BLASIUS_VERSION_MARK "-dev")
+set(BLASIUS_VERSION "${PROJECT_VERSION}${BLASIUS_VERSION_MARK}")
 
 ## Build type
 #

@@ -16,6 +16,9 @@ if(NOT "@BLASIUS_SHARED@" OR _blasius_languages MATCHES "(^|;)(C|CXX)(;|$)")
 endif()
 unset(_blasius_languages)
 
+# BLASius_VERSION is numbers only. This one has the mark of a development build, as blasius_version() does.
+set(BLASIUS_VERSION_FULL "@BLASIUS_VERSION@")
+
 include("${CMAKE_CURRENT_LIST_DIR}/BLASiusTargets.cmake")
 # macOS: the registration targets exist to say that they are not supported there
 # (src/registration/CMakeLists.txt). Empty elsewhere.

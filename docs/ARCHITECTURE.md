@@ -648,7 +648,7 @@ only, and on Apple Silicon not at all. The Windows code paths have never been bu
 Install components are `BLASius_Runtime` and `BLASius_Development`. CMake Consumers:
 
 ```cmake
-find_package(BLASius 0.1 REQUIRED)
+find_package(BLASius 0.2 REQUIRED)
 target_link_libraries(app PRIVATE BLASius::blasius)
 ```
 

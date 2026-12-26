@@ -7,7 +7,7 @@
 project('blasius_meson_compat', 'c', meson_version: '>=1.1.0')
 
 # Requires: blasius in blasius-compat.pc adds libblasius after the archive.
-blasius_compat_dep = dependency('blasius-compat', version: '>=0.1')
+blasius_compat_dep = dependency('blasius-compat', version: '>=0.2')
 
 executable('compat', 'main.c',
            dependencies: blasius_compat_dep,

@@ -2,7 +2,7 @@
 #
 # blasius_add_fortran_modules(<target> [ILP64]): compile BLASius's Fortran modules in your project.
 #
-#   find_package(BLASius 0.1 REQUIRED)            # or add_subdirectory(blasius)
+#   find_package(BLASius 0.2 REQUIRED)            # or add_subdirectory(blasius)
 #   blasius_add_fortran_modules(blas)
 #   target_link_libraries(app PRIVATE blas)       # app: use blasius
 #
