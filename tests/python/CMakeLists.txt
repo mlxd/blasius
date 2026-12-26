@@ -20,6 +20,7 @@
 #
 # python.dropin_*, python.run_* and dropin.suite.* run blasius.dropin with the NumPy and SciPy
 # wheels from PyPI; see the end of this file.
+# python.torch_* and torch.* are the optional package for PyTorch (torch.cmake).
 #
 # python.free_threaded builds and imports the free-threaded wheel with the
 # interpreter in BLASIUS_PYTHON_FT (default: the first python3.14t or
@@ -284,6 +285,8 @@ if(TARGET blasius_scipy_lp64)
         set_tests_properties(python.dropin_${_case} PROPERTIES FIXTURES_REQUIRED "blasius_wheel;blasius_dropin"
                              LABELS "python;dropin" SKIP_REGULAR_EXPRESSION "BLASIUS_SKIP" TIMEOUT 300)
     endforeach()
+    # The optional blasius-torch package: python.torch_* and torch.*.
+    include(torch.cmake)
     # `python -m blasius run`: the tests of run_check.py.
     foreach(_case IN ITEMS same served pools warning usage)
         add_test(NAME python.run_${_case} COMMAND ${_pytest} "${_check}::test_run[${_case}]" ${_opts} ${_dropin_fx})
