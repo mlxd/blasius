@@ -99,6 +99,10 @@ def check_results() -> None:
     np.testing.assert_allclose(sl.blas.zdotu(z[0], z[1]), (z[0] * z[1]).sum(), atol=1e-12)
 
 
+# The last line of every report: what it cannot know.
+UNSEEN = "Not seen here: a BLAS or LAPACK built into a module, as jaxlib has from 0.12.2 on."
+
+
 def active(slot) -> str:
     """The path of the Slot's Active provider; fails when nothing has called through the Slot."""
     import blasius
@@ -115,7 +119,7 @@ def no_bypass() -> None:
     for slot in (blasius.dense_lp64, blasius.dense_ilp64):
         assert not blasius.get_bypasses(slot), f"{slot}: {blasius.get_bypasses(slot)}"
         assert blasius.scan_bypasses(slot) == [], f"{slot}: {blasius.scan_bypasses(slot)}"
-    assert blasius.dropin.report() == "No loaded module calls another BLAS or LAPACK library than BLASius."
+    assert blasius.dropin.report() == ("No loaded module calls another BLAS or LAPACK library than BLASius.\n" + UNSEEN)
 
 
 # ---- cases ---------------------------------------------------------------------------------------
@@ -393,6 +397,7 @@ def test_report(tmp_path) -> None:
 
     # By module name, one line each, and none of the others.
     lines = result["report"].splitlines()[1:]
+    assert lines.pop() == UNSEEN
     assert len(lines) == len(expected)
     named = {line.strip().partition(": ")[0] for line in lines}
     assert named == {result["names"].get(m, m) for m in reported}

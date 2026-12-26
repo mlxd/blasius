@@ -106,7 +106,7 @@ The [contract of a sink](API_C.md#log-sink-from-c) is that of C. A set from insi
 `blasius::lapack_info_result` wraps any LAPACKE call. A positive `info` never reads as plain success:
 
 ```cpp
-auto r = blasius::lapack_info_result(LAPACKE_dgesv(LAPACK_COL_MAJOR, n, nrhs, a, lda, ipiv, b, ldb));
+auto r = blasius::lapack_info_result(LAPACKE_dgesv(102 /* column-major */, n, nrhs, a, lda, ipiv, b, ldb));
 if (!r) {
     std::println(stderr, "dgesv failed: info {}", r.error().info);  // b is not a solution
 } else if (r->kind == blasius::lapack_info_kind::numerical) {

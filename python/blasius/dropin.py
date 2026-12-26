@@ -36,6 +36,9 @@ from ._layout import DROPIN_LIBRARIES
 
 __all__ = ["report"]
 
+# The last line of every report: what it cannot know.
+_UNSEEN = "Not seen here: a BLAS or LAPACK built into a module, as jaxlib has from 0.12.2 on."
+
 
 def _activate() -> None:
     """Put the ``scipy_`` names of the drop-in libraries in the process's global scope.
@@ -82,11 +85,12 @@ def report() -> str:
     PyPI packages, so this import changes nothing for them, and the text says so.
 
     :func:`blasius.scan_bypasses` gives the same as data, for one Slot. What it can't see is not in
-    the text either: a BLAS linked into a module, and routines looked up while the program runs.
+    the text either: a BLAS built into a module, as the last line says, and routines looked up while
+    the program runs.
     """
     found = _elsewhere()
     if not found:
-        return "No loaded module calls another BLAS or LAPACK library than BLASius."
+        return f"No loaded module calls another BLAS or LAPACK library than BLASius.\n{_UNSEEN}"
     names: dict[str, str] = {}
     for name, module in list(sys.modules.items()):
         origin = getattr(vars(module).get("__spec__"), "origin", None) if isinstance(module, ModuleType) else None
@@ -102,6 +106,7 @@ def report() -> str:
         packages = " and ".join({"numpy": "NumPy", "scipy": "SciPy"}[p] for p in sorted(unreached))
         lines.append(f"blasius.dropin changes nothing for {packages} here. It serves the packages from PyPI; those of conda and "
                      "Linux distributions call a BLAS by other names (cblas_dgemm, dgesv_): see docs/DROP_IN_SYSTEM.md.")
+    lines.append(_UNSEEN)
     return "\n".join(lines)
 
 
