@@ -20,10 +20,13 @@ namespace {
 /** @brief Write `path` down, and return the C library's own function called `name`. */
 template <typename Function>
 Function* recorded(const char* path, const char* name) {
-    const std::string line = "open: " + std::string{path} + "\n";
-    [[maybe_unused]] const auto written = write(STDERR_FILENO, line.data(), line.size());
+    const std::string line = "open: " + std::string{path != nullptr ? path : "(null)"} + "\n";
+    static_cast<void>(std::fputs(line.c_str(), stderr));
     return reinterpret_cast<Function*>(dlsym(RTLD_NEXT, name));
 }
+
+/** @brief Whether a call with these flags passes a mode, as open(2) says. */
+constexpr bool takesMode(int flags) { return (flags & O_CREAT) != 0 || (flags & O_TMPFILE) == O_TMPFILE; }
 
 } // namespace
 
@@ -32,7 +35,7 @@ extern "C" {
 int open(const char* path, int flags, ...) {
     std::va_list rest;
     va_start(rest, flags);
-    const mode_t mode = (flags & O_CREAT) != 0 ? va_arg(rest, mode_t) : 0;
+    const mode_t mode = takesMode(flags) ? va_arg(rest, mode_t) : 0;
     va_end(rest);
     return recorded<int(const char*, int, ...)>(path, "open")(path, flags, mode);
 }
@@ -40,7 +43,7 @@ int open(const char* path, int flags, ...) {
 int open64(const char* path, int flags, ...) {
     std::va_list rest;
     va_start(rest, flags);
-    const mode_t mode = (flags & O_CREAT) != 0 ? va_arg(rest, mode_t) : 0;
+    const mode_t mode = takesMode(flags) ? va_arg(rest, mode_t) : 0;
     va_end(rest);
     return recorded<int(const char*, int, ...)>(path, "open64")(path, flags, mode);
 }
@@ -48,7 +51,7 @@ int open64(const char* path, int flags, ...) {
 int openat(int directory, const char* path, int flags, ...) {
     std::va_list rest;
     va_start(rest, flags);
-    const mode_t mode = (flags & O_CREAT) != 0 ? va_arg(rest, mode_t) : 0;
+    const mode_t mode = takesMode(flags) ? va_arg(rest, mode_t) : 0;
     va_end(rest);
     return recorded<int(int, const char*, int, ...)>(path, "openat")(directory, path, flags, mode);
 }

@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -149,9 +150,9 @@ class CopyingAdapter : public Adapter {
     [[nodiscard]] const char* name() const override { return "copying"; }
     Status createHandle(const MatrixView& mat, void** handle) override {
         *handle = withValueType(mat.dtype, [&]<class T>(std::type_identity<T> /*type*/) {
-            const auto* bytes = static_cast<const std::byte*>(mat.values);
+            const auto bytes = std::as_bytes(std::span(static_cast<const T*>(mat.values), static_cast<std::size_t>(mat.nnz)));
             // NOLINTNEXTLINE(cppcoreguidelines-owning-memory): destroyHandle() frees it
-            return new std::vector<std::byte>(bytes, bytes + (static_cast<std::size_t>(mat.nnz) * sizeof(T)));
+            return new std::vector<std::byte>(bytes.begin(), bytes.end());
         });
         ++g_copies;
         return Status::Ok;
