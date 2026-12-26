@@ -159,6 +159,7 @@ def test_warning(tmp_path, fx) -> None:
     print(result.stderr)
     assert (result.returncode, result.stdout) == (3, "done\n")
     lines = result.stderr.splitlines()
+    assert lines.pop().startswith("Not seen here: ")
     assert len(lines) == 3, "one report, of two libraries, and none from the forked child"
     assert "not BLASius" in lines[0]
     for line, library in zip(lines[1:], ("libdropin_blas_cplain", "libdropin_blas_plain")):
