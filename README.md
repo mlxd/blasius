@@ -60,7 +60,7 @@ No need to rebuild the binary. If the library you asked for can't be used, BLASi
 
 **32-bit and 64-bit integers live side by side.** Both index widths (LP64 and ILP64) are available in one process, and each can use a different library. `BLASIUS_DENSE_PROVIDER` sets the 32-bit one, and `BLASIUS_DENSE_ALL_PROVIDER` sets both.
 
-**Where it runs.** We develop and test on Linux x86_64, and on macOS 15 on an Intel Mac ([what differs there](docs/ADOPTING.md#10-macos)). On Linux aarch64 has only run under emulation, and Apple Silicon not yet. The BLAS/LAPACK libraries we have validated against are OpenBLAS, oneMKL, AOCL, Arm Performance Libraries, Accelerate and the reference BLAS, [depending on the platform](docs/PROVIDERS.md), where anything else can be loaded by its path.
+**Where it runs.** We develop on Linux x86_64, and test every release there, on Linux aarch64 and on macOS 15 on Apple Silicon ([what differs there](docs/ADOPTING.md#10-macos)). Intel Macs can build it from source, but we no longer test them. The BLAS/LAPACK libraries we have validated against are OpenBLAS, oneMKL, AOCL, Arm Performance Libraries, Accelerate and the reference BLAS, [depending on the platform](docs/PROVIDERS.md), where anything else can be loaded by its path.
 
 ## Try it
 

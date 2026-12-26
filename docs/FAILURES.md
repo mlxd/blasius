@@ -199,10 +199,10 @@ The CBLAS Adapter checks only what it must to translate a call:
 
 **Platforms**
 
-- **macOS** is tested on one Intel Mac with macOS 15, and has not been run on Apple Silicon.
+- **macOS** is tested on macOS 15 with Apple Silicon. Intel Macs are no longer tested.
   [What it lacks](ADOPTING.md#10-macos): the drop-in libraries, oneMKL and AOCL, static link of a
   provider, and the `global` preload source.
-- **Linux aarch64:** its tests have run under emulation (qemu) only, never on Arm hardware.
+- **Linux aarch64** is tested with the Shipped baseline and OpenBLAS. ArmPL has run under emulation only.
 - **Windows** is untested. It has no preload source, no compat or override library and no Fortran
   names, and the header renames the routines with macros.
 

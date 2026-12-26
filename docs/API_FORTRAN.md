@@ -5,7 +5,7 @@
 | Already calls `dgemm` or `dgesv`, and is not to be changed | [Calling from Fortran](#calling-from-fortran): link one more library |
 | Is new, or is to choose its provider | [The Fortran modules](#the-fortran-modules): `use blasius` |
 
-Both work on Linux and macOS, on x86_64 and aarch64 (not yet run on Apple Silicon).
+Both work on Linux and macOS, on x86_64 and aarch64 (the modules have not been run on Apple Silicon, the names have).
 
 ## Calling from Fortran
 

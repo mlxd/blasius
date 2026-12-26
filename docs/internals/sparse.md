@@ -138,8 +138,8 @@ program asked BLASius for one.
 
 ### Arm
 
-There is no Adapter for a vendor's sparse library on aarch64: the reference provider serves it. The
-sparse tests have run there under emulation (qemu) only, never on Arm hardware.
+There is no Adapter for a vendor's sparse library on aarch64: the reference provider serves it. A
+release runs its tests on Arm hardware.
 
 ## Testing the vendor Adapters
 

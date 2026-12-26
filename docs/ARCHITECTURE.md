@@ -614,9 +614,8 @@ API shape:
 | Loader | `dlopen`/`dlsym` | `LoadLibraryEx`/`GetProcAddress` |
 | Loader diagnostics | `dlerror()` | `GetLastError` text through `FormatMessageA` |
 
-BLASius is built and tested on Linux x86_64, and on macOS 15 on an Intel Mac
-([what differs there](ADOPTING.md#10-macos)). On Linux aarch64 it has run under emulation (qemu)
-only, and on Apple Silicon not at all. The Windows code paths have never been built or tested.
+BLASius is developed on Linux x86_64. Each release is also tested on Linux aarch64 and on macOS 15 on
+Apple Silicon ([what differs there](ADOPTING.md#10-macos)). The Windows code paths have never been built or tested.
 
 ## 8. Deliberate limitations
 
