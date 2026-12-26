@@ -205,12 +205,9 @@ def test_word_list_is_read_without_comments_and_blank_lines(repo):
     assert cpr.load_words(repo) == WORDS
 
 
-def test_a_missing_word_list_is_an_error_only_beside_agents_md(repo, run_main):
+def test_without_the_word_list_file_only_numbers_are_reported(repo, run_main):
     (repo / cpr.WORDS_FILE).unlink()
-    rc, _, err = run_main([])
-    assert rc == 2
-    assert f"{cpr.WORDS_FILE} is missing" in err
-    (repo / "AGENTS.md").unlink()
+    assert cpr.load_words(repo) == []
     rc, out, _ = run_main([])
     assert rc == 1
     assert "ProjectName" not in out and "README.md:1:5: #7" in out  # private-refs: allow
