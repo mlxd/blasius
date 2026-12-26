@@ -26,7 +26,7 @@ On Linux (x86_64 and aarch64) the Shipped baseline's LAPACK is the reference For
 - **Source builds on Linux need Flang** at or above a version floor (LLVM 20). A missing or too-old Flang is a configure error that names the escapes: `BLASIUS_FORTRAN_COMPILER=gfortran` (the documented source-build fallback) or `BLASIUS_LAPACK_FLAVOUR=C`. Nothing falls back automatically, so one command gives the same baseline on every machine.
 - **The build records which Flang built the baseline.** Its version is in the baseline cache key and in a build record (`baseline-build.json`) beside the baseline libraries.
 - **macOS stays on `C_LAPACK`**, because Fortran with Flang has not been measured on a Mac.
-- **The aarch64 default rests on emulated runs** (`qemu-aarch64-static`), where Flang had the fewest failures (9 per width against 21 for `C_LAPACK`); it has not yet run on aarch64 hardware.
+- **The aarch64 default rests on emulated runs** (`qemu-aarch64-static`), where Flang had the fewest failures (9 per width against 21 for `C_LAPACK`); the Fortran and Flang baseline has since passed the suite on aarch64 hardware with that list.
 - **Licensing.** The shipped baseline embeds `flang_rt` object code (Apache-2.0 WITH LLVM-exception; the exception waives the attribution duty for embedded object code). It is listed in the acknowledgements anyway. LAPACK itself is the same BSD code in either flavour.
 
 ## Considered options

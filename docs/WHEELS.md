@@ -27,9 +27,9 @@ layout and the tests of the Python package are in
 | `manylinux_2_28_aarch64` | `cp312-abi3`, `cp314-cp314t` | Linux aarch64, natively (never emulated) |
 | `macosx_15_0_arm64` | `cp312-abi3`, `cp314-cp314t` | macOS 15 arm64 |
 
-Only the Linux x86_64 wheels have been built and checked on their own platform. The aarch64 Linux
-builds have run only under emulation, and the macOS wheel steps only on an Intel Mac
-([Release checks](#release-checks)).
+Each wheel is built on its own platform. The Linux wheels go through the `wheels` preset there, and
+the macOS wheels through `tests/wheels/smoke.py`; the [release checks](#release-checks) for macOS ask for
+more than that.
 
 - One `cp312-abi3` wheel serves every regular CPython from 3.12 on. Free-threaded
   CPython needs its own wheel per version: abi3 doesn't serve it. The set has one
@@ -294,18 +294,17 @@ Flang baseline (`ext/baseline/lapack/known_failures/linux-x86_64/fortran_flang.t
 
 ## Release checks
 
-Run these on real hardware before publishing. The macOS steps have passed on an Intel Mac
-(macOS 15.8.5, x86_64, ld-1167). They have not been run on Apple Silicon, and the aarch64
-Linux builds have run only under emulation.
+Run these on real hardware before publishing. The Linux aarch64 steps passed for 0.1.0, on GitHub's
+arm64 machines. The macOS steps have passed on an Intel Mac (macOS 15.8.5, x86_64, ld-1167). On Apple
+Silicon, the release run builds the wheels, repairs them and runs the smoke test, but not the other
+steps.
 
 - **Linux aarch64 wheels.** On a native arm64 Linux host (e.g.
   `ubuntu-24.04-arm`), `cmake --workflow --preset wheels`: the same tests, for
   `manylinux_2_28_aarch64`, including the stage (`LLVM-23.1.6-Linux-ARM64` and the
-  aarch64 sysroot image digest, pinned in `ext/baseline/llvm.pin`, are scripted
-  but unrun). Never under emulation: neither the LLVM release nor the baseline
+  aarch64 sysroot image digest are pinned in `ext/baseline/llvm.pin`). Never under emulation: neither the LLVM release nor the baseline
   build runs under qemu. The aarch64 known-failure list
-  (`known_failures/linux-aarch64/fortran_flang.txt`) must be confirmed on that
-  host (ADR 0011).
+  (`known_failures/linux-aarch64/fortran_flang.txt`) held on that host for 0.1.0 (ADR 0011).
 - **macOS 15 arm64 wheels.** `cibuildwheel --platform macos dist/blasius-<v>.tar.gz`
   on macOS 15, then:
   - `delocate-wheel` (which signs ad hoc with `codesign`) keeps

@@ -17,7 +17,7 @@ provider when you start the program, or while it runs. With no setting at all, B
   [the Fortran compiler](#the-fortran-compiler).
 - A network connection for the first build, or [two archives you downloaded before](BUILDING.md#building-offline).
 
-BLASius is tested on Linux x86_64 and on macOS 15 on an Intel Mac. [What differs on
+BLASius is tested on Linux x86_64 and aarch64, and on macOS 15 on Apple Silicon. [What differs on
 macOS](ADOPTING.md#10-macos) has its own list.
 
 ## Build and install

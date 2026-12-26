@@ -377,10 +377,13 @@ creates no tasks. The list comes from AOCL's BSD-3-Clause sources (`amd/libflame
 
 ## 10. macOS
 
-**Tested on one Intel Mac:** macOS 15.8.5, x86_64 (Core i5-8259U), Apple clang 17. The
-default test suite passes there, with a Shipped baseline built from source and without one.
-**BLASius has not been run on Apple Silicon.** What is said about it here comes from
-standalone probes on GitHub-hosted arm64 runners, not from BLASius.
+**Tested on Apple Silicon:** each release runs the default test suite on GitHub's macOS 15 arm64
+machines, with the Shipped baseline and with Accelerate. OpenBLAS from Homebrew, scipy-openblas and
+the Fortran modules were not part of that run.
+
+**Intel Macs build from source and are no longer tested.** Release 0.1.0 passed the same suite on
+one. The measurements below that name the Intel Mac come from macOS 15.8.5 on a Core i5-8259U.
+Those that name the arm64 runners come from standalone probes, not from BLASius.
 
 It needs macOS 15 or later for Accelerate. No Fortran compiler is needed: the Shipped
 baseline uses OpenBLAS's C translation of LAPACK there.

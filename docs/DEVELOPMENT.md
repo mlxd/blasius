@@ -1235,8 +1235,8 @@ These need docker, usable by your user.
 
 ## aarch64
 
-The aarch64 results so far come from emulation: the tests have not run on aarch64 hardware. There,
-use the ordinary build and tests.
+On aarch64 hardware, use the ordinary build and tests. A release runs the `default`, `lapack` and
+`wheels` presets on GitHub's arm64 machines.
 
 On an x86_64 host, scripts cross-compile in an amd64 `debian:trixie-slim` container with
 `gcc-aarch64-linux-gnu`, and run the binaries under `/usr/bin/qemu-aarch64-static`. The Flang script
@@ -1273,7 +1273,7 @@ The Shipped baseline and the [LAPACK gate](#lapack-test-suite-gate):
 
 ## macOS
 
-BLASius is tested on one Intel Mac (macOS 15.8.5). It has not been run on Apple Silicon.
+A release runs the `default` preset on GitHub's macOS 15 machines with Apple Silicon.
 [ADOPTING.md](ADOPTING.md#10-macos) lists what macOS lacks for users. For a developer:
 
 ```sh
@@ -1295,7 +1295,7 @@ ctest --test-dir build -j4 --output-on-failure -LE 'lint|slow|python'
 - **The label `macos-release`** marks the tests that exist only there: the `.tbd` shim with Apple's
   linker, the C++ wrapper's 64-bit pointers and two [Consumer stand-ins](CONSUMER_STANDINS.md).
 
-Release checks on Apple Silicon (not run yet): an arm64 baseline builds with `TARGET=ARMV8` and reports
+Checks to make by hand on Apple Silicon (not run yet): an arm64 baseline builds with `TARGET=ARMV8` and reports
 `MAX_THREADS=64` from the renamed `openblas_get_config` (by hand:
 `blasius_baseline_build_flags` is Linux-only); and
 `BLASIUS_BASELINE_THREADING=openmp` with Apple clang and no `libomp` fails
