@@ -11,7 +11,7 @@ reading, take Provider, Shipped baseline, Consumer, Slot, Swap and Gap.
 ### Providers
 
 **Surface**:
-A family of routines that always dispatch together to one provider: dense (CBLAS, LAPACKE and the Fortran BLAS and LAPACK names) and sparse.
+A family of routines that always dispatch together to one provider: dense (CBLAS, LAPACKE and the Fortran BLAS and LAPACK names), sparse, and GPU (dense BLAS on device memory, in the separate library `libblasius_gpu`).
 _Avoid_: API, interface, layer
 
 **Adapter**:
@@ -27,15 +27,15 @@ The hardware a provider executes on (e.g. CPU, CUDA GPU, ROCm GPU). A vendor shi
 _Avoid_: device type, target (when meaning hardware); never use for a provider
 
 **Baseline provider**:
-The provider that Default search starts from and that Gaps fall back to, per Surface and index width. It is the Shipped baseline unless configured otherwise.
+The provider that Default search starts from and that Gaps fall back to, per Surface and index width. It is the Shipped baseline unless configured otherwise. The GPU Surface has none.
 _Avoid_: default provider, fallback
 
 **Shipped baseline**:
-The provider BLASius guarantees is present with no user action, per Surface and index width, so a consumer always has a working implementation (e.g. the built-in reference code for sparse). It takes over when a configured Baseline provider can't be used.
+The provider BLASius guarantees is present with no user action, per Surface and index width, so a consumer always has a working implementation (e.g. the built-in reference code for sparse). It takes over when a configured Baseline provider can't be used. The GPU Surface has none.
 _Avoid_: bundled provider, vendored provider
 
 **Gap**:
-A routine in a Surface that the Active provider cannot serve, either natively or through an Adapter. Calls to a Gap go to the Baseline provider for the same Surface and index width. On the sparse Surface the routine is an operation on a matrix, and the provider that lacks it is the one the matrix was created with.
+A routine in a Surface that the Active provider cannot serve, either natively or through an Adapter. Calls to a Gap go to the Baseline provider for the same Surface and index width. On the sparse Surface the routine is an operation on a matrix, and the provider that lacks it is the one the matrix was created with. On the GPU Surface a Gap is never routed: the call returns a status, because the CPU could serve it only through a hidden copy of the data.
 _Avoid_: missing symbol, hole, unsupported routine
 
 **Unserved routine**:
@@ -43,7 +43,7 @@ A routine in a Surface that neither the Active provider nor the Baseline provide
 _Avoid_: double miss, unsupported routine
 
 **Default search**:
-The ordered list of providers BLASius tries when no provider has been chosen by any configuration source: the Baseline provider, then the Shipped baseline.
+The ordered list of providers BLASius tries when no provider has been chosen by any configuration source: the Baseline provider, then the Shipped baseline. The GPU Surface has none: no GPU library is opened until the program names one.
 _Avoid_: baseline, default provider
 
 **Best-available search**:
@@ -85,7 +85,7 @@ A shared library that exports the names an unmodified program looks for, each on
 _Avoid_: shim, interposer, override (the library Consumers link)
 
 **Slot**:
-One Surface and index width pair, e.g. dense LP64. Each Slot has its own Active provider, resolves once and Swaps independently. `all` names both widths of a Surface at once, but is not itself a Slot.
+One Surface and index width pair, e.g. dense LP64. Each Slot has its own Active provider, resolves once and Swaps independently. `all` names both widths of a Surface at once, but is not itself a Slot. The GPU Surface has no Slots: its sizes are always 64-bit, and each GPU context has its own provider.
 _Avoid_: channel, width (when meaning the pair)
 
 **Active provider**:
@@ -93,8 +93,12 @@ The provider that calls on a given Surface and index width dispatch to right now
 _Avoid_: current backend, loaded provider
 
 **Swap**:
-Changing the Active provider for a Surface and index width while the process runs, including while other threads are mid-call; calls already in flight finish on the old provider.
+Changing the Active provider for a Surface and index width while the process runs, including while other threads are mid-call; calls already in flight finish on the old provider. On the GPU Surface it changes the provider of new GPU contexts only, within one Backend.
 _Avoid_: reload, hot-swap, reset
+
+**GPU context**:
+One provider and one stream of the Consumer, bound together for life, through which every call on the GPU Surface goes. The stream is borrowed. It is not the CUDA context, which the Consumer has made current.
+_Avoid_: handle (the vendor's object inside it), queue, session
 
 **Serving runtime**:
 The OpenMP runtime object that actually runs a provider's parallel regions, which may differ from the one the provider was built against or the one mapped beside it: a GCC-built provider whose `GOMP_*` calls bind to LLVM `libomp` is served by `libomp`. BLASius finds it by binding the provider's own `GOMP_parallel` or `__kmpc_fork_call` the way the provider's relocations bind (global scope first), then asks `dladdr` which object defines it, and sets the thread count there. Introspection reports its path per Slot; none for a provider that is not OpenMP-served. At most one LLVM-family serving runtime (an object defining `__kmpc_fork_call`: LLVM `libomp` or Intel `libiomp5`) may serve providers in a process. Swap prepare refuses a provider whose serving runtime is a different LLVM-family object from one that serves a retained or Active provider, or that has started in the process; `KMP_DUPLICATE_LIB_OK` changes nothing. A provider whose calls bound to another provider's runtime is served by that runtime, which is not a conflict.

@@ -7,7 +7,7 @@
       "hidden": true,
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
-      "cacheVariables": { "BLASIUS_TESTS": "ON", "BLASIUS_EXAMPLES": "ON", "CMAKE_POSITION_INDEPENDENT_CODE": "ON" }
+      "cacheVariables": { "BLASIUS_TESTS": "ON", "BLASIUS_EXAMPLES": "ON", "BLASIUS_GPU": "ON", "CMAKE_POSITION_INDEPENDENT_CODE": "ON" }
     },
     {
       "name": "default",
@@ -63,6 +63,7 @@
       "inherits": "default",
       "cacheVariables": {
         "BLASIUS_TESTS": "OFF",
+        "BLASIUS_GPU": "OFF",
         "BLASIUS_LAPACK_TESTS": "ON",
         "BLASIUS_BASELINE_DIR": { "type": "PATH", "value": "$env{BLASIUS_BASELINE_DIR}" }
       }
@@ -98,6 +99,7 @@
       "cacheVariables": {
         "BLASIUS_TESTS": "OFF",
         "BLASIUS_EXAMPLES": "OFF",
+        "BLASIUS_GPU": "OFF",
         "BLASIUS_BASELINE_LINK": "none",
         "BLASIUS_WHEEL_TESTS": "ON"
       }

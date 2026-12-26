@@ -325,6 +325,11 @@ def test_contents(a) -> None:
             assert zf.read(f)[:4] in (b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"), (
                 f"{f} is not a shared library")
 
+        # The GPU library is never in the wheel (ADR 0019), and neither are its two headers.
+        gpu_headers = {"blasius_gpu.h", "abi/gpu.hpp"}
+        gpu_files = sorted(n for n in names if "gpu" in n.rsplit("/", 1)[-1].lower())
+        assert not gpu_files, f"GPU files in the wheel: {gpu_files}"
+
         # Recursive: the C++ definitions of the C API sit in include/blasius/abi/.
         src_inc = Path(a.src) / "include" / "blasius"
         tables = subprocess.run([sys.executable, "-c", "import generate_sources as g; print(*g.outputs(True))"], check=True,
@@ -333,6 +338,8 @@ def test_contents(a) -> None:
                              + [t.removeprefix("include/blasius/") for t in tables if t.startswith("include/blasius/")])
         whl_headers = sorted(n.removeprefix("blasius/include/blasius/") for n in names
                              if n.startswith("blasius/include/blasius/") and not n.endswith("/"))
+        assert gpu_headers <= set(src_headers), f"not in the source: {sorted(gpu_headers - set(src_headers))}"
+        src_headers = [h for h in src_headers if h not in gpu_headers]
         assert whl_headers == src_headers, f"headers {whl_headers} != source and generated {src_headers}"
 
         for f in ("BLASiusConfig.cmake", "BLASiusConfigVersion.cmake", "BLASiusTargets.cmake",

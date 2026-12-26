@@ -29,10 +29,11 @@ BLASius is a **dispatch layer for BLAS and LAPACK**, exposed through the C inter
   (`scipy_`-prefixed wheels, `64_`-suffixed ILP64 builds, unmangled MKL, …),
 - LP64 (32-bit indices) and ILP64 (64-bit indices) at the same time.
 
-BLASius runs on the **CPU only**. It has two Surfaces: dense (CBLAS, LAPACKE and the Fortran BLAS
+`libblasius` runs on the **CPU only**. It has two Surfaces: dense (CBLAS, LAPACKE and the Fortran BLAS
 and LAPACK names) and a small sparse one of its own ([SPARSE.md](SPARSE.md)). It
 exports **prefixed names, with the standard names in separate compat libraries**
-(ADR 0002). There is no GPU surface; [GPU_SPARSE.md](GPU_SPARSE.md) has the design for one.
+(ADR 0002). GPU routines are in a library of their own, the opt-in `libblasius_gpu`
+([GPU.md](GPU.md), ADR 0019), which this page doesn't cover.
 
 ## 2. Layer map
 
@@ -620,8 +621,9 @@ only, and on Apple Silicon not at all. The Windows code paths have never been bu
 
 ## 8. Deliberate limitations
 
-- **GPU providers** (cuBLAS, ROCm): not implemented. They cannot use the CBLAS dispatch
-  path; [GPU_SPARSE.md](GPU_SPARSE.md) has the design and what it needs first.
+- **GPU providers** (cuBLAS, rocBLAS) cannot use the CBLAS dispatch path
+  ([GPU_SPARSE.md](GPU_SPARSE.md)). cuBLAS is served by the separate `libblasius_gpu`; AMD and Intel
+  GPUs are not supported yet.
 - **Sparse Adapters beyond oneMKL and AOCL-Sparse**: not implemented.
   [SPARSE.md](SPARSE.md) describes the surface and the
   [sparse internals](internals/sparse.md) the parts a new Adapter plugs into.

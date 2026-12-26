@@ -17,11 +17,16 @@ Still to come:
   `?larf1f`, `?larf1l`, `?roundup_lwork`). It contains them.
 - **The drop-in libraries on macOS.** They are written for ELF.
 
-## GPU Backend surface
+## GPU library
 
-A separate surface for device pointers and handles, since GPU BLAS libraries do not
-match the CBLAS contract. Dispatching host-pointer calls to a GPU would hide per-call
-transfers. [GPU_SPARSE.md](GPU_SPARSE.md) has the design and what it needs first.
+`libblasius_gpu` serves `gemm`, `trsm` and `gemv` on NVIDIA GPUs, as an experimental opt-in
+([GPU.md](GPU.md), ADR 0019). AMD and Intel GPUs are not supported yet. How far it goes depends on
+the programs that use it. Possible next steps:
+
+- the rest of dense BLAS, and batched `gemm` and `trsm`;
+- a context over a cuBLAS handle that the program already has;
+- AMD GPUs through rocBLAS, which needs AMD hardware to test on;
+- some LAPACK solvers, whose interfaces differ between vendors and need an Adapter each.
 
 ## Sparse formats, operations and providers
 
@@ -32,4 +37,4 @@ shows how the rest fits the same interface. Planned:
 
 - An Arm provider. Until then the reference provider serves aarch64.
 - cuSPARSE and Accelerate sparse providers behind the existing Adapter interface.
-  cuSPARSE also needs the GPU surface above.
+  cuSPARSE also needs a sparse interface for device memory, beside the GPU library above.

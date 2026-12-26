@@ -4,7 +4,7 @@ status: accepted
 
 # A Gap is served by the Baseline provider
 
-A **Gap** is a routine in a Surface that the Active provider can't serve, either natively or through an Adapter. Calls to a Gap go to the Baseline provider for the **same Surface and index width**, one routine at a time. ADR 0015 applies the same rule to sparse operations; the opt-out below covers both Surfaces, and the rest of this record is about the dense one.
+A **Gap** is a routine in a Surface that the Active provider can't serve, either natively or through an Adapter. Calls to a Gap go to the Baseline provider for the **same Surface and index width**, one routine at a time. ADR 0015 applies the same rule to sparse operations; the opt-out below covers both Surfaces, and the rest of this record is about the dense one. The GPU library is the exception: a Gap there returns a status, because the Baseline provider would have to copy the data to the host (ADR 0019).
 
 - **Scope of the fallback.** It never crosses to the other width or another Surface, and never chains through vendor providers. Each call runs entirely on one provider.
 - **Lazy.** The Baseline provider is opened on the first Gap hit, never eagerly (unless `load = eager`, ADR 0005), so a second thread pool exists only once a Gap has actually been hit.
