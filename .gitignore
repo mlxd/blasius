@@ -16,7 +16,8 @@ __pycache__/
 examples/.venv/
 examples/install/
 
-# Local agent worktrees, settings and scratch checkouts
-.claude/
+# Local agent worktrees, settings and scratch checkouts; the shared settings are tracked
+.claude/*
+!.claude/settings.json
 .ext/
 .tmp/
