@@ -2,25 +2,27 @@
 //! Links the program to BLASius. `ndarray` calls the standard CBLAS names and `ndarray-linalg` the
 //! Fortran ones; two small libraries of BLASius have them, and pass each call to `libblasius`.
 //!
-//! There are two ways to find BLASius, and you choose:
+//! There are three ways to find BLASius, and you choose:
 //!
-//!     cargo run                     # an installed BLASius, through pkg-config: no Python
-//!     cargo run --features wheel    # the one that `pip install blasius` installed
+//!     cargo run --features wheel                 # the one that `pip install blasius` installed
+//!     BLASIUS_LIB_DIR=<its lib folder> cargo run # one you unpacked or installed: no Python
+//!     cargo run                                  # one that pkg-config finds: no Python either
 //!
-//! For the first way you can build BLASius from source and install it; that build runs Python. With
-//! no Python at all, download the wheel for your machine from https://pypi.org/project/blasius/#files.
-//! It is a zip file, and it has the libraries and their pkg-config files in it:
-//!
-//!     unzip blasius-*.whl -d blasius-wheel
-//!     export PKG_CONFIG_PATH="$PWD/blasius-wheel/blasius/lib/pkgconfig"
-//!     cargo run
+//! docs/tutorials/rust.md goes through the first two.
 
 use std::path::PathBuf;
 use std::process::{exit, Command};
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
-    let found = if cfg!(feature = "wheel") {
+    println!("cargo:rerun-if-env-changed=BLASIUS_LIB_DIR");
+    let found = if let Ok(dir) = std::env::var("BLASIUS_LIB_DIR") {
+        full_path(
+            "BLASIUS_LIB_DIR",
+            &dir,
+            "It is the folder that has libblasius in it.",
+        )
+    } else if cfg!(feature = "wheel") {
         ask(
             "PYTHON",
             "python3",
@@ -32,7 +34,8 @@ fn main() {
             "PKG_CONFIG",
             "pkg-config",
             &["--print-errors", "--variable=libdir", "blasius-fortran"],
-            "Set PKG_CONFIG_PATH to the full path of the lib/pkgconfig folder of an installed BLASius. \
+            "Set BLASIUS_LIB_DIR to the lib folder of a BLASius you unpacked or installed, or \
+             PKG_CONFIG_PATH to the full path of the pkgconfig folder in it. \
              To use the Python wheel instead, add `--features wheel`.",
         )
     };
@@ -63,8 +66,13 @@ fn ask(variable: &str, default: &str, args: &[&str], help: &str) -> Result<PathB
         let said = String::from_utf8_lossy(&output.stderr);
         return Err(format!("`{program}` said:\n{}\n{help}", said.trim_end()));
     }
-    let dir = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    PathBuf::from(&dir)
+    let dir = String::from_utf8_lossy(&output.stdout);
+    full_path(&format!("`{program}`"), dir.trim(), help)
+}
+
+/// The full path of the folder that `source` named.
+fn full_path(source: &str, dir: &str, help: &str) -> Result<PathBuf, String> {
+    PathBuf::from(dir)
         .canonicalize()
-        .map_err(|e| format!("`{program}` named the folder `{dir}`: {e}.\n{help}"))
+        .map_err(|e| format!("{source} named the folder `{dir}`: {e}.\n{help}"))
 }

@@ -7,7 +7,7 @@ license = "Apache-2.0"
 publish = false
 
 [features]
-# Take BLASius from the Python wheel. Without it, build.rs asks pkg-config, and no Python runs.
+# Take BLASius from the Python package. build.rs has the other ways to find it, and they run no Python.
 wheel = []
 
 [dependencies]

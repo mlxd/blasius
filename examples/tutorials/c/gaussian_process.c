@@ -7,15 +7,7 @@
  * new points, and how sure we are at each. It takes a Cholesky factorisation (LAPACK), triangular
  * solves and a product (BLAS).
  *
- * With an installed BLASius that pkg-config finds (PKG_CONFIG_PATH=<prefix>/lib/pkgconfig):
- *
- * cc gaussian_process.c $(pkg-config --cflags --libs blasius) -lm \
- *    -Wl,-rpath,$(pkg-config --variable=libdir blasius) -o gaussian_process
- *
- * Then run it twice. The second run uses the OpenBLAS of the system, with no new build:
- *
- * ./gaussian_process
- * BLASIUS_DENSE_PROVIDER=openblas ./gaussian_process
+ * docs/tutorials/c.md goes through it, and shows how to build and run it.
  */
 #include <math.h>
 #include <stdio.h>
@@ -30,15 +22,15 @@ enum { COL_MAJOR = 102, NO_TRANS = 111, TRANS = 112, LOWER = 122, NON_UNIT = 131
 /* How alike the curve is at two points: 1 at the same point, almost 0 when they are far apart. */
 static double kernel(double a, double b) { return exp(-(a - b) * (a - b) / 2); }
 
-/* Ask BLASius which library serves a routine. */
-static void print_provider(const char* routine) {
-    char text[8192]; /* holds the strings of `route` */
-    blasius_routine_route route;
-    const blasius_status status = blasius_get_route(routine, BLASIUS_WIDTH_LP64, &route, text, sizeof text, NULL);
-    if (status == BLASIUS_STATUS_OK && route.provider != NULL) {
-        printf("%s was served by %s\n", routine, route.provider);
+/* Ask BLASius which library does the work. */
+static void print_provider(void) {
+    char text[8192]; /* holds the strings of `info` */
+    blasius_slot_info info;
+    const blasius_status status = blasius_get_slot_info(BLASIUS_DENSE_LP64, &info, text, sizeof text, NULL);
+    if (status == BLASIUS_STATUS_OK && info.active) {
+        printf("BLASius used %s\n", info.provider_name);
     } else {
-        printf("%s: BLASius names no provider (%s)\n", routine, blasius_status_string(status));
+        printf("BLASius names no library (%s)\n", blasius_status_string(status));
     }
 }
 
@@ -89,6 +81,6 @@ int main(void) {
         const double variance = 1 - cblas_ddot(POINTS, v[j], 1, v[j], 1);
         printf("%6.4f  %7.4f  %7.4f     %6.4f\n", new_x[j], sin(new_x[j]), mean[j], 2 * sqrt(variance));
     }
-    print_provider("LAPACKE_dpotrf");
+    print_provider();
     return 0;
 }

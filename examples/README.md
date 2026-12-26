@@ -28,7 +28,7 @@ another Python in `PYTHON_BIN`.
 | [external/](external/) | BLASius as an installed package: `find_package(BLASius)`, then link `BLASius::blasius` |
 | [bench/](bench/) | One kernel, three binding modes, every provider: see [Benchmarks](#benchmarks) |
 | [python/blas_paths.py](python/blas_paths.py) | Finds the BLAS libraries on the machine (wheel-bundled, pip-installed oneMKL, system) and reports each one's symbol mangling |
-| [tutorials/c/](tutorials/c/), [tutorials/rust/](tutorials/rust/) | One workload, Gaussian process regression, in C and in Rust; each builds on its own |
+| [tutorials/c/](tutorials/c/), [tutorials/cpp/](tutorials/cpp/), [tutorials/fortran/](tutorials/fortran/), [tutorials/rust/](tutorials/rust/) | One workload, Gaussian process regression, in C, C++, Fortran and Rust; each builds on its own |
 | [run_examples.sh](run_examples.sh) | Builds everything and runs each example under every provider path |
 
 The script writes `.venv/`, `build/`, `install/` and `build-external/` here; git ignores them.

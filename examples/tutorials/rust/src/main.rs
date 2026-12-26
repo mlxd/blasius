@@ -5,13 +5,11 @@
 //! five new points, and how sure we are at each. The code is plain `ndarray` and `ndarray-linalg`;
 //! only `build.rs` knows about BLASius, and `provider_of`, which asks it who did the work.
 //!
-//! Run it twice. The second run uses the OpenBLAS of the system, with no new build:
-//!
-//!     cargo run
-//!     BLASIUS_DENSE_PROVIDER=openblas cargo run
+//! docs/tutorials/rust.md goes through it, and shows how to build and run it.
 
 use std::error::Error;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
+use std::path::Path;
 use std::process::ExitCode;
 
 use ndarray::{array, Array1, Array2, Axis};
@@ -58,7 +56,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             error_bar
         );
     }
-    println!("cblas_dgemv was served by {}", provider_of("cblas_dgemv")?);
+    println!("BLASius used {}", provider_of("cblas_dgemv")?);
     Ok(())
 }
 
@@ -113,9 +111,9 @@ fn provider_of(routine: &str) -> Result<String, Box<dyn Error>> {
         .into());
     }
     // SAFETY: `provider` points to a string in `text`, which is still alive.
-    Ok(unsafe { CStr::from_ptr(route.provider) }
-        .to_string_lossy()
-        .into_owned())
+    let library = unsafe { CStr::from_ptr(route.provider) }.to_string_lossy();
+    let name = Path::new(&*library).file_name().unwrap_or_default();
+    Ok(name.to_string_lossy().into_owned())
 }
 
 fn main() -> ExitCode {
