@@ -8,7 +8,7 @@ py = import('python').find_installation(pure: false)
 
 # blasius.pc from the blasius wheel: PKG_CONFIG_PATH is blasius.get_pkgconfig_dir()
 # (build-wheel.sh). The version range is the pin in pyproject.toml.
-blasius = dependency('blasius', method: 'pkg-config', version: ['>=0.1.0', '<0.2'])
+blasius = dependency('blasius', method: 'pkg-config', version: ['>=0.2.0', '<0.3'])
 message('BLASIUS_PKGCONFIG_LIBDIR=[' + blasius.get_variable(pkgconfig: 'libdir') + ']')
 
 py.extension_module(

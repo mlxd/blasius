@@ -12,7 +12,7 @@ project(blasius_fortran_modules_consumer LANGUAGES Fortran)
 
 set(BLASIUS_FROM "installed" CACHE STRING "installed | subdirectory")
 if(BLASIUS_FROM STREQUAL "installed")
-    find_package(BLASius 0.1 REQUIRED)
+    find_package(BLASius 0.2 REQUIRED)
 else()
     add_subdirectory(${BLASIUS_SRC} blasius EXCLUDE_FROM_ALL)
 endif()

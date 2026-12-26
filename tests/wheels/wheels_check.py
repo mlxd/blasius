@@ -148,6 +148,11 @@ def soversion_of(version: str) -> str:
     return f"{major}.{minor}"
 
 
+def pip_version(version: str) -> str:
+    """How a file name and pip spell `version`: a development build is 0.N.P-dev here, 0.N.P.dev0 there."""
+    return version.removesuffix("-dev") + (".dev0" if version.endswith("-dev") else "")
+
+
 def load_toml(path: Path) -> dict:
     return tomllib.loads(path.read_text())
 
@@ -242,7 +247,7 @@ def highlights(log: str) -> None:
 def test_config(a) -> None:
     src = Path(a.src)
     version = a.version
-    major, minor, patch = (int(x) for x in version.split("."))
+    major, minor, patch = (int(x) for x in version.removesuffix("-dev").split("."))
     sov = soversion_of(version)
     py = load_toml(src / "pyproject.toml")
 
@@ -297,8 +302,9 @@ def test_config(a) -> None:
           f"macOS arm64, 15.0, delocate")
 
     fc = load_toml(src / "tests" / "wheels" / "fake_consumer" / "pyproject.toml")
-    pin = f"blasius>={major}.{minor}.{{P}},<{major}.{minor + 1}"
-    pin_re = re.compile(rf"^blasius>={major}\.{minor}\.(\d+),<{major}\.{minor + 1}$")
+    # `.dev0`: the development build of this series satisfies the pin too.
+    pin = f"blasius>={major}.{minor}.{{P}}.dev0,<{major}.{minor + 1}"
+    pin_re = re.compile(rf"^blasius>={major}\.{minor}\.(\d+)\.dev0,<{major}\.{minor + 1}$")
     for where, reqs in (("build-system.requires", fc["build-system"]["requires"]),
                         ("dependencies", fc["project"]["dependencies"])):
         pins = [r for r in reqs if r.startswith("blasius")]
@@ -491,8 +497,8 @@ def test_sdist(a) -> None:
     sdists = sorted(dist.glob("blasius-*.tar.gz"))
     assert len(sdists) == 1, f"expected one sdist, found {sdists}"
     sdist = sdists[0]
-    assert sdist.name == f"blasius-{a.version}.tar.gz", f"sdist {sdist.name}"
-    top = f"blasius-{a.version}"
+    assert sdist.name == f"blasius-{pip_version(a.version)}.tar.gz", f"sdist {sdist.name}"
+    top = f"blasius-{pip_version(a.version)}"
     with tarfile.open(sdist) as tf:
         names = tf.getnames()
         pkg_info = tf.extractfile(f"{top}/PKG-INFO").read().decode()
@@ -681,7 +687,7 @@ def test_free_threaded(a) -> None:
     ft = [Path(p) for p in st["wheels"] if "-cp314t-" in Path(p).name]
     assert len(ft) == 1, f"no single cp314t wheel among {st['wheels']}"
     w = ft[0]
-    assert w.name.startswith(f"blasius-{a.version}-cp314-cp314t-") and POLICY in w.name, f"free-threaded wheel {w.name}"
+    assert w.name.startswith(f"blasius-{pip_version(a.version)}-cp314-cp314t-") and POLICY in w.name, f"free-threaded wheel {w.name}"
     with zipfile.ZipFile(w) as zf:
         ext = [n for n in zf.namelist() if re.fullmatch(r"blasius/_blasius\.[^/]+\.so", n)]
     assert ext == [f"blasius/_blasius.cpython-314t-{ARCH}-linux-gnu.so"], f"free-threaded extension {ext}"
@@ -943,7 +949,7 @@ def test_meson_consumer_build(a) -> None:
     for pin in pins:
         name, version = pin.split("==")
         assert f"{name}-{version}" in installed, f"the build did not install the pinned {pin}: {installed}"
-    assert f"blasius-{a.version}" in installed, f"the build did not install blasius {a.version}: {installed}"
+    assert f"blasius-{pip_version(a.version)}" in installed, f"the build did not install blasius {a.version}: {installed}"
     assert re.search(rf"Run-time dependency blasius found: YES {re.escape(a.version)}", log), (
         "meson did not find blasius through pkg-config")
     m = re.search(r"BLASIUS_PKGCONFIG_LIBDIR=\[([^]]*)\]", log)

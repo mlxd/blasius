@@ -24,14 +24,22 @@ RELEASE = [
 ]
 
 
-def test_the_version_is_read_from_the_project():
-    assert re.fullmatch(r"\d+\.\d+\.\d+", rel.version((ROOT / "CMakeLists.txt").read_text()))
-
-
 def test_tag():
     assert rel.tag_problems("v1.2.3", "1.2.3") == []
     for tag in ("1.2.3", "v1.2.4", "v1.2.3-rc1"):
         assert rel.tag_problems(tag, "1.2.3")
+
+
+@pytest.mark.parametrize("tag", ["v1.2.3", "v1.2.3-dev"])
+def test_a_development_version_is_no_release(tag):
+    (problem,) = rel.tag_problems(tag, "1.2.3-dev")
+    assert "tools/set_version.py 1.2.3 " in problem
+
+
+def test_a_trial_run_of_a_development_version():
+    names = [n.replace("1.2.3", "1.2.3.dev0") for n in RELEASE]
+    assert rel.file_problems(names, "1.2.3-dev") == []
+    assert rel.file_problems(RELEASE, "1.2.3-dev")
 
 
 def test_a_whole_release():

@@ -17,13 +17,17 @@ pkg-config, and from code that keeps a stock `cblas.h`.
 With BLASius [installed](BUILDING.md), or with the `blasius` wheel in your Python environment:
 
 ```cmake
-find_package(BLASius 0.1 REQUIRED)
+find_package(BLASius 0.2 REQUIRED)
 target_link_libraries(my_app PRIVATE BLASius::blasius)
 ```
 
 Pass `-DCMAKE_PREFIX_PATH=<prefix>` if BLASius is not in a standard place. The version check is
-`SameMinorVersion`: `0.1` takes any `0.1.x` and refuses `0.2`. The package needs CMake 3.24; with
+`SameMinorVersion`: `0.2` takes any `0.2.x` and refuses `0.3`. The package needs CMake 3.24; with
 an older one `find_package(BLASius)` reports it not found, and says why.
+
+**Moving to a new minor version.** While BLASius is at 0.x, each minor version may change the ABI, and
+the library's file name changes with it. Build your program again when you move from 0.1 to 0.2. A
+patch version needs no rebuild.
 
 **Finding the library at run time.** BLASius does not set your program's rpath. It must reach the
 installed `libblasius`, and through it the `blasius/` directory beside it. For a program in
@@ -44,9 +48,9 @@ With FetchContent, you can take an installed BLASius (a CMake install, or the wh
 ```cmake
 include(FetchContent)
 FetchContent_Declare(blasius
-    URL      https://example.org/blasius-0.1.0.tar.gz   # your release or mirror
+    URL      https://example.org/blasius-0.2.0.tar.gz   # your release or mirror
     URL_HASH SHA256=<hash of that archive>
-    FIND_PACKAGE_ARGS NAMES BLASius 0.1)   # find_package(BLASius 0.1) first
+    FIND_PACKAGE_ARGS NAMES BLASius 0.2)   # find_package(BLASius 0.2) first
 FetchContent_MakeAvailable(blasius)
 target_link_libraries(my_app PRIVATE BLASius::blasius)
 ```
@@ -154,14 +158,14 @@ finds them with `dependency()`; autotools and plain Makefiles use the same files
 
 ```meson
 # PKG_CONFIG_PATH=<prefix>/lib/pkgconfig meson setup build
-blasius_dep = dependency('blasius', version: ['>=0.1', '<0.2'])
+blasius_dep = dependency('blasius', version: ['>=0.2', '<0.3'])
 executable('my_app', 'main.c',
            dependencies: blasius_dep,
            install: true,
            install_rpath: '$ORIGIN/../lib')   # macOS: '@loader_path/../lib'
 ```
 
-`version: ['>=0.1', '<0.2']` is the same check as the CMake package's. The rpath follows [the same
+`version: ['>=0.2', '<0.3']` is the same check as the CMake package's. The rpath follows [the same
 rule](#consume-in-cmake) as for CMake; meson does not translate `$ORIGIN` for macOS. A program run
 from the build directory, or installed somewhere else, can take the absolute directory from the
 file: `build_rpath: blasius_dep.get_variable(pkgconfig: 'libdir')`.
@@ -184,7 +188,7 @@ export PKG_CONFIG_PATH=<prefix>/lib/pkgconfig
 cc main.c $(pkg-config --cflags --libs blasius) -Wl,-rpath,"$(pkg-config --variable=libdir blasius)" -o my_app
 ```
 
-In autotools, `PKG_CHECK_MODULES([BLASIUS], [blasius >= 0.1 blasius < 0.2])`.
+In autotools, `PKG_CHECK_MODULES([BLASIUS], [blasius >= 0.2 blasius < 0.3])`.
 
 **Static libblasius.** For a `BLASIUS_SHARED=OFF` install, ask for the static link with
 `dependency('blasius', static: true)`, `meson setup -Dprefer_static=true` or
@@ -216,7 +220,7 @@ fallback:
 # subprojects/blasius.wrap
 [wrap-git]
 url = https://github.com/mlxd/blasius.git
-revision = v0.1.0
+revision = v0.2.0
 depth = 1
 
 [provide]
@@ -224,7 +228,7 @@ dependency_names = blasius, blasius-compat, blasius-compat64, blasius-override, 
 ```
 
 ```meson
-blasius_dep = dependency('blasius', version: ['>=0.1', '<0.2'],
+blasius_dep = dependency('blasius', version: ['>=0.2', '<0.3'],
                          fallback: ['blasius', 'blasius_dep'])
 executable('my_app', 'main.c',
            dependencies: blasius_dep,

@@ -33,13 +33,13 @@
 namespace blasius::build {
 
 /**
- * @brief The project version, "MAJOR.MINOR.PATCH" (blasius_version(); a pin library must report
- *        the same).
+ * @brief The version, "MAJOR.MINOR.PATCH", with "-dev" after it between releases
+ *        (blasius_version(); a pin library must report the same).
  *
  * A C string, not a `std::string_view`: it is handed to C callers as one (blasius_version(),
  * blasius_pin_library), and compares as a `std::string_view` wherever it is checked.
  */
-inline constexpr const char* kVersion = "@PROJECT_VERSION@";
+inline constexpr const char* kVersion = "@BLASIUS_VERSION@";
 
 /**
  * @brief SHA-256 of the generated CBLAS and LAPACKE tables the pinned entries are expanded from

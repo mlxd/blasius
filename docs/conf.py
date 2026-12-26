@@ -31,14 +31,16 @@ logger = logging.getLogger(__name__)
 DOCS = Path(__file__).resolve().parent
 ROOT = DOCS.parent
 
-_version = re.search(r'project\("blasius"\s+VERSION\s+([0-9.]+)',
-                     (ROOT / "CMakeLists.txt").read_text())
+sys.path.insert(0, str(ROOT / "tools"))
+import set_version  # noqa: E402
+
+_version = set_version.stated((ROOT / "CMakeLists.txt").read_text())
 
 project = "BLASius"
 author = "The BLASius contributors"
 copyright = "Lee James O'Riordan and the BLASius contributors"
-release = _version.group(1) if _version else "unknown"
-version = ".".join(release.split(".")[:2])
+release = str(_version)
+version = _version.series
 
 extensions = [
     "myst_parser",

@@ -20,7 +20,7 @@ set(BLASIUS_SRC "" CACHE PATH "BLASius source tree (subdir, fetch)")
 set(FAKE_SRC "" CACHE FILEPATH "the fake static OpenBLAS source (tests/static_reg/fake_openblas.c)")
 
 if(BLASIUS_FROM STREQUAL "package")
-    find_package(BLASius 0.1 REQUIRED)
+    find_package(BLASius 0.2 REQUIRED)
 elseif(BLASIUS_FROM STREQUAL "subdir")
     add_subdirectory(${BLASIUS_SRC} blasius EXCLUDE_FROM_ALL)
 elseif(BLASIUS_FROM STREQUAL "fetch")

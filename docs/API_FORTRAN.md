@@ -98,7 +98,7 @@ end program app
 
 ```cmake
 project(app LANGUAGES Fortran)
-find_package(BLASius 0.1 REQUIRED)        # or add_subdirectory(blasius)
+find_package(BLASius 0.2 REQUIRED)        # or add_subdirectory(blasius)
 blasius_add_fortran_modules(blas)         # compiles the modules into a library named blas
 add_executable(app app.f90)
 target_link_libraries(app PRIVATE blas)

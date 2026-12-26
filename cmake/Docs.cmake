@@ -59,7 +59,7 @@ endif()
 
 set(_docs_common -DSRC_DIR=${PROJECT_SOURCE_DIR}
                  -DSPHINX=${BLASIUS_VENV}/bin/sphinx-build
-                 -DDOXYGEN=${_doxygen} -DVERSION=${PROJECT_VERSION})
+                 -DDOXYGEN=${_doxygen} -DVERSION=${BLASIUS_VERSION})
 add_custom_target(blasius_docs
     COMMAND ${CMAKE_COMMAND} ${_docs_common} -DOUT_DIR=${PROJECT_BINARY_DIR}/docs
             -DMODE=target -P ${PROJECT_SOURCE_DIR}/cmake/docs_build.cmake

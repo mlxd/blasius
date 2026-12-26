@@ -7,8 +7,8 @@
 # tests/consumers/meson/meson_check.cmake (MODE=subproject).
 project('blasius_meson_subproject', 'c', meson_version: '>=1.1.0')
 
-blasius_dep = dependency('blasius', version: '>=0.1', fallback: ['blasius', 'blasius_dep'])
-blasius_compat_dep = dependency('blasius-compat', version: '>=0.1',
+blasius_dep = dependency('blasius', version: '>=0.2', fallback: ['blasius', 'blasius_dep'])
+blasius_compat_dep = dependency('blasius-compat', version: '>=0.2',
                                 fallback: ['blasius', 'blasius_compat_dep'])
 
 # build_rpath: the library directory of the installed copy or of the

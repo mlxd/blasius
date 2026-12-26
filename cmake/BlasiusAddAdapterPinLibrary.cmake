@@ -102,7 +102,7 @@ function(blasius_add_adapter_pin_library target)
         POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
     # The build the library reports: its own copy of pin_library_build.hpp, configured from the
     # installed template with the package's version and the hash of the tables it compiles.
-    set(PIN_VERSION ${BLASius_VERSION})
+    set(PIN_VERSION ${BLASIUS_VERSION_FULL})
     set(PIN_HASH ${_hash})
     set(_generated ${CMAKE_CURRENT_BINARY_DIR}/${target}_pin_build)
     configure_file(${BLASIUS_PIN_SOURCE_DIR}/pin_library_build.hpp.in ${_generated}/pin_library_build.hpp @ONLY)

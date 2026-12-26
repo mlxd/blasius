@@ -61,7 +61,7 @@ set(_py ${_venv}/bin/python)
 set(_work ${CMAKE_CURRENT_BINARY_DIR}/work)
 set(_check ${CMAKE_CURRENT_SOURCE_DIR}/wheel_check.py)
 set(_opts --src ${PROJECT_SOURCE_DIR} --work ${_work}
-          --blasius-version ${PROJECT_VERSION} --baseline-dir "${_wheel_baseline}"
+          --blasius-version ${BLASIUS_VERSION} --baseline-dir "${_wheel_baseline}"
           --cc ${CMAKE_C_COMPILER} --cxx ${CMAKE_CXX_COMPILER} --readelf ${CMAKE_READELF})
 if(BLASIUS_FORTRAN_ADAPTERS)
     list(APPEND _opts --ref-lapack ${blasius_ref_lapack_SOURCE_DIR})

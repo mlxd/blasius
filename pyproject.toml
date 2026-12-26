@@ -77,7 +77,8 @@ wheel.packages = ["python/blasius"]
 [tool.scikit-build.metadata.version]
 provider = "scikit_build_core.metadata.regex"
 input = "CMakeLists.txt"
-regex = 'project\("blasius"\s+VERSION\s+(?P<value>[0-9]+\.[0-9]+\.[0-9]+)'
+regex = 'project\("blasius"\s+VERSION\s+(?P<value>[0-9]+\.[0-9]+\.[0-9]+)[\s\S]*?\nset\(BLASIUS_VERSION_MARK "(?P<mark>(-dev)?)"\)'
+result = "{value}{mark}"
 
 [tool.scikit-build.cmake.define]
 # manylinux defaults to lib64; the wheel layout and the helpers need lib.

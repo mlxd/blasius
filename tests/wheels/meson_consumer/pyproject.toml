@@ -22,7 +22,7 @@
 # project version.
 
 [build-system]
-requires = ["meson-python>=0.22.1", "meson>=1.12.1", "ninja>=1.13.2", "blasius>=0.1.0,<0.2"]
+requires = ["meson-python>=0.22.1", "meson>=1.12.1", "ninja>=1.13.2", "blasius>=0.2.0.dev0,<0.3"]
 build-backend = "mesonpy"
 
 [project]
@@ -31,7 +31,7 @@ version = "0.0.0"
 description = "Test-only meson-python Consumer wheel of the blasius wheel"
 requires-python = ">=3.12"
 license = "Apache-2.0"
-dependencies = ["blasius>=0.1.0,<0.2"]
+dependencies = ["blasius>=0.2.0.dev0,<0.3"]
 
 [tool.meson-python]
 # A cp312-abi3 wheel: the extension is built on the stable ABI (limited_api in meson.build).

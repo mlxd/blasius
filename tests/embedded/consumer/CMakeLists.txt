@@ -16,7 +16,7 @@ cmake_minimum_required(VERSION 3.24)
 # (its IMPORTED_LINK_INTERFACE_LANGUAGES).
 project(blasius_embedded_consumer LANGUAGES C CXX)
 
-find_package(BLASius 0.1 REQUIRED)
+find_package(BLASius 0.2 REQUIRED)
 
 add_executable(app app.c checks.c)
 target_link_libraries(app PRIVATE BLASius::blasius)

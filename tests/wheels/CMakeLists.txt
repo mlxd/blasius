@@ -35,7 +35,7 @@ set(_py ${_venv}/bin/python)
 set(_check ${CMAKE_CURRENT_SOURCE_DIR}/wheels_check.py)
 find_program(BLASIUS_READELF NAMES readelf DOC "readelf for the wheel checks")
 set(_opts --src ${PROJECT_SOURCE_DIR} --work ${CMAKE_CURRENT_BINARY_DIR}/work
-          --blasius-version ${PROJECT_VERSION} --cc ${CMAKE_C_COMPILER} --cxx ${CMAKE_CXX_COMPILER}
+          --blasius-version ${BLASIUS_VERSION} --cc ${CMAKE_C_COMPILER} --cxx ${CMAKE_CXX_COMPILER}
           --readelf ${BLASIUS_READELF})
 if(BLASIUS_FORTRAN_ADAPTERS)
     list(APPEND _opts --ref-lapack ${blasius_ref_lapack_SOURCE_DIR})

@@ -10,7 +10,7 @@ fortrandir=@PC_FORTRANDIR@
 
 Name: blasius
 Description: BLAS and LAPACK dynamic dispatch: prefixed CBLAS/LAPACKE names, provider chosen at run time
-Version: @PROJECT_VERSION@
+Version: @BLASIUS_VERSION@
 Cflags: -I${includedir}@PC_CFLAGS_EXTRA@
 Libs: -L${libdir} -lblasius
 @PC_LIBS_PRIVATE_LINE@
