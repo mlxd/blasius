@@ -35,6 +35,13 @@ precedence = "closest"
 SPDX-FileCopyrightText = ["Lee James O'Riordan", "The BLASius contributors"]
 SPDX-License-Identifier = "Apache-2.0"
 
+# cargo writes this file whole, and drops any comment of ours.
+[[annotations]]
+path = "examples/tutorials/rust/Cargo.lock"
+precedence = "closest"
+SPDX-FileCopyrightText = ["Lee James O'Riordan", "The BLASius contributors"]
+SPDX-License-Identifier = "Apache-2.0"
+
 # These generators carry their own tag, but also emit the tag line from Python
 # string literals that reuse misreads as an expression ('Apache-2.0\n"').
 [[annotations]]

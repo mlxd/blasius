@@ -12,4 +12,5 @@ examples/external
 examples/bench
 examples/python
 examples/tutorials-python
+examples/tutorials
 ```

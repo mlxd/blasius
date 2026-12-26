@@ -262,6 +262,9 @@ endif()
 # The blasius Python package: blasius_wheel_rpath, and the wheel (label python).
 add_subdirectory(python)
 
+# The C and Rust tutorial programs (label tutorials).
+add_subdirectory(tutorials/native)
+
 # The optional packages behind blasius.dropin (python/addons), each with the package it serves.
 add_subdirectory(addons/jax)
 

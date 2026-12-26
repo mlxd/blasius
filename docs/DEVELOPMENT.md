@@ -1230,11 +1230,13 @@ cmake --preset default \
     -DBLASIUS_TEST_AOCL_SPARSE_LIB=<aoclda.libs>/libaoclsparse-<hash>.so.<version> \
     -DBLASIUS_TEST_SCIPY_OPENBLAS=<venv>/lib/python3.14/site-packages/scipy.libs/libscipy_openblas-<hash>.so \
     -DBLASIUS_TEST_OPENBLAS_STATIC=<libopenblas.a> \
-    -DBLASIUS_TEST_TORCH=<torch venv>/bin/python
+    -DBLASIUS_TEST_TORCH=<torch venv>/bin/python \
+    -DBLASIUS_TEST_RUST=ON
 ```
 
 - `<venv>` has `pip install mkl scipy`, and `<aoclda.libs>` comes with the `aoclda` wheel.
 - `<torch venv>`: see [Python package tests](#python-package-tests).
+- The Rust tutorial needs `cargo`, and the network for its crates on the first run.
 - The static OpenBLAS needs plain names, LAPACKE and no Fortran runtime: build it with `C_LAPACK=1 NOFORTRAN=1`.
 - The Python tests also need `pip install scipy-openblas32 scipy-openblas64` in the tooling venv.
 - arpack-ng, for the `slow` tests: `-DBLASIUS_TEST_ARPACK=<archive>` ([Fortran entry points](#fortran-entry-points)).

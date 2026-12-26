@@ -15,6 +15,7 @@ __pycache__/
 .venv/
 examples/.venv/
 examples/install/
+examples/tutorials/rust/target/
 
 # Local agent worktrees, settings and scratch checkouts; the shared settings are tracked
 .claude/*
