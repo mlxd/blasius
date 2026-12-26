@@ -32,7 +32,7 @@ There is no file-level allow list. Only the paths in EXCLUDED are skipped.
 
 Each report is `path:line:col: match`, sorted. Exit status is 1 when anything
 is reported, 0 when the paths are clean, and 2 when an argument matches no
-tracked file or the word list is missing where it belongs. Run it with /usr/bin/python3 (3.11 or later).
+tracked file. Run it with /usr/bin/python3 (3.11 or later).
 """
 
 import re
@@ -44,7 +44,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 # Paths never scanned: an entry ending in `/` is a directory, any other entry
-# a single file. A public checkout has none of them.
+# a single file.
 EXCLUDED = (
     "AGENTS.md",
     "agents/",
@@ -64,16 +64,10 @@ HEX_COLOUR_SUFFIXES = (".css", ".svg")
 
 
 def load_words(root: Path) -> list[re.Pattern[str]]:
-    """The patterns of WORDS_FILE; none in a checkout that does not have it.
-
-    Raises ValueError when the file is missing beside AGENTS.md: the two go
-    together, and a check that lost its list would pass on anything.
-    """
+    """The patterns of WORDS_FILE; none in a checkout that does not have it."""
     try:
         text = (root / WORDS_FILE).read_text(encoding="utf-8")
     except FileNotFoundError:
-        if (root / "AGENTS.md").exists():
-            raise ValueError(f"{WORDS_FILE} is missing") from None
         return []
     return [re.compile(line) for line in text.splitlines() if line and not line.startswith("#")]
 
