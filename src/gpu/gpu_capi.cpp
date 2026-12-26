@@ -74,7 +74,6 @@ blasius_status answer(int code) noexcept {
 /** @brief Set `entry` to the symbol `name`, or to null. */
 template <class F>
 void find(dl::Handle library, const char* name, F& entry) {
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): dlsym returns a function's address as void*
     entry = reinterpret_cast<F>(dl::sym(library, name));
 }
 

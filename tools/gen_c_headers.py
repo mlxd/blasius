@@ -385,7 +385,8 @@ class Libclang:
     def _qual(self, c):
         parts = []
         while c is not None and c.kind != self.ci.CursorKind.TRANSLATION_UNIT:
-            parts.append(c.spelling)
+            if c.kind != self.ci.CursorKind.LINKAGE_SPEC:
+                parts.append(c.spelling)
             c = c.semantic_parent
         return parts[::-1]
 

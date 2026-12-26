@@ -62,6 +62,7 @@ if(BLASIUS_TESTS)
     find_package(Threads REQUIRED)
     add_executable(blasius_gpu_tests test_gpu.cpp test_gpu_c.c)
     target_link_libraries(blasius_gpu_tests PRIVATE blasius_gpu Catch2::Catch2WithMain Threads::Threads ${CMAKE_DL_LIBS})
+    target_include_directories(blasius_gpu_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/mgr) # dl.hpp
     target_compile_definitions(blasius_gpu_tests PRIVATE ${_fakes})
     add_dependencies(blasius_gpu_tests ${_fake_targets})
     include(${PROJECT_SOURCE_DIR}/cmake/BlasiusCatch.cmake)

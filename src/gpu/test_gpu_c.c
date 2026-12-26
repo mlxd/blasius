@@ -9,8 +9,7 @@
 #include "blasius/blasius_gpu.h"
 
 /** @brief `c = alpha * a * b` for 1x1 matrices on the null stream, called from C. */
-/* NOLINTNEXTLINE(misc-use-internal-linkage): test_gpu.cpp calls it */
-blasius_status gpu_c_zgemm(double alpha_real, double alpha_imag, const void* a, const void* b, void* c);
+extern blasius_status gpu_c_zgemm(double alpha_real, double alpha_imag, const void* a, const void* b, void* c);
 
 blasius_status gpu_c_zgemm(double alpha_real, double alpha_imag, const void* a, const void* b, void* c) {
     const blasius_complex_double alpha = {alpha_real, alpha_imag};

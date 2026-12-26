@@ -99,7 +99,6 @@ bool aligned(const T* p) {
 
 } // namespace
 
-// NOLINTBEGIN(misc-use-internal-linkage): a fixture shared library: these are its exported ABI
 extern "C" {
 
 int fake_create_status = 0; // what the next calls of each kind return
@@ -138,7 +137,6 @@ int cublasSetStream_v2(void* h, void* s) {
 }
 
 } // extern "C"
-// NOLINTEND(misc-use-internal-linkage)
 
 namespace {
 
@@ -225,18 +223,17 @@ int gemv(Handle* h, int op, I m, I n, const T* alpha, const T* a, I lda, const T
 
 // The exported names, one set per datatype and spelling. Only the preprocessor can put a name together.
 // The types are those libblasius_gpu calls with, which UBSan's function check compares.
-// NOLINTBEGIN(bugprone-macro-parentheses): the arguments are types and names
 #define FAKE_GEMM(name, T, I)                                                                                                         \
-    int name(void* h, int ta, int tb, I m, I n, I k, const T* al, const T* a, I lda, const T* b, I ldb, const T* be, T* c, I ldc) {   \
+    int name(void* h, int ta, int tb, I m, I n, I k, const T* al, const T* a, I lda, const T* b, I ldb, const T* be, T c[], I ldc) {  \
         return gemm(static_cast<Handle*>(h), ta, tb, m, n, k, numbers(al), numbers(a), lda, numbers(b), ldb, numbers(be), numbers(c), \
                     ldc);                                                                                                             \
     }
 #define FAKE_TRSM(name, T, I)                                                                                            \
-    int name(void* h, int side, int fill, int op, int unit, I m, I n, const T* al, const T* a, I lda, T* b, I ldb) {     \
+    int name(void* h, int side, int fill, int op, int unit, I m, I n, const T* al, const T* a, I lda, T b[], I ldb) {    \
         return trsm(static_cast<Handle*>(h), side, fill, op, unit, m, n, numbers(al), numbers(a), lda, numbers(b), ldb); \
     }
 #define FAKE_GEMV(name, T, I)                                                                                                          \
-    int name(void* h, int op, I m, I n, const T* al, const T* a, I lda, const T* x, I incx, const T* be, T* y, I incy) {               \
+    int name(void* h, int op, I m, I n, const T* al, const T* a, I lda, const T* x, I incx, const T* be, T y[], I incy) {              \
         return gemv(static_cast<Handle*>(h), op, m, n, numbers(al), numbers(a), lda, numbers(x), incx, numbers(be), numbers(y), incy); \
     }
 #define FAKE_TYPES(ROUTINE, name, suffix, I)                 \
@@ -244,9 +241,7 @@ int gemv(Handle* h, int op, I m, I n, const T* alpha, const T* a, I lda, const T
     ROUTINE(cublasD##name##suffix, double, I)                \
     ROUTINE(cublasC##name##suffix, blasius_complex_float, I) \
     ROUTINE(cublasZ##name##suffix, blasius_complex_double, I)
-// NOLINTEND(bugprone-macro-parentheses)
 
-// NOLINTBEGIN(misc-use-internal-linkage): a fixture shared library: these are its exported ABI
 extern "C" {
 FAKE_TYPES(FAKE_GEMM, gemm, _v2, int)
 FAKE_TYPES(FAKE_GEMV, gemv, _v2, int)
@@ -261,4 +256,3 @@ FAKE_TYPES(FAKE_TRSM, trsm, _v2_64, std::int64_t)
 #endif
 #endif
 } // extern "C"
-// NOLINTEND(misc-use-internal-linkage)

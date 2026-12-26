@@ -32,6 +32,7 @@
 #include <vector>
 
 #include "blasius/blasius_gpu.h"
+#include "dl.hpp"
 
 extern "C" blasius_status gpu_c_zgemm(double alpha_real, double alpha_imag, const void* a, const void* b, void* c);
 
@@ -446,7 +447,7 @@ TEST_CASE("A library that is not cuBLAS is refused and the earlier choice stays"
     CHECK(blasius_gpu_set_provider("") == BLASIUS_STATUS_BAD_VALUE);
     CHECK(blasius_gpu_set_provider("libm.so.6") == BLASIUS_STATUS_SYMBOL_NOT_FOUND);
     REQUIRE(blasius_gpu_set_provider("/no/such/libcublas.so") == BLASIUS_STATUS_LIBRARY_NOT_FOUND);
-    const char* reason = dlerror(); // NOLINT(concurrency-mt-unsafe): glibc keeps the dlerror state per thread
+    const char* reason = blasius::detail::dl::last_error();
     REQUIRE(reason != nullptr);
     CHECK(std::string_view{reason}.find("/no/such/libcublas.so") != std::string_view::npos);
 
@@ -712,9 +713,9 @@ namespace {
 
 /** @brief The cuBLAS libraries BLASIUS_TEST_CUBLAS names; skips, or fails when they are expected, without it. */
 std::vector<std::string> cublasLibraries() {
-    const char* list = std::getenv("BLASIUS_TEST_CUBLAS"); // NOLINT(concurrency-mt-unsafe): nothing writes the environment here
+    const char* list = ::secure_getenv("BLASIUS_TEST_CUBLAS");
     if (list == nullptr || *list == '\0') {
-        const char* expected = std::getenv("BLASIUS_EXPECT_PROVIDER"); // NOLINT(concurrency-mt-unsafe): as above
+        const char* expected = ::secure_getenv("BLASIUS_EXPECT_PROVIDER");
         if (expected != nullptr && std::string_view{expected} == "cublas") {
             FAIL("BLASIUS_EXPECT_PROVIDER=cublas but BLASIUS_TEST_CUBLAS is not set");
         }

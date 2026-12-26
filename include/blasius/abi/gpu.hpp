@@ -70,14 +70,15 @@
 #include "status.hpp"
 #include "types.hpp"
 
-// NOLINTNEXTLINE(modernize-concat-nested-namespaces): C++11, the floor for C++ readers of the C headers
 namespace blasius {
+extern "C" {
 namespace abi {
 /** @brief The incomplete struct behind ::blasius_gpu_context; libblasius_gpu defines it. */
 struct gpu_context_s;
 /** @brief An opaque GPU context: one provider and one stream of the caller, bound together for life. */
 using gpu_context = gpu_context_s;
 } // namespace abi
+} // extern "C"
 } // namespace blasius
 
 /**
