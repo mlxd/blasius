@@ -28,7 +28,6 @@ function(blasius_fake_set suffix)
     target_link_options(blasius_fake_lazy_${suffix} PRIVATE -Wl,-z,lazy)
 
     blasius_fake_object(blasius_fake_versioned_${suffix} ${_fx}/fake_versioned.c)
-    target_sources(blasius_fake_versioned_${suffix} PRIVATE ${_fx}/fake_hidden_v1.S)
     target_link_options(blasius_fake_versioned_${suffix} PRIVATE
         -Wl,-z,relro,-z,now -Wl,--version-script=${_fx}/fake_versioned.map)
     set_property(TARGET blasius_fake_versioned_${suffix} APPEND PROPERTY
