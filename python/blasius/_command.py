@@ -12,8 +12,8 @@ configuration lines, and with ``--write`` puts them in the wheel's
 an explicit command (ADR 0007).
 
 This script runs the executable, handing on the lib dirs of installed
-scipy-openblas wheels so the ``scipy-openblas`` word can be found, as it can be
-after ``import blasius``.
+scipy-openblas and oneMKL wheels so the words ``scipy-openblas`` and ``mkl`` can find them, as
+they can after ``import blasius``.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import _scipy_openblas_lib_dirs
+from . import _provider_lib_dirs
 
 
 def executable() -> Path:
@@ -39,8 +39,8 @@ def main() -> None:
         return run(sys.argv[2:])
     exe = executable()
     args = [str(exe)]
-    for w, lib_dir in _scipy_openblas_lib_dirs():
-        args += ["--discovery-dir", f"scipy-openblas:{w}:{lib_dir}"]
+    for word, w, lib_dir in _provider_lib_dirs():
+        args += ["--discovery-dir", f"{word}:{w}:{lib_dir}"]
     args += sys.argv[1:]
     sys.stdout.flush()
     os.execv(exe, args)

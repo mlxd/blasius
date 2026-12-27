@@ -8,7 +8,7 @@ tests/capi/test_runtime_c.c and their C++ twins in tests/cxx, written through
 `import blasius`, on the same fixture providers and with the same expected
 results; then the Python-only ones (ConfigError, caller attribution by module,
 an import that reads no configuration and the eager load at the first call,
-the concurrent stress, scipy-openblas discovery) and the log sink (the logging
+the concurrent stress, scipy-openblas and pip-installed oneMKL discovery) and the log sink (the logging
 forwarder, Python sinks, native threads, the LAPACKE info helpers).
 
     python -B -m pytest -s -p no:logging -p no:warnings bindings_check.py::test_<case> \
@@ -27,6 +27,8 @@ Fixtures, by name:
     fortran_a        prefix fxf_: Fortran LAPACK only (the adapter case)
     bypass_consumer, bypass_object
                      an override Consumer and the object preloaded ahead of it
+    plain            plain names, ILP64 suffix _64; cblas_ddot returns 10 times
+                     the dot product (the stand-in for libmkl_rt)
     duration         seconds the stress case runs (default 3)
 
 Standard library, pytest and blasius. `fake_consumer.py`, beside this file, is
@@ -1118,6 +1120,54 @@ def test_scipy_openblas() -> None:
         i = info(blasius.dense_ilp64)
         print(f"dense ilp64: {i!r}")
         assert "scipy_openblas64" in i.library_path
+
+
+def pip_mkl() -> Path:
+    """The libmkl_rt of the installed `mkl` distribution (a stand-in: wheel_check.py). It is
+    outside this environment's sys.prefix, as after `pip install --user`."""
+    import importlib.metadata
+    (lib,) = [f for f in importlib.metadata.files("mkl") if f.name.startswith("libmkl_rt.so")]
+    path = Path(lib.locate()).resolve()
+    assert path.is_file() and not path.is_relative_to(sys.prefix), path
+    return path
+
+
+def dense_ddots() -> tuple[float, float]:
+    """One dispatched ddot (3 when correct) per width, which opens both dense Slots."""
+    return DISPATCH_DDOT(3, ONES, 1, ONES, 1), DISPATCH_DDOT64(3, ONES, 1, ONES, 1)
+
+
+def expect_mkl(library: Path) -> None:
+    """Both dense Slots are on the stand-in at `library`."""
+    assert dense_ddots() == (30.0, 30.0)
+    for s, suffix in ((blasius.dense_lp64, ""), (blasius.dense_ilp64, "_64")):
+        i = info(s)
+        assert i.active and i.provider_name == library.name and i.suffix == suffix, f"{i!r}"
+        assert Path(i.library_path).resolve() == library.resolve(), f"{i.library_path} is not {library}"
+
+
+def test_mkl_from_pip() -> None:
+    """BLASIUS_DENSE_ALL_PROVIDER=mkl without MKLROOT: the oneMKL that pip installed serves both widths."""
+    expect_mkl(pip_mkl())
+
+
+def test_mkl_not_named() -> None:
+    """The same oneMKL, which nothing names: the Shipped baseline serves, and oneMKL is not opened."""
+    library = pip_mkl()
+    assert dense_ddots() == (3.0, 3.0)
+    for s in (blasius.dense_lp64, blasius.dense_ilp64):
+        assert base(info(s).library_path).startswith("libblasius_openblas_"), f"{info(s)!r}"
+    assert not [m for m in mapped() if base(m) == library.name]
+    # Named while the program runs, it is found too.
+    ok(blasius.set_provider(blasius.dense_all, name="mkl"))
+    expect_mkl(library)
+
+
+def test_mkl_root_first() -> None:
+    """MKLROOT names another oneMKL, and it wins over the one that pip installed."""
+    library = Path(os.environ["MKLROOT"]) / "lib" / "libmkl_rt.so.3"
+    assert library.is_file() and library != pip_mkl()
+    expect_mkl(library)
 
 
 # ================================================================ stress ====

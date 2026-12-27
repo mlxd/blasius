@@ -777,7 +777,7 @@ void bind_runtime(nb::module_& m) {
         "A short, static, lower-case name for a status.");
 
     // Private: the lib dir of an installed provider wheel for discovery by word
-    // (blasius/__init__.py hands in scipy-openblas32 and scipy-openblas64).
+    // (blasius/__init__.py hands in scipy-openblas32, scipy-openblas64 and mkl).
     m.def(
         "_set_discovery_dir",
         [](const std::string& word, blasius::width w, const std::optional<std::string>& dir) {

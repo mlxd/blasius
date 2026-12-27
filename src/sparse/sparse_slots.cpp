@@ -28,8 +28,8 @@ const char* widthName(config::IndexWidth width) { return width == config::IndexW
  * @brief The library `mkl` opens when the configuration names the word alone; a path or `lib=` in
  *        sparse.provider names another one.
  *
- * Found as the dense word `mkl` is (`MKLROOT`, the install directories, then the loader's names), so
- * both Surfaces open one library. One MKL serves both widths. Empty on a platform where the word is
+ * Found as the dense word `mkl` is (`MKLROOT`, the one that pip installed, the install directories,
+ * then the loader's names), so both Surfaces open one library. One MKL serves both widths. Empty on a platform where the word is
  * not offered.
  */
 std::string mklDefaultLibrary(config::IndexWidth /*width*/) {

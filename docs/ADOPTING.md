@@ -61,7 +61,7 @@ requirements, scikit-build-core and meson-python) is in
 extension, and so before its first BLAS call. The import loads the blasius wheel's
 libblasius, and the Consumer's extension then matches that copy by SONAME (install name
 on macOS). The import also installs the forwarding log sink, sets up the threadpoolctl
-controller, and tells provider discovery where installed scipy-openblas wheels are.
+controller, and tells provider discovery where installed scipy-openblas and oneMKL wheels are.
 Records logged before it go to the C stderr. The import reads no configuration and opens
 no provider.
 

@@ -14,7 +14,7 @@ set_target_properties(blasius_command PROPERTIES OUTPUT_NAME blasius)
 # blasius_presets: the provider words and their thread-control facts.
 # dladdr is in libdl before glibc 2.34 (manylinux_2_28 wheels).
 target_link_libraries(blasius_command PRIVATE BLASius::blasius blasius_spec blasius_presets ${CMAKE_DL_LIBS})
-# blasius_private.h: the scipy-openblas discovery dirs the Python wrapper hands on.
+# blasius_private.h: the discovery dirs of pip-installed providers the Python wrapper hands on.
 # build_config.hpp: the directory of this build's configuration file.
 target_include_directories(blasius_command PRIVATE ${PROJECT_SOURCE_DIR}/src/capi ${PROJECT_SOURCE_DIR}/src/utils
                            ${PROJECT_BINARY_DIR}/src/config)

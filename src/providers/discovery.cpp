@@ -252,13 +252,12 @@ DiscoveryResult discover(presets::Provider provider, presets::Platform platform,
                 break;
             }
             case LocationKind::Binding: {
-                label = std::string{describe(loc.kind)};
                 const auto dir = ctx.binding ? ctx.binding(word, width) : bindingDir(word, width);
                 if (!dir) {
-                    out.searched.push_back(label + " (none handed in)");
+                    out.searched.push_back(std::string{describe(loc.kind)} + " (none handed in)");
                     continue;
                 }
-                label += " " + *dir;
+                label = *dir;
                 dirs = expand(fs::path{*dir}, "", true);
                 break;
             }

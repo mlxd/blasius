@@ -29,19 +29,20 @@ With nothing chosen in a build with no Shipped baseline for a width (`BLASIUS_BA
 
 `armpl` loads `_mp` and `aocl` loads `MT` by default; `threading=serial` selects the serial file. ArmPL's Linux `_mp` file leaves its OpenMP runtime undefined with no `DT_NEEDED` on one, so BLASius preloads the runtime the preset names with `RTLD_GLOBAL` before opening it (a **Runtime preload**). The preload is held to the one-LLVM-family-runtime rule of ADR 0001 and refused before the `dlopen` when it would break it; the remaining cost is oversubscription in Consumers that already use OpenMP. On macOS, where `_mp` depends on a bundled `libomp` that an absolute-path load can't find unaided, `armpl` falls back to the serial file with a Warning when that runtime can't be preloaded.
 
-Each word is one data entry (`presets/providers.toml`). Discovery is first match: explicit path, then the vendor environment variable, then standard install locations, then the bare loader name. Where a glob finds several versions, the highest wins.
+Each word is one data entry (`presets/providers.toml`). Discovery is first match: explicit path, then the vendor environment variable, then the lib dir that `import blasius` hands in for a pip-installed library, then standard install locations, then the bare loader name. Where a glob finds several versions, the highest wins.
 
 | Word | Platforms | Discovery after explicit path | Width selected by | Mangling |
 |---|---|---|---|---|
 | `openblas` | Linux, macOS | Homebrew keg on macOS; loader names | soname, plain or `64_` tried at load | Plain or `64_` |
 | `scipy-openblas` | Linux, macOS | `import blasius` hands in the wheels' lib dirs; elsewhere explicit path only | Separate packages | `scipy_`, plus `64_` on ILP64 |
 | `netlib` | Linux | Loader names | soname | Plain or `_64` |
-| `mkl` | Linux x86_64 | `$MKLROOT/lib`, `/opt/intel/oneapi/mkl/latest/lib`, a file matching `libmkl_rt.so*` | `_64` entry points for ILP64 (MKL 2022 or later) | Plain or `_64` |
+| `mkl` | Linux x86_64 | `$MKLROOT/lib`, the lib dir of a pip-installed `mkl` that `import blasius` hands in, `/opt/intel/oneapi/mkl/latest/lib`, a file matching `libmkl_rt.so*` | `_64` entry points for ILP64 (MKL 2022 or later) | Plain or `_64` |
 | `armpl` | Linux aarch64, macOS arm64 | `$ARMPL_LIBRARIES`, `$ARMPL_DIR/lib`, `/opt/arm/arm-performance-libraries/lib` (Linux), `/opt/arm/armpl_*/lib`, bare name | File (`lp64` or `ilp64`) | Plain |
 | `aocl` | Linux x86_64 | `$AOCL_ROOT`, then AMD's package and `install.sh` trees under `/opt/AMD/aocl/` and `~/aocl/`; gcc build preferred over aocc | Directory (`lib_LP64` or `lib_ILP64`); `libflame.so` serves both Surfaces | Plain |
 | `accelerate` | macOS 15 or later | Framework path, probed with `dlopen` | Suffix | `$NEWLAPACK` or `$NEWLAPACK$ILP64` |
 
 - `mkl` uses the `_64` names rather than `MKL_INTERFACE_LAYER`, because that layer is process-wide and can't serve two Slots. MKL older than 2022 therefore needs explicit configuration for ILP64. `libmkl_rt.so*` is matched with a glob because the PyPI `mkl` 2026 wheel ships `libmkl_rt.so.3` with no unversioned name.
+- `import blasius` hands in the lib dir of an installed `mkl` distribution, and `pip install "blasius[mkl]"` brings one. That only makes the word findable: its presence never selects it, because then numerics would depend on what an environment happens to hold.
 - `scipy-openblas` can't be found by name outside Python: the wheel's `lib/` is on no loader path, and the NumPy and SciPy copies have hashed names. Its declared support is narrower than where it loads, because its x86_64 and macOS wheels bundle `libquadmath`; [Providers](../PROVIDERS.md) has the licence facts.
 - The `aocl`, `armpl` and Homebrew discovery locations come from the vendors' install layouts and documentation; the oneAPI MKL path has not been run.
 

@@ -49,6 +49,12 @@ classifiers = [
     "Typing :: Typed",
 ]
 
+# `pip install "blasius[mkl]"` brings oneMKL along, where it is a provider. The floor is the one in
+# presets/providers.toml: the first release that serves both index widths. It is used only when
+# something names `mkl` (ADR 0007).
+[project.optional-dependencies]
+mkl = ["mkl>=2022.2.0; platform_system == 'Linux' and platform_machine == 'x86_64'"]
+
 [project.urls]
 Homepage = "https://github.com/mlxd/blasius"
 Documentation = "https://blasius.readthedocs.io/en/latest/"

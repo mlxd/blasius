@@ -93,6 +93,7 @@ and excludes libblasius when repairing its wheel.
 
 from __future__ import annotations
 
+import importlib.metadata
 import importlib.util
 import logging
 from pathlib import Path
@@ -351,10 +352,10 @@ def get_pkgconfig_dir() -> str:
     return str(_ROOT / "lib" / "pkgconfig")
 
 
-def _scipy_openblas_lib_dirs() -> list[tuple[str, str]]:
-    """The lib dirs of the installed scipy-openblas32 (``"lp64"``) and
-    scipy-openblas64 (``"ilp64"``) wheels, as (width, absolute dir) pairs.
-    Located without importing them."""
+def _provider_lib_dirs() -> list[tuple[str, str, str]]:
+    """Where pip installed the libraries of provider words, as (word, width, absolute lib dir):
+    the scipy-openblas32 (``"lp64"``) and scipy-openblas64 (``"ilp64"``) wheels and oneMKL, which
+    serves both widths. Located without importing or opening anything."""
     found = []
     for package, w in (("scipy_openblas32", "lp64"), ("scipy_openblas64", "ilp64")):
         try:
@@ -364,18 +365,28 @@ def _scipy_openblas_lib_dirs() -> list[tuple[str, str]]:
         for location in (spec.submodule_search_locations or ()) if spec is not None else ():
             lib_dir = Path(location) / "lib"
             if lib_dir.is_dir():
-                found.append((w, str(lib_dir.resolve())))
+                found.append(("scipy-openblas", w, str(lib_dir.resolve())))
                 break
+    # The mkl wheel has no package to look for. pip puts its libraries in the lib directory of a
+    # virtual environment, of ~/.local or of the environment below this one, so ask its metadata.
+    try:
+        files = importlib.metadata.files("mkl") or []
+    except importlib.metadata.PackageNotFoundError:
+        files = []
+    for file in files:
+        if file.name.startswith("libmkl_rt.so"):
+            lib_dir = Path(file.locate()).parent.resolve()
+            found += [("mkl", w, str(lib_dir)) for w in ("lp64", "ilp64")]
+            break
     return found
 
 
-def _hand_in_scipy_openblas() -> None:
-    """Give provider discovery the lib dirs of the installed scipy-openblas32
-    (LP64) and scipy-openblas64 (ILP64) wheels, so ``scipy-openblas`` can be
-    named by word. The ``blasius`` console script hands
-    the same dirs to the command (``blasius._command``)."""
-    for w, lib_dir in _scipy_openblas_lib_dirs():
-        _set_discovery_dir("scipy-openblas", width.lp64 if w == "lp64" else width.ilp64, lib_dir)
+def _hand_in_provider_lib_dirs() -> None:
+    """Give provider discovery those lib dirs, so ``scipy-openblas`` and ``mkl`` can be named by
+    word. A library found this way serves only when something names it (ADR 0007). The ``blasius``
+    console script hands the same dirs to the command (``blasius._command``)."""
+    for word, w, lib_dir in _provider_lib_dirs():
+        _set_discovery_dir(word, width.lp64 if w == "lp64" else width.ilp64, lib_dir)
 
 
 _LOGGER = logging.getLogger("blasius")
@@ -420,7 +431,7 @@ default_log_sink(_forward)
 
 # Sets discovery dirs only: the import reads no configuration,
 # so set_config_file / set_config_text work until the first BLAS call.
-_hand_in_scipy_openblas()
+_hand_in_provider_lib_dirs()
 
 # threadpoolctl lists libblasius. threadpoolctl is never imported here: the
 # controller registers when it is already loaded, or right after it is first imported.

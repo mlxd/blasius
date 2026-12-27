@@ -7,8 +7,8 @@
  * Each word gets a table of cases: which files exist under the fake
  * root, which vendor variables are set, and what discovery must pick,
  * from which kind of location. Together they check the order (explicit
- * path, then the env var, then the install directories, then the bare
- * loader name), that a glob takes the highest version, and that the
+ * path, then the env var, then the dir the Python package hands in, then
+ * the install directories, then the bare loader name), that a glob takes the highest version, and that the
  * threaded file is the default with `threading=serial` picking the
  * serial one.
  *
@@ -239,6 +239,50 @@ TEST_CASE("mkl: an explicit path wins over everything discovery would find", "[d
     const auto leaf = candidatesFor(lib, LP64, Platform::LinuxX8664, ctx);
     REQUIRE(leaf.size() == 1);
     CHECK(leaf.front().lib_path == "libmkl_rt.so.2");
+}
+
+TEST_CASE("mkl: the lib dir the Python package hands in comes after $MKLROOT and before the oneAPI directory", "[discovery][mkl]") {
+    const auto root = freshRoot("mkl-pip");
+    const auto pip = root / "venv/lib/libmkl_rt.so.3";
+    touch(pip);
+    touch(root / "mklroot/lib/libmkl_rt.so.3");
+    touch(root / "opt/intel/oneapi/mkl/latest/lib/libmkl_rt.so.3");
+
+    for (const auto width : {BLASIUS_WIDTH_LP64, BLASIUS_WIDTH_ILP64}) {
+        REQUIRE(blasius_private_set_discovery_dir("mkl", width, pip.parent_path().c_str()) == BLASIUS_STATUS_OK);
+    }
+    for (const auto width : {LP64, ILP64}) {
+        auto ctx = contextFor(root, {});
+        ctx.binding = nullptr; // the process's directories
+        const auto handed_in = discover(presets::Provider::Mkl, Platform::LinuxX8664, width, {}, ctx);
+        REQUIRE(handed_in.found.size() == 1);
+        CHECK(handed_in.found.front().path == pip.string());
+        CHECK(handed_in.found.front().kind == LocationKind::Binding);
+        CHECK(describe(handed_in.found.front()) == "lib dir from the Python package " + pip.parent_path().string());
+
+        ctx = contextFor(root,
+                         {
+                             {"MKLROOT", "@mklroot"},
+        });
+        ctx.binding = nullptr;
+        const auto env = discover(presets::Provider::Mkl, Platform::LinuxX8664, width, {}, ctx);
+        REQUIRE(env.found.size() == 1);
+        CHECK(env.found.front().path == (root / "mklroot/lib/libmkl_rt.so.3").string());
+        CHECK(env.found.front().kind == LocationKind::Env);
+    }
+
+    // Uninstalled since the import: the next location, and a Warning says that it looked there.
+    fs::remove(pip);
+    auto ctx = contextFor(root, {});
+    ctx.binding = nullptr;
+    const auto gone = discover(presets::Provider::Mkl, Platform::LinuxX8664, LP64, {}, ctx);
+    REQUIRE(gone.found.size() == 1);
+    CHECK(gone.found.front().kind == LocationKind::Dir);
+    CHECK(gone.searched == std::vector<std::string>{"$MKLROOT/lib (unset)", pip.parent_path().string()});
+
+    for (const auto width : {BLASIUS_WIDTH_LP64, BLASIUS_WIDTH_ILP64}) {
+        REQUIRE(blasius_private_set_discovery_dir("mkl", width, nullptr) == BLASIUS_STATUS_OK);
+    }
 }
 
 TEST_CASE("mkl at ILP64 takes the _64 names of the file it finds", "[discovery][mkl]") {
@@ -584,7 +628,7 @@ TEST_CASE("scipy-openblas: only the lib dir the Python package hands in", "[disc
     CHECK(il.found.front().artifact->mangling.c_suffix == "64_");
 
     // Refused: a word that takes no such directory, a relative one, no word, a bad width.
-    CHECK(blasius_private_set_discovery_dir("mkl", BLASIUS_WIDTH_LP64, "/opt/x") == BLASIUS_STATUS_BAD_VALUE);
+    CHECK(blasius_private_set_discovery_dir("aocl", BLASIUS_WIDTH_LP64, "/opt/x") == BLASIUS_STATUS_BAD_VALUE);
     CHECK(blasius_private_set_discovery_dir("scipy-openblas", BLASIUS_WIDTH_LP64, "relative/lib") == BLASIUS_STATUS_BAD_VALUE);
     CHECK(blasius_private_set_discovery_dir("scipy-openblas", BLASIUS_WIDTH_LP64, "") == BLASIUS_STATUS_BAD_VALUE);
     CHECK(blasius_private_set_discovery_dir(nullptr, BLASIUS_WIDTH_LP64, "/opt/x") == BLASIUS_STATUS_BAD_VALUE);
@@ -645,7 +689,8 @@ TEST_CASE("Where discovery looked is reported for a Warning", "[discovery]") {
     word.effective = word.stated;
     word.preset = presets::Provider::Mkl;
     CHECK(searchedFor(word, LP64, Platform::LinuxX8664, ctx) ==
-          "searched $MKLROOT/lib (unset), /opt/intel/oneapi/mkl/latest/lib, no loader search");
+          "searched $MKLROOT/lib (unset), lib dir from the Python package (none handed in), /opt/intel/oneapi/mkl/latest/lib, no loader "
+          "search");
     CHECK(searchedFor(word, LP64, Platform::LinuxAarch64, ctx) == "not offered on this platform");
 }
 

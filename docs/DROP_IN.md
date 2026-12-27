@@ -28,6 +28,7 @@ them: see [DROP_IN_SYSTEM.md](DROP_IN_SYSTEM.md).
 Before the program starts, as for any program that uses BLASius:
 
 ```sh
+pip install "blasius[mkl]"    # oneMKL, on Linux x86_64
 BLASIUS_DENSE_ALL_PROVIDER=mkl python app.py
 ```
 

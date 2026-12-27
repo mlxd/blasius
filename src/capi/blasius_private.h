@@ -33,9 +33,10 @@ BLASIUS_API void blasius_private_attribute_next(const char* module, const char* 
 /*
  * Hand provider discovery the lib dir of an installed wheel for the provider
  * word `word` at `width`: the Python package passes get_lib_dir() of
- * scipy-openblas32 (LP64) and scipy-openblas64 (ILP64), so `scipy-openblas`
+ * scipy-openblas32 (LP64) and scipy-openblas64 (ILP64), and the directory of
+ * the mkl wheel's libmkl_rt (both), so `scipy-openblas` and `mkl`
  * can be named by word under Python (ADR 0007). Outside
- * Python that word is reached by an explicit path only.
+ * Python `scipy-openblas` is reached by an explicit path only.
  *
  * `dir` must be an absolute path (discovery never searches the current
  * directory); NULL forgets the one set. It applies to every Slot resolved,
