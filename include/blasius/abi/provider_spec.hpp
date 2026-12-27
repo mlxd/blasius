@@ -55,9 +55,8 @@
 #include "../blasius_export.h"
 #include "status.hpp"
 
-namespace blasius {
+namespace blasius::abi {
 extern "C" {
-namespace abi {
 /** @brief Binding mode: how BLASius obtains a provider's entry points (GLOSSARY.md). */
 enum class binding : int {
     unset = 0,    /**< Not stated: BLASius picks from the identity. */
@@ -152,9 +151,8 @@ struct provider_spec {
     ::blasius::abi::fortran_returns fortran_returns; /**< The Fortran return convention. */
     ::blasius::abi::cblas cblas;                     /**< Where CBLAS comes from. */
 };
-} // namespace abi
 } // extern "C"
-} // namespace blasius
+} // namespace blasius::abi
 
 /**
  * @brief Parse spec text into a ::blasius_provider_spec.

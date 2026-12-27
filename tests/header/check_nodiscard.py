@@ -11,10 +11,9 @@ translation units (the try_compile idiom: only the compile result matters):
 
   * a discarded result FAILS under -Werror=unused-result for the prefixed
     blasius_LAPACKE_dgesv / _64, the default source spelling LAPACKE_dgesv / _64,
-    and the forced name-macro path, in C11, C17, C23 and C++11/17/20;
+    and the forced name-macro path, in C11, C17, C23, C++20 and C++23;
   * the same call with the result used compiles cleanly, and so does a `(void)`
-    cast, except for GCC with the attribute spelling (C before C23, C++ before
-    C++17), whose warn_unused_result ignores a `(void)` cast (a long-standing
+    cast, except for GCC with the attribute spelling (C before C23), whose warn_unused_result ignores a `(void)` cast (a long-standing
     GCC behaviour); there the result is stored;
   * entries that do not return `info` (LAPACKE_dlange, a void entry, a CBLAS
     entry) carry no attribute: discarding them compiles cleanly;
@@ -77,9 +76,8 @@ STANDARDS = [
     ("c11", "-x", "c", "-std=c11"),
     ("c17", "-x", "c", "-std=c17"),
     ("c23", "-x", "c", "-std=c2x"),  # the spelling that GCC 13, which has no -std=c23, takes too
-    ("c++11", "-x", "c++", "-std=c++11"),
-    ("c++17", "-x", "c++", "-std=c++17"),
     ("c++20", "-x", "c++", "-std=c++20"),
+    ("c++23", "-x", "c++", "-std=c++23"),
 ]
 
 # The standards the C++ wrapper, blasius.hpp, compiles in.
@@ -105,9 +103,9 @@ def cases(cc: str):
     c23 = finished_c23(cc)
     for std in STANDARDS:
         tag = std[3][5:]
-        # GCC's warn_unused_result ignores `(void)`; only its [[nodiscard]] (C23, C++17 and
-        # later, where blasius.h picks that spelling) honours it. Clang honours both.
-        void_cast_silences = cc == "clang" or (std[0] == "c23" and c23) or std[3] in ("-std=c++17", "-std=c++20")
+        # GCC's warn_unused_result ignores `(void)`; only its [[nodiscard]] (C23 and C++,
+        # where blasius.h picks that spelling) honours it. Clang honours both.
+        void_cast_silences = cc == "clang" or (std[0] == "c23" and c23) or std[2] == "c++"
 
         for label, defs, name, ipiv in MUST_WARN:
             call = DGESV.format(name=name, ipiv=ipiv)

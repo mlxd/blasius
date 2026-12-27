@@ -43,7 +43,7 @@ HEADERS = [
     "blasius_width.h",
 ]
 
-STANDARDS = {"c": ["c99", "c11", "c17"], "c++": ["c++11", "c++17", "c++20"]}
+STANDARDS = {"c": ["c99", "c11", "c17"], "c++": ["c++20", "c++23"]}
 
 # Installed C++20 headers: C++ only, and only from C++20.
 CXX_HEADERS = ["blasius.hpp", "blasius_expected.hpp"]

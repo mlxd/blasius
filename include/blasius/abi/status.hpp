@@ -26,9 +26,8 @@
 
 #include "../blasius_export.h"
 
-namespace blasius {
+namespace blasius::abi {
 extern "C" {
-namespace abi {
 /**
  * @brief What a BLASius-owned call did: success, a non-error outcome, or why
  *        it failed.
@@ -74,9 +73,8 @@ enum class status : int {
      *  ::BLASIUS_LAPACK_INFO_UNSERVED (blasius_lapack_info.h; ADR 0008). */
     unserved = 17,
 };
-} // namespace abi
 } // extern "C"
-} // namespace blasius
+} // namespace blasius::abi
 
 /**
  * @brief A short, static, lower-case name for a status, for logs and messages.

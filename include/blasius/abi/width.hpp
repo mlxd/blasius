@@ -18,9 +18,8 @@
 
 #include "../blasius_export.h"
 
-namespace blasius {
+namespace blasius::abi {
 extern "C" {
-namespace abi {
 /**
  * @brief An index width: which of a routine's two entry points, and which
  *        Slot of a Surface.
@@ -29,8 +28,7 @@ enum class width : int {
     lp64 = 0,  /**< 32-bit indices (`blasius_int`). */
     ilp64 = 1, /**< 64-bit indices (`blasius_int64`). */
 };
-} // namespace abi
 } // extern "C"
-} // namespace blasius
+} // namespace blasius::abi
 
 #endif /* BLASIUS_ABI_WIDTH_HPP */

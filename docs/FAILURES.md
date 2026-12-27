@@ -85,7 +85,7 @@ Keep the `default:`, because a later 0.N minor may add a kind. In C++,
 `info` warns by default (`-Wunused-result`). `-Werror=unused-result` makes it an error.
 
 - **To drop it on purpose,** cast to void: `(void)LAPACKE_dgesv(...);`. GCC honours the cast only in
-  C23 and in C++17 and later. Before that, store the value:
+  C++ and in C23. In older C, store the value:
   `lapack_int info = LAPACKE_dgesv(...); (void)info;`. Clang honours both.
 - **No warning** for routines without an `info`, or for code that uses the stock `lapacke.h`,
   `BLASIUS_COMPAT` or the compat libraries.

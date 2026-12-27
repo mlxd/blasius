@@ -62,9 +62,8 @@
 
 /* ---- Per-Slot introspection --------------------------------------------- */
 
-namespace blasius {
+namespace blasius::abi {
 extern "C" {
-namespace abi {
 /**
  * @brief The thread-control family of a provider, found when it was first prepared: the setters
  *        BLASius calls to deliver the requested count (blasius_set_num_threads()).
@@ -138,9 +137,8 @@ struct slot_info {
 
 /** @brief C spelling: the 64-bit counter is `uint64_t` in C, not `size_t`. @return The C spelling. */
 extern "C++" constexpr const char* c_type(std::uint64_t slot_info::* /*field*/) { return "uint64_t"; }
-} // namespace abi
 } // extern "C"
-} // namespace blasius
+} // namespace blasius::abi
 
 /**
  * @brief Report one Slot: its Active provider, Swaps and last failure.
@@ -250,9 +248,8 @@ extern "C" BLASIUS_API ::blasius::abi::status blasius_lookup_named(const ::blasi
 
 /* ---- Coverage ------------------------------------------------------------ */
 
-namespace blasius {
+namespace blasius::abi {
 extern "C" {
-namespace abi {
 /** @brief How a dense routine is reached on one width (ADR 0008). */
 enum class route : int {
     native = 0,       /**< The Active provider exports it. */
@@ -284,9 +281,8 @@ struct coverage {
     const ::blasius::abi::routine_route* gaps;
     std::size_t n_gaps; /**< The length of `gaps`. */
 };
-} // namespace abi
 } // extern "C"
-} // namespace blasius
+} // namespace blasius::abi
 
 /**
  * @brief Every Gap of a dense Slot's Active provider, and where each goes.
@@ -332,9 +328,8 @@ extern "C" BLASIUS_API ::blasius::abi::status blasius_get_route(const char* rout
 
 /* ---- Bypass -------------------------------------------------------------- */
 
-namespace blasius {
+namespace blasius::abi {
 extern "C" {
-namespace abi {
 /**
  * @brief One Consumer whose standard names at a Slot's width bind straight to
  *        another object: a Bypass (GLOSSARY.md).
@@ -355,9 +350,8 @@ struct bypass_report {
     const ::blasius::abi::bypass* bypasses; /**< NULL when `n_bypasses` is 0. */
     std::size_t n_bypasses;                 /**< The length of `bypasses`. */
 };
-} // namespace abi
 } // extern "C"
-} // namespace blasius
+} // namespace blasius::abi
 
 /**
  * @brief The Bypasses found at a dense Slot's most recent publish.
@@ -420,17 +414,15 @@ extern "C" BLASIUS_API ::blasius::abi::status blasius_scan_bypasses(::blasius::a
 
 /* ---- Eager load ---------------------------------------------------------- */
 
-namespace blasius {
+namespace blasius::abi {
 extern "C" {
-namespace abi {
 /** @brief One Slot's outcome of blasius_load_all(). */
 struct slot_status {
     ::blasius::abi::slot slot;     /**< The Slot. */
     ::blasius::abi::status status; /**< ::BLASIUS_STATUS_OK, or why it has no Active and Baseline provider open. */
 };
-} // namespace abi
 } // extern "C"
-} // namespace blasius
+} // namespace blasius::abi
 
 /**
  * @brief Open, now, the Active and Baseline providers of every configured
@@ -468,9 +460,8 @@ extern "C" BLASIUS_API ::blasius::abi::status blasius_load_all(::blasius::abi::s
 
 /* ---- Static link: build-time registration (ADR 0003) ---------------------- */
 
-namespace blasius {
+namespace blasius::abi {
 extern "C" {
-namespace abi {
 /**
  * @brief One entry of a registered provider's symbol table.
  *
@@ -482,9 +473,8 @@ struct symbol {
     /** @brief Its address, or NULL when the provider lacks it (a Gap). */
     void (*fn)();
 };
-} // namespace abi
 } // extern "C"
-} // namespace blasius
+} // namespace blasius::abi
 
 /**
  * @brief Make a provider linked into the calling object (static link)
@@ -531,9 +521,8 @@ extern "C" BLASIUS_API ::blasius::abi::status blasius_register_provider(const ch
 
 /* ---- Build info ------------------------------------------------------------ */
 
-namespace blasius {
+namespace blasius::abi {
 extern "C" {
-namespace abi {
 /**
  * @brief What this libblasius was built with, and the run-time state those
  *        build facts bound.
@@ -547,9 +536,8 @@ struct build_info {
     int adapter_pin_slots_used[2]; /**< Slots assigned so far, per width, indexed by ::blasius_width; a run-time count. */
     int adapter_pin_cap;           /**< Slots per width at run time, at most: 64; 0 without the Adapter. */
 };
-} // namespace abi
 } // extern "C"
-} // namespace blasius
+} // namespace blasius::abi
 
 /**
  * @brief Report this libblasius's build facts.

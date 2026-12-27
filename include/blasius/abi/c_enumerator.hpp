@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * @file abi/c_enumerator.hpp
- * @brief How a C enumerator name reads under C++: ::blasius::c_enumerator.
+ * @brief How a C enumerator name reads under C++: ::blasius::abi::c_enumerator.
  *
  * BLASius's enums are defined in C++ as `enum class … : int` (include/blasius/abi/),
  * and under C++ the generated C headers make the C names refer to them:
@@ -14,12 +14,12 @@
  * to `int` (as in C), and two of them compare with `==`. The C++ names (`blasius::status::ok`)
  * stay scoped.
  *
- * C++11, like every header a C++ reader of the C headers sees.
+ * A C++ reader of the C headers needs C++20, as all of BLASius does (blasius_export.h checks it).
  */
 #ifndef BLASIUS_ABI_C_ENUMERATOR_HPP
 #define BLASIUS_ABI_C_ENUMERATOR_HPP
 
-namespace blasius {
+namespace blasius::abi {
 
 /**
  * @brief A C enumerator name under C++: one value of enum @p E that also converts to `int`.
@@ -42,22 +42,14 @@ struct c_enumerator {
     constexpr operator int() const noexcept { return static_cast<int>(value); }
 
     /**
-     * @brief Whether two C enumerator names have the same value.
+     * @brief Whether two C enumerator names have the same value; `!=` follows from it.
      * @param a One name.
      * @param b The other.
-     * @return `a.value == b.value`.
+     * @return Whether both are the same enumerator.
      */
-    friend constexpr bool operator==(c_enumerator a, c_enumerator b) noexcept { return a.value == b.value; }
-
-    /**
-     * @brief Whether two C enumerator names differ.
-     * @param a One name.
-     * @param b The other.
-     * @return `a.value != b.value`.
-     */
-    friend constexpr bool operator!=(c_enumerator a, c_enumerator b) noexcept { return a.value != b.value; }
+    friend constexpr bool operator==(c_enumerator a, c_enumerator b) noexcept = default;
 };
 
-} // namespace blasius
+} // namespace blasius::abi
 
 #endif /* BLASIUS_ABI_C_ENUMERATOR_HPP */

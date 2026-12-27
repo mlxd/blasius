@@ -513,7 +513,7 @@ CBLAS/LAPACKE tables stay hand-written or keep their own generators.
 
 To change the C API:
 
-1. Edit the C++ in `include/blasius/abi/<x>.hpp` (namespace `blasius::abi`, C++11): an
+1. Edit the C++ in `include/blasius/abi/<x>.hpp` (namespace `blasius::abi`): an
    `enum class … : int`, a struct, an alias, a `constexpr int`, or an `extern "C"` function.
    Its `/** … */` or `/**< … */` doc comment is copied into the C header, so write it there.
    Ordinary `/* … */` comments are not copied. A new `abi/<x>.hpp` also goes in
@@ -555,7 +555,7 @@ reflection and without the venv still builds.
 
 Under C++ a generated header includes its abi header and spells the C names as the C++ types
 (`using blasius_status = ::blasius::abi::status;`). Each C enumerator name is a
-`blasius::c_enumerator` constant, which converts to its enum and to `int` as a C
+`blasius::abi::c_enumerator` constant, which converts to its enum and to `int` as a C
 enumerator does. A lambda that returns both a C name and a C++ value must name its return
 type (`[&]() -> blasius_status { … }`), because the two deduce different types.
 

@@ -62,15 +62,16 @@
 
 constexpr int BLASIUS_LAPACK_INFO_BASE = ::blasius::abi::lapack_info_base;
 using blasius_lapack_info = ::blasius::abi::lapack_info;
-constexpr ::blasius::c_enumerator<blasius_lapack_info> BLASIUS_LAPACK_INFO_UNSERVED(blasius_lapack_info::unserved);
+constexpr ::blasius::abi::c_enumerator<blasius_lapack_info> BLASIUS_LAPACK_INFO_UNSERVED(blasius_lapack_info::unserved);
 using blasius_lapack_info_kind = ::blasius::abi::lapack_info_kind;
-constexpr ::blasius::c_enumerator<blasius_lapack_info_kind> BLASIUS_LAPACK_INFO_KIND_OK(blasius_lapack_info_kind::ok);
-constexpr ::blasius::c_enumerator<blasius_lapack_info_kind> BLASIUS_LAPACK_INFO_KIND_NUMERICAL(blasius_lapack_info_kind::numerical);
-constexpr ::blasius::c_enumerator<blasius_lapack_info_kind>
+constexpr ::blasius::abi::c_enumerator<blasius_lapack_info_kind> BLASIUS_LAPACK_INFO_KIND_OK(blasius_lapack_info_kind::ok);
+constexpr ::blasius::abi::c_enumerator<blasius_lapack_info_kind> BLASIUS_LAPACK_INFO_KIND_NUMERICAL(blasius_lapack_info_kind::numerical);
+constexpr ::blasius::abi::c_enumerator<blasius_lapack_info_kind>
     BLASIUS_LAPACK_INFO_KIND_ILLEGAL_ARGUMENT(blasius_lapack_info_kind::illegal_argument);
-constexpr ::blasius::c_enumerator<blasius_lapack_info_kind> BLASIUS_LAPACK_INFO_KIND_OUT_OF_MEMORY(blasius_lapack_info_kind::out_of_memory);
-constexpr ::blasius::c_enumerator<blasius_lapack_info_kind> BLASIUS_LAPACK_INFO_KIND_UNSERVED(blasius_lapack_info_kind::unserved);
-constexpr ::blasius::c_enumerator<blasius_lapack_info_kind>
+constexpr ::blasius::abi::c_enumerator<blasius_lapack_info_kind>
+    BLASIUS_LAPACK_INFO_KIND_OUT_OF_MEMORY(blasius_lapack_info_kind::out_of_memory);
+constexpr ::blasius::abi::c_enumerator<blasius_lapack_info_kind> BLASIUS_LAPACK_INFO_KIND_UNSERVED(blasius_lapack_info_kind::unserved);
+constexpr ::blasius::abi::c_enumerator<blasius_lapack_info_kind>
     BLASIUS_LAPACK_INFO_KIND_UNKNOWN_BLASIUS(blasius_lapack_info_kind::unknown_blasius);
 #else
 

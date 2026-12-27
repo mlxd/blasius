@@ -32,25 +32,25 @@
 #include "abi/status.hpp"
 
 using blasius_status = ::blasius::abi::status;
-constexpr ::blasius::c_enumerator<blasius_status> BLASIUS_STATUS_OK(blasius_status::ok);
-constexpr ::blasius::c_enumerator<blasius_status> BLASIUS_STATUS_INCOMPLETE_IDENTITY(blasius_status::incomplete_identity);
-constexpr ::blasius::c_enumerator<blasius_status> BLASIUS_STATUS_UNKNOWN_KEY(blasius_status::unknown_key);
-constexpr ::blasius::c_enumerator<blasius_status> BLASIUS_STATUS_BAD_VALUE(blasius_status::bad_value);
-constexpr ::blasius::c_enumerator<blasius_status> BLASIUS_STATUS_BUFFER_TOO_SMALL(blasius_status::buffer_too_small);
-constexpr ::blasius::c_enumerator<blasius_status> BLASIUS_STATUS_SHADOWED(blasius_status::shadowed);
-constexpr ::blasius::c_enumerator<blasius_status> BLASIUS_STATUS_ALREADY_RESOLVED(blasius_status::already_resolved);
-constexpr ::blasius::c_enumerator<blasius_status> BLASIUS_STATUS_SWAPPED_WITH_BYPASS(blasius_status::swapped_with_bypass);
-constexpr ::blasius::c_enumerator<blasius_status> BLASIUS_STATUS_LIBRARY_NOT_FOUND(blasius_status::library_not_found);
-constexpr ::blasius::c_enumerator<blasius_status> BLASIUS_STATUS_SYMBOL_NOT_FOUND(blasius_status::symbol_not_found);
-constexpr ::blasius::c_enumerator<blasius_status> BLASIUS_STATUS_NO_PROVIDER(blasius_status::no_provider);
-constexpr ::blasius::c_enumerator<blasius_status> BLASIUS_STATUS_UNSUPPORTED(blasius_status::unsupported);
-constexpr ::blasius::c_enumerator<blasius_status> BLASIUS_STATUS_PROVIDER_FAILURE(blasius_status::provider_failure);
-constexpr ::blasius::c_enumerator<blasius_status> BLASIUS_STATUS_ISOLATION_FAILED(blasius_status::isolation_failed);
-constexpr ::blasius::c_enumerator<blasius_status>
+constexpr ::blasius::abi::c_enumerator<blasius_status> BLASIUS_STATUS_OK(blasius_status::ok);
+constexpr ::blasius::abi::c_enumerator<blasius_status> BLASIUS_STATUS_INCOMPLETE_IDENTITY(blasius_status::incomplete_identity);
+constexpr ::blasius::abi::c_enumerator<blasius_status> BLASIUS_STATUS_UNKNOWN_KEY(blasius_status::unknown_key);
+constexpr ::blasius::abi::c_enumerator<blasius_status> BLASIUS_STATUS_BAD_VALUE(blasius_status::bad_value);
+constexpr ::blasius::abi::c_enumerator<blasius_status> BLASIUS_STATUS_BUFFER_TOO_SMALL(blasius_status::buffer_too_small);
+constexpr ::blasius::abi::c_enumerator<blasius_status> BLASIUS_STATUS_SHADOWED(blasius_status::shadowed);
+constexpr ::blasius::abi::c_enumerator<blasius_status> BLASIUS_STATUS_ALREADY_RESOLVED(blasius_status::already_resolved);
+constexpr ::blasius::abi::c_enumerator<blasius_status> BLASIUS_STATUS_SWAPPED_WITH_BYPASS(blasius_status::swapped_with_bypass);
+constexpr ::blasius::abi::c_enumerator<blasius_status> BLASIUS_STATUS_LIBRARY_NOT_FOUND(blasius_status::library_not_found);
+constexpr ::blasius::abi::c_enumerator<blasius_status> BLASIUS_STATUS_SYMBOL_NOT_FOUND(blasius_status::symbol_not_found);
+constexpr ::blasius::abi::c_enumerator<blasius_status> BLASIUS_STATUS_NO_PROVIDER(blasius_status::no_provider);
+constexpr ::blasius::abi::c_enumerator<blasius_status> BLASIUS_STATUS_UNSUPPORTED(blasius_status::unsupported);
+constexpr ::blasius::abi::c_enumerator<blasius_status> BLASIUS_STATUS_PROVIDER_FAILURE(blasius_status::provider_failure);
+constexpr ::blasius::abi::c_enumerator<blasius_status> BLASIUS_STATUS_ISOLATION_FAILED(blasius_status::isolation_failed);
+constexpr ::blasius::abi::c_enumerator<blasius_status>
     BLASIUS_STATUS_REFUSED_SAME_NAMES_BOTH_WIDTHS(blasius_status::refused_same_names_both_widths);
-constexpr ::blasius::c_enumerator<blasius_status> BLASIUS_STATUS_REFUSED_OPENMP_FAMILY(blasius_status::refused_openmp_family);
-constexpr ::blasius::c_enumerator<blasius_status> BLASIUS_STATUS_INTERNAL_ERROR(blasius_status::internal_error);
-constexpr ::blasius::c_enumerator<blasius_status> BLASIUS_STATUS_UNSERVED(blasius_status::unserved);
+constexpr ::blasius::abi::c_enumerator<blasius_status> BLASIUS_STATUS_REFUSED_OPENMP_FAMILY(blasius_status::refused_openmp_family);
+constexpr ::blasius::abi::c_enumerator<blasius_status> BLASIUS_STATUS_INTERNAL_ERROR(blasius_status::internal_error);
+constexpr ::blasius::abi::c_enumerator<blasius_status> BLASIUS_STATUS_UNSERVED(blasius_status::unserved);
 #else
 
 /**

@@ -65,9 +65,8 @@
 #include "provider_spec.hpp"
 #include "status.hpp"
 
-namespace blasius {
+namespace blasius::abi {
 extern "C" {
-namespace abi {
 /**
  * @brief What a request targets: one Slot (a Surface and index width), or
  *        both widths of a Surface.
@@ -236,9 +235,8 @@ struct provenance {
     const ::blasius::abi::shadowed* shadowed; /**< `n_shadowed` requests that lost, oldest first. */
     std::size_t n_shadowed;                   /**< The length of `shadowed`. */
 };
-} // namespace abi
 } // extern "C"
-} // namespace blasius
+} // namespace blasius::abi
 
 /* ---- Per-Slot fields ---------------------------------------------------- */
 
@@ -474,9 +472,8 @@ extern "C" BLASIUS_API ::blasius::abi::status blasius_default_preload(unsigned f
 
 /* ---- Log sink ------------------------------------------------------------ */
 
-namespace blasius {
+namespace blasius::abi {
 extern "C" {
-namespace abi {
 /**
  * @brief The level of a log record.
  *
@@ -547,9 +544,8 @@ struct log_record {
  * carries no parameter names into the generated C header.)
  */
 using log_fn = void (*)(void* user, const ::blasius::abi::log_record* rec);
-} // namespace abi
 } // extern "C"
-} // namespace blasius
+} // namespace blasius::abi
 
 /**
  * @brief Application override of where log records go.

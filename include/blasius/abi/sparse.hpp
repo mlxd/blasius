@@ -119,9 +119,8 @@
 #include "../blasius_int.h"
 #include "width.hpp"
 
-namespace blasius {
+namespace blasius::abi {
 extern "C" {
-namespace abi {
 /** @brief The incomplete struct behind ::blasius_sparse_mat; libblasius defines it. */
 struct sparse_mat_s;
 /**
@@ -282,9 +281,8 @@ extern "C++" constexpr const char* c_enumerator_prefix(sparse_op /*tag*/) { retu
 
 /** @brief C spelling: `BLASIUS_SPARSE_ROW_MAJOR`, not `BLASIUS_SPARSE_LAYOUT_ROW_MAJOR`. @return The C spelling. */
 extern "C++" constexpr const char* c_enumerator_prefix(sparse_layout /*tag*/) { return "BLASIUS_SPARSE_"; }
-} // namespace abi
 } // extern "C"
-} // namespace blasius
+} // namespace blasius::abi
 
 /**
  * @brief A human-readable name for a sparse status.

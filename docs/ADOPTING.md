@@ -71,8 +71,8 @@ no provider.
 |---|---|---|
 | Wheel platforms | `manylinux_2_28_x86_64`, `manylinux_2_28_aarch64`, `macosx_15_0_arm64` | pip finds no blasius wheel there and builds the sdist ([§4](#4-building-from-source)). macOS x86_64 always builds from source; other platforms fail at configure |
 | Python | CPython 3.12 and later (`cp312-abi3`), and free-threaded `cp314t` | the same: no wheel, so a source build |
-| C | `<blasius/blasius.h>` is C, and also compiles as C++ | |
-| C++ wrapper | `<blasius/blasius.hpp>` needs C++20, and stops with `#error` below it | include `blasius.h` instead |
+| C | `<blasius/blasius.h>` compiles as C99 and later | |
+| C++ | C++20, for every header; below it they stop with `#error` | call BLASius from a C file |
 | CMake | 3.24 for the installed package and for a build in place | `find_package(BLASius)` reports it not found, with the reason |
 
 The C++ wrapper picks its `expected` type per translation unit, so translation units

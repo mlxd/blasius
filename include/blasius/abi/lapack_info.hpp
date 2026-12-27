@@ -55,9 +55,8 @@
 #include "../blasius_export.h"
 #include "status.hpp"
 
-namespace blasius {
+namespace blasius::abi {
 extern "C" {
-namespace abi {
 /**
  * @brief The top of the reserved band: BLASius owns the 64K `info` values
  *        below it. `BASE` itself is not a code.
@@ -72,9 +71,8 @@ enum class lapack_info : int {
     /** The routine is Unserved: no provider ran it, and no argument was read or written. */
     unserved = lapack_info_base - 1,
 };
-} // namespace abi
 } // extern "C"
-} // namespace blasius
+} // namespace blasius::abi
 
 /**
  * @brief Whether `info` lies in the band BLASius reserves.
@@ -96,9 +94,8 @@ extern "C" BLASIUS_API int blasius_lapack_info_is_blasius(std::int64_t info);
  */
 extern "C" BLASIUS_API ::blasius::abi::status blasius_lapack_info_status(std::int64_t info);
 
-namespace blasius {
+namespace blasius::abi {
 extern "C" {
-namespace abi {
 /**
  * @brief What a LAPACKE `info` means, as blasius_lapack_info_classify() sorts it.
  *
@@ -127,9 +124,8 @@ enum class lapack_info_kind : int {
     /** A value in the BLASius band that this version does not assign (a later minor's code). */
     unknown_blasius = 5,
 };
-} // namespace abi
 } // extern "C"
-} // namespace blasius
+} // namespace blasius::abi
 
 /**
  * @brief Sort a LAPACKE `info` into a ::blasius_lapack_info_kind.

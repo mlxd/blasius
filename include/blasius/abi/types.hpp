@@ -25,9 +25,8 @@
 
 #include "../blasius_int.h"
 
-namespace blasius {
+namespace blasius::abi {
 extern "C" {
-namespace abi {
 /** @brief A single-precision complex value, ABI-compatible with `float _Complex`. */
 struct complex_float {
     float real; /**< The real part. */
@@ -47,8 +46,7 @@ struct complex_double {
  * calling through BLASius; the provider receives the same pointer.
  */
 using select_fn = void (*)();
-} // namespace abi
 } // extern "C"
-} // namespace blasius
+} // namespace blasius::abi
 
 #endif /* BLASIUS_ABI_TYPES_HPP */

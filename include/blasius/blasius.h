@@ -109,9 +109,7 @@
  * It goes on every LAPACKE routine that returns `info`, so a caller that drops
  * it gets a compiler warning (the reserved `info` band is in blasius_lapack_info.h).
  */
-#if defined(__cplusplus) && (__cplusplus >= 201703L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201703L))
-#define BLASIUS_MUST_USE_ [[nodiscard]]
-#elif !defined(__cplusplus) && defined(__STDC_VERSION__) && __STDC_VERSION__ >= 202311L
+#if defined(__cplusplus) || (defined(__STDC_VERSION__) && __STDC_VERSION__ >= 202311L)
 #define BLASIUS_MUST_USE_ [[nodiscard]]
 #elif defined(__GNUC__) || defined(__clang__)
 #define BLASIUS_MUST_USE_ __attribute__((warn_unused_result))
