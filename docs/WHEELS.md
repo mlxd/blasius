@@ -91,7 +91,7 @@ off, and `cblas_ddot` at both widths loads the Shipped baseline.
   project's own `openblas` never collides with it.
 - A platform outside Linux x86_64 and aarch64 and macOS arm64 and x86_64 fails at
   configure with a message saying so, before any download. macOS x86_64 has no
-  wheel; Intel Mac users build from the sdist.
+  wheel; Intel Mac users build from the sdist, and we don't test that.
 - Source builds pass every `cmake.define` through, so a build from the sdist can
   choose the Shipped baseline's threading variant with
   `-C cmake.define.BLASIUS_BASELINE_THREADING=openmp`. The wheel set ships

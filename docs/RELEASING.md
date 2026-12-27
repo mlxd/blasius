@@ -67,8 +67,8 @@ one fails, nothing is uploaded. A file on PyPI can't be replaced, so a mistake t
 - **Linux x86_64:** `default`, `clang`, `lint`, `tsan`, `asan`, `slow`, `python`, `lapack`, `openmp`,
   `openmp-clang`, `serial` and `serial-tsan`.
 - **Linux aarch64:** `default` and `lapack`.
-- **macOS 15**, on Apple Silicon and on Intel: `default`. The LAPACK suite has no list of known failures
-  for macOS yet, so it does not run there.
+- **macOS 15** on Apple Silicon: `default`. The LAPACK suite has no list of known failures for macOS
+  yet, so it does not run there.
 
 GitHub's machines have no oneMKL, AOCL, ArmPL or FlexiBLAS, so the tests that need one are skipped there.
 [DEVELOPMENT.md](DEVELOPMENT.md) says how to supply them on your machine.
