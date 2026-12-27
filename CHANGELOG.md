@@ -12,6 +12,8 @@ While we are at 0.x, a new minor version (0.1 to 0.2) may break what you built a
 - **JAX with jaxlib 0.12.2 can use BLASius.** That version has a LAPACK of its own built in, which `import blasius.dropin` alone doesn't reach. Install `blasius[jax]` and keep the same import. It is for the CPU, on Linux. A batch of small matrices (`vmap`) can be slower than with JAX's own LAPACK, unless you set `BLASIUS_THREADS=1`. ([PR 27](https://github.com/mlxd/blasius/pull/27))
 - **PyTorch from PyPI can use BLASius** for most of its BLAS and LAPACK calls on the CPU. It needs Linux x86_64 and PyTorch 2.4 or newer. Install `blasius[torch]`, import `blasius.dropin` first, and name a provider for dense LP64 before `import torch`. Until you name one, PyTorch keeps its own oneMKL. ([PR 28](https://github.com/mlxd/blasius/pull/28))
 
+- **BLASius without Python.** From 0.2.0 on, each release on GitHub has an archive for Linux x86_64, Linux aarch64 and macOS arm64, to unpack and use from C, C++, Rust or Fortran. ([how](https://github.com/mlxd/blasius/blob/main/docs/BUILDING.md#without-python), [PR 36](https://github.com/mlxd/blasius/pull/36))
+
 ### Improvements
 
 - **`blasius.dropin.report()` says what it can't see.** It told us that no module calls another BLAS or LAPACK library, even while JAX 0.12.2 ran on the LAPACK built into jaxlib. Every report now ends with a line on what it can miss. ([PR 23](https://github.com/mlxd/blasius/pull/23))

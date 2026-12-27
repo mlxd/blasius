@@ -436,6 +436,8 @@ blasius_add_pytest(ref_lapack_cache ${PROJECT_SOURCE_DIR}/tools/ci/test_ref_lapa
 
 # tools/ci/check_release.py, and the switches that keep the GitHub workflows off.
 blasius_add_pytest(check_release ${PROJECT_SOURCE_DIR}/tools/ci/test_check_release.py)
+# tools/ci/release_archive.py, which makes a release's archives without Python from its wheels.
+blasius_add_pytest(release_archive ${PROJECT_SOURCE_DIR}/tools/ci/test_release_archive.py)
 # One version in CMakeLists.txt, and every sample, test project and pin that repeats it.
 blasius_add_pytest(set_version ${PROJECT_SOURCE_DIR}/tools/test_set_version.py)
 

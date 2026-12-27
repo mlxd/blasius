@@ -3,7 +3,7 @@
 
 This page is for anyone who redistributes BLASius, builds it with gfortran, or adds a file to the repository. If you only use BLASius, you need nothing from it.
 
-- **Redistributing a package, wheel or install tree:** keep the licence files that are in it ([below](#redistributing-blasius-binaries)).
+- **Redistributing a package, wheel, release archive or install tree:** keep the licence files that are in it ([below](#redistributing-blasius-binaries)).
 - **Redistributing one self-contained binary:** ship [NOTICE](../NOTICE) with it.
 - **Building with gfortran:** its runtime libraries bring terms of their own ([below](#fortran-lapack-and-the-gfortran-opt-in)).
 
@@ -32,6 +32,8 @@ The shipped code is under these permissive licences only, whether the baseline's
 - `LICENSES/`: one full text per licence ID used in the repository, as `<ID>.txt`.
 
 The Shipped baseline also installs the upstream notices from the OpenBLAS source it was built from, unchanged, under `<libdir>/blasius/licenses/` (`OpenBLAS-LICENSE`, `LAPACK-LICENSE`, `GotoBLAS_00License.txt`), plus, when built with LLVM Flang, `flang-rt-LICENSE.TXT` (the LLVM Flang runtime's licence, `ext/baseline/licenses/`).
+
+The archives on a GitHub release ([BUILDING.md](BUILDING.md#without-python)) are made from the files of the wheels, so they hold the same code under the same licences. `LICENSE`, `NOTICE` and `LICENSES/` are at the top of the folder, and again under `share/licenses/blasius/`; the upstream notices are in `lib/blasius/licenses/`. A release fails when an archive lacks one of these files ([RELEASING.md](RELEASING.md#the-archives-without-python)).
 
 The `blasius` wheel and sdist declare `License-Expression: Apache-2.0 AND BSD-3-Clause AND BSD-3-Clause-Open-MPI AND BSD-2-Clause-Views AND Apache-2.0 WITH LLVM-exception` and list `LICENSE`, `NOTICE` and `LICENSES/*.txt` as `License-File` entries (PEP 639); the wheel also carries the upstream notices above inside its library tree ([WHEELS.md](WHEELS.md)).
 

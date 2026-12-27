@@ -17,10 +17,38 @@ compiler](#the-fortran-compiler).
 
 Python generates part of the source when you configure, in a few seconds and with its standard
 library alone. CMake takes the `python3` on your `PATH`; `-DBLASIUS_PYTHON_EXE=<path>` names another.
-An installed BLASius has the generated files, so using one needs no Python.
+An installed BLASius has the generated files, so using one needs no Python. If you have none for the
+build either, take [a release that is already built](#without-python).
 
 The build type is `Release`. To change it, pass `-DCMAKE_BUILD_TYPE=Debug`, `RelWithDebInfo`, or
 `None` for no flags of CMake's own.
+
+## Without Python
+
+A build needs Python, but you may not need a build. From 0.2.0 on, each
+[release on GitHub](https://github.com/mlxd/blasius/releases) has an archive for C, C++, Rust and Fortran, with
+the libraries, the headers, the CMake package, the pkg-config files and the source of the Fortran modules.
+There is one for each platform we have a wheel for:
+
+| Archive | Runs on |
+|---|---|
+| `blasius-X.Y.Z-linux-x86_64.tar.gz`, `blasius-X.Y.Z-linux-aarch64.tar.gz` | Linux with glibc 2.28 or newer |
+| `blasius-X.Y.Z-macos-arm64.tar.gz` | macOS 15 or newer, on Apple Silicon |
+
+Unpack it where you like, and tell pkg-config where that is:
+
+```sh
+tar -xzf blasius-X.Y.Z-linux-x86_64.tar.gz
+export PKG_CONFIG_PATH="$PWD/blasius-X.Y.Z-linux-x86_64/lib/pkgconfig"
+cc main.c $(pkg-config --cflags --libs blasius) -Wl,-rpath,"$(pkg-config --variable=libdir blasius)" -o main
+```
+
+For CMake, pass `-DCMAKE_PREFIX_PATH=<the unpacked folder>`, and `find_package(BLASius)` finds it.
+[CONSUMING.md](CONSUMING.md) has the rest, which is the same as for a BLASius you built.
+
+You can move or rename the folder. Link your programs again after that: they remember where they found
+`libblasius`. To check a download, put `SHA256SUMS` from the same release next to it and run
+`sha256sum --check --ignore-missing SHA256SUMS` (`shasum -a 256` in place of `sha256sum` on a Mac).
 
 ## The Fortran compiler
 
