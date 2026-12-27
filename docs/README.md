@@ -9,6 +9,7 @@ as Provider, Slot and Swap, are in the [glossary](../GLOSSARY.md).
 | Page | Contents |
 |----------|----------|
 | [USAGE.md](USAGE.md) | Start here: build, link, make a first call, choose a provider |
+| [Tutorials and Demos](tutorials/index.md) | One problem solved from start to finish, with a page for each language or package |
 | [BUILDING.md](BUILDING.md) | The Fortran compiler, offline builds, CMake options and targets, how the Shipped baseline is delivered |
 | [CONSUMING.md](CONSUMING.md) | Using BLASius from CMake, meson and pkg-config, and linking the standard names |
 | [CONFIGURATION.md](CONFIGURATION.md) | Choosing a provider: resolution order, environment variables, configuration file, `LD_PRELOAD`, thread control |

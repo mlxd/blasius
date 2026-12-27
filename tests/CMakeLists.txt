@@ -262,8 +262,14 @@ endif()
 # The blasius Python package: blasius_wheel_rpath, and the wheel (label python).
 add_subdirectory(python)
 
+# The C, C++, Fortran and Rust tutorials and the demos (label tutorials).
+add_subdirectory(tutorials/native)
+
 # The optional packages behind blasius.dropin (python/addons), each with the package it serves.
 add_subdirectory(addons/jax)
+
+# The programs of the tutorials.
+add_subdirectory(tutorials/python)
 
 # macOS: static registration is refused, with a message.
 if(APPLE AND BLASIUS_SHARED)

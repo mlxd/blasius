@@ -11,4 +11,6 @@ examples/internal
 examples/external
 examples/bench
 examples/python
+examples/tutorials-python
+examples/tutorials
 ```

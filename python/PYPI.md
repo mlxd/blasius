@@ -92,6 +92,7 @@ Read the documentation online at [blasius.readthedocs.io](https://blasius.readth
 
 The [usage guide](https://github.com/mlxd/blasius/blob/main/docs/USAGE.md) picks up from here, and takes you from this first call to CMake, 64-bit integers and choosing a provider (our word for the library behind BLASius). From there:
 
+* **Learning by doing:** our [tutorials and demos](https://github.com/mlxd/blasius/blob/main/docs/tutorials/index.md) solve a whole problem, from the first import to choosing your library.
 * **Putting it to work:** [using BLASius in your build](https://github.com/mlxd/blasius/blob/main/docs/CONSUMING.md), [configuring it](https://github.com/mlxd/blasius/blob/main/docs/CONFIGURATION.md), and [adopting it in a package](https://github.com/mlxd/blasius/blob/main/docs/ADOPTING.md) that already calls a BLAS.
 * **Leaving programs as they are:** [NumPy and SciPy](https://github.com/mlxd/blasius/blob/main/docs/DROP_IN.md), or [Octave, Julia and others](https://github.com/mlxd/blasius/blob/main/docs/DROP_IN_SYSTEM.md) that use the system's BLAS.
 * **From your language:** [C](https://github.com/mlxd/blasius/blob/main/docs/API_C.md), [C++](https://github.com/mlxd/blasius/blob/main/docs/API_CXX.md), [Python](https://github.com/mlxd/blasius/blob/main/docs/API_PYTHON.md) and [Fortran](https://github.com/mlxd/blasius/blob/main/docs/API_FORTRAN.md), plus a small [sparse API](https://github.com/mlxd/blasius/blob/main/docs/SPARSE.md).

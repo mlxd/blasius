@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "gaussian-process"
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[features]
+# Take BLASius from the Python package. build.rs has the other ways to find it, and they run no Python.
+wheel = []
+
+[dependencies]
+ndarray = { version = "0.17", features = ["blas"] }
+ndarray-linalg = "0.18"

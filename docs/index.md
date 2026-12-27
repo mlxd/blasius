@@ -18,6 +18,13 @@ glossary
 
 ```{toctree}
 :hidden:
+:caption: Tutorials and Demos
+
+tutorials/index
+```
+
+```{toctree}
+:hidden:
 :caption: Interfaces
 
 API_C
