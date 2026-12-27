@@ -86,11 +86,15 @@ if(TARGET bypass_cons_override)
                          ENVIRONMENT "${_bypass_env}")
 endif()
 
-# The RAII sparse handle; it interposes the create/destroy C calls (dlsym).
-blasius_cxx_test_target(blasius_cxx_test_wrapper_sparse test_wrapper_sparse.cpp)
-target_link_libraries(blasius_cxx_test_wrapper_sparse PRIVATE ${CMAKE_DL_LIBS})
-add_test(NAME cxx_sparse_raii COMMAND blasius_cxx_test_wrapper_sparse)
-set_tests_properties(cxx_sparse_raii PROPERTIES LABELS "cxx")
+# The RAII sparse handle; it interposes the create/destroy C calls (dlsym). The
+# test defines those functions itself and finds the real ones in the shared
+# libblasius. With a static one, the program would define each of them twice.
+if(BLASIUS_SHARED)
+    blasius_cxx_test_target(blasius_cxx_test_wrapper_sparse test_wrapper_sparse.cpp)
+    target_link_libraries(blasius_cxx_test_wrapper_sparse PRIVATE ${CMAKE_DL_LIBS})
+    add_test(NAME cxx_sparse_raii COMMAND blasius_cxx_test_wrapper_sparse)
+    set_tests_properties(cxx_sparse_raii PROPERTIES LABELS "cxx")
+endif()
 
 # lapack_info_result: C++20 on BLASius's own expected, and C++23
 # on std::expected where the compiler supports it, both with -fno-exceptions.

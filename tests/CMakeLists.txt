@@ -23,8 +23,13 @@ if(UNIX)
 endif()
 
 if(UNIX AND NOT APPLE)
-    # Provider load pipeline fixtures (prime, rebind, init, refusals).
-    add_subdirectory(isolation)
+    # Provider load pipeline fixtures (prime, rebind, init, refusals). They need
+    # the blasius_ names in the program's dynamic symbol table, where a stand-in
+    # for the override library finds them. A static build hides those names, so
+    # the program doesn't link there.
+    if(BLASIUS_SHARED)
+        add_subdirectory(isolation)
+    endif()
 
     # Static link: registration objects and blasius_register_provider (ADR 0003).
     if(BLASIUS_SHARED)
