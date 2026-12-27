@@ -4,9 +4,10 @@
 
 CMake runs this at configure time (cmake/BlasiusGeneratedSources.cmake) and
 writes <build>/generated/, a tree laid out like the source tree: the routine
-tables, the headers and C++ sources made from them, the Fortran modules, and,
-with Reference-LAPACK, the code of the Fortran Adapters. An installed BLASius
-has these files, so a program that uses one needs no Python.
+tables, the headers and C++ sources made from them, the signatures of the
+Fortran entry points, the Fortran modules, and, with Reference-LAPACK, the code
+of the Fortran Adapters. An installed BLASius has what a program needs of these,
+so a program that uses one needs no Python.
 
 Needs Python 3.9 or newer and nothing outside the standard library. The output
 is deterministic, and a file whose bytes stay the same is not touched, so
@@ -44,6 +45,8 @@ GENERATORS = {
     # From the C headers, the tables and, for the two width modules, Reference-LAPACK.
     "gen_fortran_modules.py": tuple(f"src/fortran/generated/{m}.f90" for m in (
         "blasius_config", "blasius", "blasius_lp64", "blasius_ilp64")),
+    # From ext/ref-lapack.arguments, the committed record of Reference-LAPACK's arguments.
+    "gen_fortran_signatures.py": ("src/mgr/generated/fortran_signatures.inc",),
     # From Reference-LAPACK. The CBLAS Adapter's generator reads the LAPACKE Adapter's
     # fortran_routines.inc, and checks its wrappers against cblas_functions.inc.
     "gen_lapacke_adapter.py": tuple(f"src/lapacke_adapter/generated/{f}" for f in (
@@ -54,7 +57,7 @@ GENERATORS = {
 # A generator reads what an earlier stage wrote; those of one stage run at the same time.
 STAGES = (
     ("gen_cblas_inc.py", "gen_lapacke_inc.py"),
-    ("gen_fortran_modules.py", "gen_lapacke_adapter.py", "gen_dense_cpp.py", "gen_name_macros.py", "gen_redirect.py",
+    ("gen_fortran_modules.py", "gen_fortran_signatures.py", "gen_lapacke_adapter.py", "gen_dense_cpp.py", "gen_name_macros.py", "gen_redirect.py",
      "gen_int64_overloads.py", "gen_unserved_stubs.py"),
     ("gen_cblas_adapter.py",),
 )

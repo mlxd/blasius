@@ -89,6 +89,8 @@ def test_a_failed_generator_leaves_the_tree_alone(tmp_path):
     copy = tmp_path / "copy"
     shutil.copytree(TOOLS, copy / "tools", ignore=shutil.ignore_patterns("ci"))
     shutil.copytree(ROOT / "include", copy / "include")
+    (copy / "ext").mkdir()
+    shutil.copy(ROOT / "ext/ref-lapack.arguments", copy / "ext")
     out = tmp_path / "out"
     assert run(out, script=copy / "tools/generate_sources.py").returncode == 0
     before = files(out)
