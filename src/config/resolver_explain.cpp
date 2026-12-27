@@ -86,11 +86,12 @@ void log_lost(const std::string& key, const std::vector<shadowed_request>& shado
               blasius_slot slot = BLASIUS_SLOT_NONE) {
     for (const auto& s : shadowed) {
         if (s.why != shadowed_request::reason::lower_tier) { continue; }
-        std::string who = s.caller.empty() ? std::string{} : " from " + s.caller.describe();
+        std::string text = key + ": " + to_string(s.src);
+        if (!s.caller.empty()) { text.append(" from ").append(s.caller.describe()); }
+        text.append(" wanted '").append(s.value).append("'; ").append(s.detail);
         out.push_back({
             .lv = log_level::info,
-            // NOLINTNEXTLINE(performance-inefficient-string-concatenation): one message, built once per explained field
-            .text = key + ": " + to_string(s.src) + who + " wanted '" + s.value + "'; " + s.detail,
+            .text = std::move(text),
             .event = BLASIUS_LOG_EVENT_CONFIG_SHADOWED,
             .slot = slot,
         });
@@ -255,8 +256,9 @@ std::string process_field_text(const process_config& c, field f) {
         case field::on_missing: return c.on_missing.value == on_missing::abort ? "abort" : "baseline";
         case field::sparse_on_missing: return c.sparse_on_missing.value ? to_string(*c.sparse_on_missing.value) : "(unset)";
         case field::fortran_unserved: return to_string(c.fortran_unserved.value);
-        // NOLINTNEXTLINE(readability-avoid-nested-conditional-operator): one condition per arm, read as a table
-        case field::nancheck: return c.nancheck.value ? (*c.nancheck.value == nancheck::on ? "on" : "off") : "(unset)";
+        case field::nancheck:
+            if (!c.nancheck.value) { return "(unset)"; }
+            return *c.nancheck.value == nancheck::on ? "on" : "off";
         case field::row_major: return c.row_major.value == row_major::fast ? "fast" : "exact";
         case field::load: return c.load.value == load_mode::eager ? "eager" : "lazy";
         case field::log: return c.log.value ? *c.log.value : "(unset)";
@@ -324,8 +326,11 @@ field_report resolver::report(field f, surface s, width w) {
         if (detail::is_slot_field(f)) {
             const slot_config c = st_->build_slot(s, w, false, out);
             r.value = detail::slot_field_text(c, f);
-            // NOLINTNEXTLINE(readability-avoid-nested-conditional-operator): one condition per arm, read as a table
-            r.prov = f == field::provider ? c.provider.prov : f == field::baseline ? c.baseline.prov : c.auto_order_prov;
+            switch (f) {
+                case field::provider: r.prov = c.provider.prov; break;
+                case field::baseline: r.prov = c.baseline.prov; break;
+                default: r.prov = c.auto_order_prov; break;
+            }
         } else {
             const process_config c = st_->build_process(false, out);
             r.value = detail::process_field_text(c, f);
@@ -345,12 +350,7 @@ field_report resolver::report(field f, surface s, width w) {
             }
         }
     }
-    for (const auto& m : out) {
-        try {
-            st_->opt.sink(m);
-        } catch (...) { // NOLINT(bugprone-empty-catch): a sink must not take the caller down
-        }
-    }
+    detail::send(st_->opt.sink, out);
     return r;
 }
 
@@ -395,12 +395,7 @@ std::string resolver::explain() {
             }
         }
     }
-    for (const auto& m : out) {
-        try {
-            st_->opt.sink(m);
-        } catch (...) { // NOLINT(bugprone-empty-catch): a sink must not take the caller down
-        }
-    }
+    detail::send(st_->opt.sink, out);
     return o;
 }
 

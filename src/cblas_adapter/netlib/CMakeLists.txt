@@ -53,7 +53,7 @@ foreach(_bits 32 64)
         set(_lib "${BLASIUS_NETLIB_FORTRAN_BLAS_ILP64}")
     endif()
     set(_shim blasius_netlib_shim${_bits})
-    add_library(${_shim} OBJECT netlib_shim.cpp)
+    add_library(${_shim} OBJECT netlib_shim.cpp netlib_xerbla.c)
     target_include_directories(${_shim} PRIVATE
         ${PROJECT_SOURCE_DIR}
         ${blasius_SOURCE_DIR}/src/lapacke_adapter

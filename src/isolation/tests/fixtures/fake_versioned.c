@@ -6,12 +6,9 @@
  * dlsym does not see such a definition, so rebinding must not either: the
  * unversioned reference below stays bound to the intruder.
  */
-// NOLINTBEGIN(misc-use-internal-linkage): a fixture shared library: these functions are its exported ABI
-
-__attribute__((visibility("default"), noinline)) int fake_hidden_v1(void) { return 1; }
+extern __attribute__((visibility("default"), noinline)) int fake_hidden_v1(void) { return 1; }
 // NOLINTNEXTLINE(portability-no-assembler): .symver is how a C source defines a versioned symbol
 __asm__(".symver fake_hidden_v1, fake_hidden@VER_1");
 
 extern int fake_hidden(void);
-__attribute__((visibility("default"), noinline)) int fake_call_hidden(void) { return fake_hidden(); }
-// NOLINTEND(misc-use-internal-linkage)
+extern __attribute__((visibility("default"), noinline)) int fake_call_hidden(void) { return fake_hidden(); }

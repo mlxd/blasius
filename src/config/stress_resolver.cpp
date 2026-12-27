@@ -8,10 +8,9 @@
  * Python calls the C layer without the GIL, so this is the shape of load the
  * resolver must survive.
  */
-// NOLINTBEGIN(cppcoreguidelines-pro-type-vararg): a command-line tool whose report is printf-formatted
 #include <atomic>
-#include <cstdio>
 #include <functional>
+#include <iostream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -32,7 +31,7 @@ std::atomic<int> g_failures{0};
 /** @brief Fail the run with a message when `ok` is false. */
 void expect(bool ok, const char* what) {
     if (!ok) {
-        std::fprintf(stderr, "stress check failed: %s\n", what);
+        std::cerr << (std::string{"stress check failed: "} + what + "\n"); // one write: several threads report
         g_failures.fetch_add(1);
     }
 }
@@ -101,7 +100,7 @@ int main() {
             t.join();
         }
         expect(!r.explain().empty(), "explain after the mixed phase");
-        std::fprintf(stderr, "phase mixed done\n");
+        std::cerr << "phase mixed done\n";
     }
 
     // Phase 2: Consumer defaults racing a first use. The Slot resolves once;
@@ -130,7 +129,7 @@ int main() {
             expect(seen[t] == seen[0], "all threads see one resolved provider");
         }
         expect(!seen[0].empty(), "a Consumer default won");
-        std::fprintf(stderr, "phase race done\n");
+        std::cerr << "phase race done\n";
     }
 
     // Phase 3: the process resolver, first used from many threads at once.
@@ -150,11 +149,10 @@ int main() {
         for (auto& t : ts) {
             t.join();
         }
-        std::fprintf(stderr, "phase singleton done\n");
+        std::cerr << "phase singleton done\n";
     }
 
     if (g_failures.load() != 0) { return 1; }
-    std::fprintf(stderr, "ok (%ld messages)\n", g_messages.load());
+    std::cerr << "ok (" << g_messages.load() << " messages)\n";
     return 0;
 }
-// NOLINTEND(cppcoreguidelines-pro-type-vararg)

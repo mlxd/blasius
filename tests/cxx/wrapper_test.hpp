@@ -18,10 +18,13 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <unistd.h>
 
 #include "blasius/blasius.hpp"
 
-extern "C" char** environ; // NOLINT(readability-redundant-declaration)
+#ifndef __GLIBC__ // whose <unistd.h> declares it
+extern "C" char** environ;
+#endif
 
 /** @brief Fail the test (print the location and exit 1) unless @p cond holds; works under -fno-exceptions. */
 #define CHECK(cond)                                                                       \

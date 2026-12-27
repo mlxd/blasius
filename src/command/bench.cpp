@@ -65,6 +65,7 @@ using command::kUsage;
 
 /** @brief The command line, parsed. */
 struct options {
+    bool help = false;                  /**< --help given: print the usage, and nothing else */
     bool worker = false;                /**< run as a worker (internal) */
     bool write = false;                 /**< --write given */
     std::string write_path;             /**< --write=PATH; empty for discovery's file */
@@ -126,8 +127,8 @@ std::optional<options> parse_args(const std::vector<std::string_view>& args) {
             return args[++i];
         };
         if (a == "--help" || a == "-h") {
-            usage(std::cout);
-            std::exit(0); // NOLINT(concurrency-mt-unsafe): single-threaded at this point
+            o.help = true;
+            return o;
         }
         if (a == "--worker") {
             o.worker = true;
@@ -532,6 +533,10 @@ int run_driver(const invocation& call, const options& o) {
 int blasius::command::run_bench(const invocation& call) {
     const auto o = bench::parse_args(call.args);
     if (!o) { return kUsage; }
+    if (o->help) {
+        bench::usage(std::cout);
+        return 0;
+    }
     if (o->worker) {
         return bench::run_worker({
             .ilp64 = o->worker_width == "ilp64",

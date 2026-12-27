@@ -26,6 +26,7 @@
 #include "blasius/blasius_sparse.h"
 #include "borrowed_arrays.hpp"
 #include "sparse_slots.hpp"
+#include "test_helpers.hpp"
 #include "test_sparse_products.hpp"
 #include "test_sparse_stored.hpp"
 #include "test_sparse_support.hpp"
@@ -42,7 +43,7 @@ struct Vendor {
 
     /** @brief Make it the Active provider at both widths, or skip the case. */
     void use() const {
-        const char* const lib = std::getenv(variable); // NOLINT(concurrency-mt-unsafe): one thread, before any call
+        const char* const lib = blasius::test::secure_env(variable);
         const std::string_view path = lib != nullptr ? lib : "";
         auto& slots = SparseSlots::instance();
         const bool found = slots.swap(LP64, word, path).has_value() && slots.swap(ILP64, word, path).has_value();

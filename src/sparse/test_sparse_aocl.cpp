@@ -23,6 +23,7 @@
 #include "blasius/blasius_sparse.h"
 #include "library_registry.hpp"
 #include "sparse_slots.hpp"
+#include "test_helpers.hpp"
 #include "test_sparse_stored.hpp"
 
 using namespace sparse_test;
@@ -105,7 +106,7 @@ TEMPLATE_TEST_CASE("The AOCL-Sparse Adapter keeps, renews and frees its handles"
         const int& optimised = fake(kWidth, "fake_aocl_optimizes");
         const auto* const hint = reinterpret_cast<const std::int64_t*>(slots.active(kWidth)->library->symbol("fake_aocl_hint"));
         const int before = optimised;
-        blasius_sparse_hint h{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+        blasius_sparse_hint h{};
         h.task = BLASIUS_SPARSE_TASK_SPMV;
         h.op = BLASIUS_SPARSE_TRANS;
         h.expected_calls = kPow32;
@@ -136,7 +137,7 @@ TEMPLATE_TEST_CASE("The AOCL-Sparse Adapter keeps, renews and frees its handles"
         const std::array<TestType, 2> offsets{0, 1};
         const TestType index = 0;
         const double value = 3.0;
-        blasius_sparse_desc d{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+        blasius_sparse_desc d{};
         d.dtype = BLASIUS_SPARSE_DTYPE_D;
         d.offset_width = d.index_width = kWidth == LP64 ? BLASIUS_WIDTH_LP64 : BLASIUS_WIDTH_ILP64;
         d.kind = BLASIUS_SPARSE_KIND_SYMMETRIC;
@@ -245,18 +246,11 @@ TEST_CASE("The sparse word aocl opens the library beside the dense one of its wi
         fs::create_symlink(library, root / dir / "libaoclsparse.so");
         fs::create_symlink(library, root / dir / "libflame.so"); // found by the dense word, and not opened
     }
-    // NOLINTBEGIN(concurrency-mt-unsafe): the test sets the variable before any other thread exists
-    const char* before = std::getenv("AOCL_ROOT");
-    const std::string saved = before != nullptr ? before : "";
-    REQUIRE(::setenv("AOCL_ROOT", root.c_str(), 1) == 0);
     auto& slots = SparseSlots::instance();
-    const bool swapped = slots.swap(LP64, "aocl").has_value() && slots.swap(ILP64, "aocl").has_value();
-    if (before != nullptr) {
-        ::setenv("AOCL_ROOT", saved.c_str(), 1);
-    } else {
-        ::unsetenv("AOCL_ROOT");
-    }
-    // NOLINTEND(concurrency-mt-unsafe)
+    const bool swapped = [&] {
+        const blasius::test::ScopedEnv env("AOCL_ROOT", root.string());
+        return slots.swap(LP64, "aocl").has_value() && slots.swap(ILP64, "aocl").has_value();
+    }();
     REQUIRE(swapped);
     CHECK(slots.active(LP64)->library->path() == (root / "lib_LP64/libaoclsparse.so").string());
     CHECK(slots.active(ILP64)->library->path() == (root / "lib_ILP64/libaoclsparse.so").string());

@@ -16,7 +16,6 @@
  * Cases that call through the stubs use the process-wide table, so ctest runs each case in its own
  * process. Under ThreadSanitizer, for the Swap race: `ctest --preset tsan -L adapter_route`.
  */
-// NOLINTBEGIN(bugprone-unchecked-optional-access): test assertions dereference the optional under test; the check does not model Catch2's REQUIRE
 // The tests spell their 64-bit indices `long long`.
 #define BLASIUS_INT64 long long
 #include <array>
@@ -38,6 +37,7 @@
 #include "configuration.hpp"
 #include "dispatch_table.hpp"
 #include "lapacke_adapter.hpp"
+#include "test_helpers.hpp"
 #include "test_presets.hpp"
 
 #if defined(__unix__) || defined(__APPLE__)
@@ -220,10 +220,10 @@ TEST_CASE("A provider with Fortran BLAS only serves every CBLAS routine through 
             CHECK(report.native_count + report.adapter_count + report.gaps.size() == report.routine_count);
             const auto route = table.routeOf("cblas_zgemm", width);
             REQUIRE(route.has_value());
-            CHECK(route->route == Route::Adapter);
-            CHECK(route->provider == FORTRAN_PROVIDER_BLAS_A);
+            CHECK(blasius::test::required(route).route == Route::Adapter);
+            CHECK(blasius::test::required(route).provider == FORTRAN_PROVIDER_BLAS_A);
             // LAPACKE keeps its own field: this provider's is `auto`, which lands on its Fortran LAPACK.
-            CHECK(table.routeOf("LAPACKE_dgesv", width)->route == Route::Adapter);
+            CHECK(blasius::test::required(table.routeOf("LAPACKE_dgesv", width)).route == Route::Adapter);
         }
         // Calls through the public stubs land on the fixture's Fortran routines.
         CHECK(ddot(LP64) == 3.0 + 11000.0);
@@ -253,11 +253,11 @@ TEST_CASE("cblas=native on a Fortran-only provider makes its CBLAS Gaps to the b
     CHECK(report.native_count == 0);
     CHECK(report.adapter_count == 0);
     CHECK(report.gaps.size() == report.routine_count);
-    CHECK(table.routeOf("cblas_ddot", LP64)->route == Route::GapBaseline);
-    CHECK(table.routeOf("cblas_ddot", LP64)->provider == GAP_BASELINE_LIB);
+    CHECK(blasius::test::required(table.routeOf("cblas_ddot", LP64)).route == Route::GapBaseline);
+    CHECK(blasius::test::required(table.routeOf("cblas_ddot", LP64)).provider == GAP_BASELINE_LIB);
     CHECK(ddot(LP64) == 30.0); // the Gap baseline fixture's cblas_ddot: 10 * the dot product
     // Nothing serves daxpy and the Adapter never ran: Unserved (a call would log and abort).
-    CHECK(table.routeOf("cblas_daxpy", LP64)->route == Route::Unserved);
+    CHECK(blasius::test::required(table.routeOf("cblas_daxpy", LP64)).route == Route::Unserved);
 
     // The same library under `auto` is another provider identity: the Adapter serves it.
     REQUIRE(table.swap(fortranFx(FORTRAN_PROVIDER_BLAS_A, LP64)).has_value());
@@ -303,8 +303,8 @@ TEST_CASE("A provider with some native cblas_* mixes native and Adapter routes p
     for (const auto width : {LP64, ILP64}) {
         INFO((width == ILP64 ? "ILP64" : "LP64"));
         REQUIRE(table.swap(fortranFx(FORTRAN_PROVIDER_BLAS_NATIVE, width)).has_value());
-        CHECK(table.routeOf("cblas_ddot", width)->route == Route::Native);
-        CHECK(table.routeOf("cblas_daxpy", width)->route == Route::Adapter);
+        CHECK(blasius::test::required(table.routeOf("cblas_ddot", width)).route == Route::Native);
+        CHECK(blasius::test::required(table.routeOf("cblas_daxpy", width)).route == Route::Adapter);
         const auto report = table.coverage(Surface::Cblas, width);
         CHECK(report.native_count == 1);
         CHECK(report.adapter_count == adapterBuiltCblas() - 1);
@@ -315,12 +315,12 @@ TEST_CASE("A provider with some native cblas_* mixes native and Adapter routes p
 
     // cblas=adapter is used even where the provider has a native routine.
     REQUIRE(table.swap(fortranFx(FORTRAN_PROVIDER_BLAS_NATIVE, LP64, cfg::CblasSource::Adapter)).has_value());
-    CHECK(table.routeOf("cblas_ddot", LP64)->route == Route::Adapter);
+    CHECK(blasius::test::required(table.routeOf("cblas_ddot", LP64)).route == Route::Adapter);
     CHECK(ddot(LP64) == 3.0 + 13000.0);
     // cblas=native never is.
     REQUIRE(table.swap(fortranFx(FORTRAN_PROVIDER_BLAS_NATIVE, LP64, cfg::CblasSource::Native)).has_value());
-    CHECK(table.routeOf("cblas_ddot", LP64)->route == Route::Native);
-    CHECK(table.routeOf("cblas_daxpy", LP64)->route == Route::Unserved); // the baseline has no daxpy either
+    CHECK(blasius::test::required(table.routeOf("cblas_ddot", LP64)).route == Route::Native);
+    CHECK(blasius::test::required(table.routeOf("cblas_daxpy", LP64)).route == Route::Unserved); // the baseline has no daxpy either
     CHECK(ddot(LP64) == -13000.0);
 }
 
@@ -329,12 +329,12 @@ TEST_CASE("cblas does not change how LAPACKE is routed, and the other way round"
     table.setBaselineSource(&gapBaseline);
     // lapacke=native with cblas=adapter: CBLAS through the Adapter, every LAPACKE routine a Gap.
     REQUIRE(table.swap(fortranFx(FORTRAN_PROVIDER_BLAS_A, LP64, cfg::CblasSource::Adapter, cfg::LapackeSource::Native)).has_value());
-    CHECK(table.routeOf("cblas_ddot", LP64)->route == Route::Adapter);
-    CHECK(table.routeOf("LAPACKE_dgesv", LP64)->route == Route::GapBaseline);
+    CHECK(blasius::test::required(table.routeOf("cblas_ddot", LP64)).route == Route::Adapter);
+    CHECK(blasius::test::required(table.routeOf("LAPACKE_dgesv", LP64)).route == Route::GapBaseline);
     // lapacke=adapter with cblas=native: the reverse.
     REQUIRE(table.swap(fortranFx(FORTRAN_PROVIDER_BLAS_A, LP64, cfg::CblasSource::Native, cfg::LapackeSource::Adapter)).has_value());
-    CHECK(table.routeOf("cblas_ddot", LP64)->route == Route::GapBaseline);
-    CHECK(table.routeOf("LAPACKE_dgesv", LP64)->route == Route::Adapter);
+    CHECK(blasius::test::required(table.routeOf("cblas_ddot", LP64)).route == Route::GapBaseline);
+    CHECK(blasius::test::required(table.routeOf("LAPACKE_dgesv", LP64)).route == Route::Adapter);
 }
 
 TEST_CASE("cblas is set from every configuration source", "[adapter_route][cblas][config]") {
@@ -669,8 +669,8 @@ TEST_CASE("A CBLAS Gap runs on a Fortran-BLAS-only baseline through the Adapter,
             REQUIRE(table.swap(noCblas(width)).has_value());
             const auto route = table.routeOf("cblas_ddot", width);
             REQUIRE(route.has_value());
-            CHECK(route->route == Route::BaselineAdapter);
-            CHECK(route->provider == FORTRAN_PROVIDER_BLAS_B);
+            CHECK(blasius::test::required(route).route == Route::BaselineAdapter);
+            CHECK(blasius::test::required(route).provider == FORTRAN_PROVIDER_BLAS_B);
 
             const auto fn = table.lookup("cblas_ddot", width);
             REQUIRE(fn.status == Status::Ok);
@@ -700,7 +700,7 @@ TEST_CASE("cblas=native on a Fortran-BLAS-only baseline warns at open and leaves
     table.setBaselineSource(&baselineNative);
     LogCapture log;
     REQUIRE(table.swap(noCblas(LP64)).has_value());
-    CHECK(table.routeOf("cblas_ddot", LP64)->route == Route::Unserved);
+    CHECK(blasius::test::required(table.routeOf("cblas_ddot", LP64)).route == Route::Unserved);
     CHECK(detail::adapterPinSlotsUsed(LP64) == 0);
     const auto text = log.text();
     INFO(text);
@@ -818,17 +818,17 @@ TEST_CASE("Changing baseline= after resolution leaves old CBLAS entries on the o
 #ifdef __linux__
 TEST_CASE("The mkl preset reads COMPLEX results as libmkl_rt returns them (opt-in)", "[adapter_route][cblas][system]") {
     // BLASIUS_TEST_MKL_LIB names libmkl_rt. A wrong convention shifts every argument and crashes.
-    // NOLINTBEGIN(concurrency-mt-unsafe): read on the Catch2 thread, before any other thread exists
-    const char* lib = std::getenv("BLASIUS_TEST_MKL_LIB");
+    const char* lib = blasius::test::secure_env("BLASIUS_TEST_MKL_LIB");
     if (lib == nullptr) { SKIP("BLASIUS_TEST_MKL_LIB names no libmkl_rt"); }
-    if (std::getenv("MKL_INTERFACE_LAYER") != nullptr) { SKIP("MKL_INTERFACE_LAYER is set; the preset describes the default layer"); }
-    // NOLINTEND(concurrency-mt-unsafe)
+    if (blasius::test::secure_env("MKL_INTERFACE_LAYER") != nullptr) {
+        SKIP("MKL_INTERFACE_LAYER is set; the preset describes the default layer");
+    }
     auto& table = DispatchTable::instance();
     for (const auto width : {LP64, ILP64}) {
         auto mkl = test::presetConfig("mkl", width, lib);
         mkl.cblas = cfg::CblasSource::Adapter;
         REQUIRE(table.swap(mkl).has_value());
-        REQUIRE(table.routeOf("cblas_zdotc_sub", width)->route == Route::Adapter);
+        REQUIRE(blasius::test::required(table.routeOf("cblas_zdotc_sub", width)).route == Route::Adapter);
     }
 
     // conj(1+2i)(5+6i) + conj(3+4i)(7+8i) = 70 - 8i; unconjugated, -18 + 68i.
@@ -842,4 +842,3 @@ TEST_CASE("The mkl preset reads COMPLEX results as libmkl_rt returns them (opt-i
     CHECK(r == pair{-18.0, 68.0});
 }
 #endif
-// NOLINTEND(bugprone-unchecked-optional-access)

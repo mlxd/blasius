@@ -9,11 +9,11 @@
  * scipy-openblas32 preset). Reports the best of several rounds in
  * ns/call; the difference between the two lines is what the stub costs.
  */
-// NOLINTBEGIN(cppcoreguidelines-pro-type-vararg): a command-line tool whose report is printf-formatted
 #include <algorithm>
 #include <chrono>
-#include <cstdio>
 #include <cstdlib>
+#include <iomanip>
+#include <iostream>
 
 #include "blasius/blasius.h"
 #include "dispatch_table.hpp"
@@ -37,12 +37,17 @@ double bestNsPerCall(Call&& call) {
         }
         const auto stop = std::chrono::steady_clock::now();
         if (sink != static_cast<double>(kCallsPerRound) * 6.0) {
-            std::fprintf(stderr, "unexpected result %g\n", sink);
-            std::exit(2); // NOLINT(concurrency-mt-unsafe): a single-threaded benchmark giving up
+            std::cerr << "unexpected result " << sink << '\n';
+            std::_Exit(2); // a benchmark giving up: nothing to clean up
         }
         best = std::min(best, std::chrono::duration<double, std::nano>(stop - start).count() / kCallsPerRound);
     }
     return best;
+}
+
+/** @brief One line of the report; @p difference writes the sign of a positive number too. */
+void printCost(const char* what, double ns, bool difference = false) {
+    std::cout << what << ": " << (difference ? std::showpos : std::noshowpos) << std::fixed << std::setprecision(3) << ns << " ns/call\n";
 }
 
 } // namespace
@@ -53,7 +58,7 @@ int main(int argc, char** argv) {
 
     auto& table = blasius::DispatchTable::instance();
     if (!table.loadProvider(blasius::test::presetConfig("scipy-openblas", cfg::IndexWidth::LP64, lib)).has_value()) {
-        std::fprintf(stderr, "cannot load provider '%s'\n", lib);
+        std::cerr << "cannot load provider '" << lib << "'\n";
         return 1;
     }
     auto* direct = table.lookup("cblas_ddot", cfg::IndexWidth::LP64).as<ddot_t>();
@@ -68,9 +73,8 @@ int main(int argc, char** argv) {
     const double t_direct = bestNsPerCall([&] { return direct(1, x, 1, y, 1); });
     const double t_stub = bestNsPerCall([&] { return cblas_ddot(1, x, 1, y, 1); });
 
-    std::printf("direct call : %.3f ns/call\n", t_direct);
-    std::printf("weak stub   : %.3f ns/call\n", t_stub);
-    std::printf("stub cost   : %+.3f ns/call\n", t_stub - t_direct);
+    printCost("direct call ", t_direct);
+    printCost("weak stub   ", t_stub);
+    printCost("stub cost   ", t_stub - t_direct, true);
     return 0;
 }
-// NOLINTEND(cppcoreguidelines-pro-type-vararg)

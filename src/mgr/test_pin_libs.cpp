@@ -30,6 +30,7 @@
 #include "blasius/blasius_config.h"
 #include "dispatch_table.hpp"
 #include "lapacke_route.hpp"
+#include "test_helpers.hpp"
 
 using namespace blasius;
 namespace cfg = blasius::config;
@@ -367,8 +368,7 @@ TEST_CASE("The environment sets the field", "[pin_libs][env]") {
     REQUIRE_ADAPTER();
     detail::setAdapterPinLimit(0);
     // Read at the first configuration read of the process, which no case has made yet.
-    // NOLINTNEXTLINE(concurrency-mt-unsafe): set before any thread of this single-case process exists
-    REQUIRE(setenv("BLASIUS_ADAPTER_PIN_LIBS", PIN_LIBRARY_A, 1) == 0);
+    REQUIRE(blasius::test::setEnv("BLASIUS_ADAPTER_PIN_LIBS", PIN_LIBRARY_A));
     auto& table = DispatchTable::instance();
     REQUIRE(table.swap(fortranFx(FORTRAN_PROVIDER_A, LP64)).has_value());
     const auto l = table.lookup("LAPACKE_dgesv", LP64);

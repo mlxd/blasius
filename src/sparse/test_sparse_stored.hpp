@@ -192,7 +192,7 @@ struct Stored {
 
     /** @brief The descriptor of these arrays. */
     [[nodiscard]] blasius_sparse_desc desc() const {
-        blasius_sparse_desc d{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+        blasius_sparse_desc d{};
         d.format = traits.format;
         d.dtype = dtypeOf<T>();
         d.offset_width = std::is_same_v<Offset, int> ? BLASIUS_WIDTH_LP64 : BLASIUS_WIDTH_ILP64;

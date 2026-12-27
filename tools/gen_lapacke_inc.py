@@ -55,8 +55,7 @@ def to_entry(match: re.Match) -> str:
     ret = "BLASIUS_INT" if ret == "lapack_int" else ret
     if raw_params.strip() in ("", "void"):
         # (void): the table is shared with C, where () means unspecified.
-        return ("/* NOLINTNEXTLINE(modernize-redundant-void-arg): shared with C, where () is unspecified */\n"
-                f"BL_FN({ret}, {name}, (void), ())")
+        return f"BL_FN({ret}, {name}, (void), ())"
     params = [rewrite_param(p) for p in raw_params.split(",")]
     decls = ", ".join(d for d, _ in params)
     names = ", ".join(n for _, n in params)

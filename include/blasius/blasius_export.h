@@ -18,6 +18,10 @@
 #ifndef BLASIUS_EXPORT_H
 #define BLASIUS_EXPORT_H
 
+#if defined(__cplusplus) && (defined(_MSVC_LANG) ? _MSVC_LANG : __cplusplus) < 202002L
+#error "BLASius needs C++20 or later in C++ code; its C headers also compile as C99 or later"
+#endif
+
 #ifdef BLASIUS_DOXYGEN
 /**
  * @brief Marks a declaration as part of libblasius's exported ABI.

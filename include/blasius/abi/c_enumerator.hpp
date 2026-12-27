@@ -14,14 +14,12 @@
  * to `int` (as in C), and two of them compare with `==`. The C++ names (`blasius::status::ok`)
  * stay scoped.
  *
- * C++11, like every header a C++ reader of the C headers sees.
+ * A C++ reader of the C headers needs C++20, as all of BLASius does (blasius_export.h checks it).
  */
 #ifndef BLASIUS_ABI_C_ENUMERATOR_HPP
 #define BLASIUS_ABI_C_ENUMERATOR_HPP
 
-// NOLINTNEXTLINE(modernize-concat-nested-namespaces): C++11, the floor for C++ readers of the C headers
-namespace blasius {
-namespace abi {
+namespace blasius::abi {
 
 /**
  * @brief A C enumerator name under C++: one value of enum @p E that also converts to `int`.
@@ -38,31 +36,20 @@ struct c_enumerator {
     constexpr explicit c_enumerator(E v) noexcept : value(v) {}
 
     /** @brief The enumerator as its enum, as a C enumerator converts to its enum type. @return The value. */
-    // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions): implicit, as in C
     constexpr operator E() const noexcept { return value; }
 
     /** @brief The enumerator as an `int`, as a C enumerator is one. @return The value as an `int`. */
-    // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions): implicit, as in C
     constexpr operator int() const noexcept { return static_cast<int>(value); }
 
     /**
-     * @brief Whether two C enumerator names have the same value.
+     * @brief Whether two C enumerator names have the same value; `!=` follows from it.
      * @param a One name.
      * @param b The other.
-     * @return `a.value == b.value`.
+     * @return Whether both are the same enumerator.
      */
-    friend constexpr bool operator==(c_enumerator a, c_enumerator b) noexcept { return a.value == b.value; }
-
-    /**
-     * @brief Whether two C enumerator names differ.
-     * @param a One name.
-     * @param b The other.
-     * @return `a.value != b.value`.
-     */
-    friend constexpr bool operator!=(c_enumerator a, c_enumerator b) noexcept { return a.value != b.value; }
+    friend constexpr bool operator==(c_enumerator a, c_enumerator b) noexcept = default;
 };
 
-} // namespace abi
-} // namespace blasius
+} // namespace blasius::abi
 
 #endif /* BLASIUS_ABI_C_ENUMERATOR_HPP */

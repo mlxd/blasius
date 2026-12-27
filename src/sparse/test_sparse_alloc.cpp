@@ -30,7 +30,7 @@ std::atomic<long> g_live{0};
 
 /** @brief malloc with the live count; null when there is no memory. */
 void* allocateNow(std::size_t size) noexcept {
-    void* p = std::malloc(size == 0 ? 1 : size); // NOLINT(cppcoreguidelines-no-malloc): this is operator new
+    void* p = std::malloc(size == 0 ? 1 : size);
     if (p != nullptr) { g_live.fetch_add(1); }
     return p;
 }
@@ -50,7 +50,7 @@ void* allocate(std::size_t size) {
 void release(void* p) noexcept {
     if (p == nullptr) { return; }
     g_live.fetch_sub(1);
-    std::free(p); // NOLINT(cppcoreguidelines-no-malloc): this is operator delete
+    std::free(p);
 }
 
 } // namespace
@@ -85,7 +85,7 @@ blasius_sparse_status create(blasius_sparse_mat** mat) {
 /** @brief The test matrix's lower triangle, as COO so that a solve needs memory. */
 blasius_sparse_status createLower(blasius_sparse_mat** mat) {
     static constexpr std::array<int, 5> row{0, 0, 1, 2, 2};
-    blasius_sparse_desc d{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+    blasius_sparse_desc d{};
     d.format = BLASIUS_SPARSE_FORMAT_COO;
     d.dtype = BLASIUS_SPARSE_DTYPE_D;
     d.kind = BLASIUS_SPARSE_KIND_TRIANGULAR;
@@ -111,7 +111,7 @@ auto failingAt(int n, F&& call) {
 int createThroughFailures() {
     for (int n = 1;; ++n) {
         // A failed create must clear the caller's pointer, whatever it held.
-        auto* mat = reinterpret_cast<blasius_sparse_mat*>(&t_fail_in); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast): never read
+        auto* mat = reinterpret_cast<blasius_sparse_mat*>(&t_fail_in);
         const auto st = failingAt(n, [&] { return create(&mat); });
         if (st == BLASIUS_SPARSE_OK) {
             REQUIRE(blasius_sparse_destroy(mat) == BLASIUS_SPARSE_OK);

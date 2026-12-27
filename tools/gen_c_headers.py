@@ -48,7 +48,7 @@ The mapping, which tools/gen_c_headers.cpp implements the same way:
     and each enumerator as a ::blasius::abi::c_enumerator constant, which
     converts to its enum and, as a C enumerator does, to `int`
     (abi/c_enumerator.hpp). C and C++ callers of the C header and the
-    library all see one set of declarations. All of it is C++11.
+    library all see one set of declarations. All of it is C++20.
 
   gen_c_headers.py [--reflection-bin EXE] [--out-dir DIR] [--cxx CXX]
   gen_c_headers.py --check-agree --reflection-bin EXE [--cxx CXX]
@@ -385,7 +385,8 @@ class Libclang:
     def _qual(self, c):
         parts = []
         while c is not None and c.kind != self.ci.CursorKind.TRANSLATION_UNIT:
-            parts.append(c.spelling)
+            if c.kind != self.ci.CursorKind.LINKAGE_SPEC:
+                parts.append(c.spelling)
             c = c.semantic_parent
         return parts[::-1]
 

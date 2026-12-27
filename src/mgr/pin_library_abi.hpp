@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
- * @file pin_library_abi.h
+ * @file pin_library_abi.hpp
  * @brief What a runtime pin library and libblasius agree on (ADR 0005).
  *
  * A pin library is a shared library that adds one slot of pinned Adapter entries to a built
@@ -16,36 +16,35 @@
  * BLASius version and the same hash of the generated CBLAS and LAPACKE tables its entries were
  * expanded from. Nothing here is versioned beyond that, so the layout may change at any release.
  */
-#ifndef BLASIUS_MGR_PIN_LIBRARY_ABI_H
-#define BLASIUS_MGR_PIN_LIBRARY_ABI_H
-#include <stddef.h>
+#ifndef BLASIUS_MGR_PIN_LIBRARY_ABI_HPP
+#define BLASIUS_MGR_PIN_LIBRARY_ABI_HPP
 
-#ifdef __cplusplus
+#include <cstddef>
+
 extern "C" {
-#endif
 
 /** @brief The name of the one function a pin library exports. */
 #define BLASIUS_PIN_LIBRARY_SYMBOL "blasius_pin_library_describe"
 
 /** @brief What libblasius answers a pinned entry's entry hook: where to call, and the binding to restore. */
-typedef struct blasius_pin_target {
+struct blasius_pin_target {
     void* fn;             /**< the Adapter's entry for the routine */
     const void* previous; /**< opaque; passed back to ::blasius_pin_host::leave */
-} blasius_pin_target;
+};
 
 /** @brief The functions libblasius lends a pin library. */
-typedef struct blasius_pin_host {
+struct blasius_pin_host {
     /**
      * @brief Bind the slot's Fortran table to the calling thread; return the Adapter's entry for
      *        `routine` and the binding to put back.
      */
-    blasius_pin_target (*enter)(size_t width_index, size_t slot, size_t routine);
+    blasius_pin_target (*enter)(std::size_t width_index, std::size_t slot, std::size_t routine);
     /** @brief Put back the binding `enter` returned. */
-    void (*leave)(size_t width_index, const void* previous);
-} blasius_pin_host;
+    void (*leave)(std::size_t width_index, const void* previous);
+};
 
 /** @brief What a pin library reports about itself. */
-typedef struct blasius_pin_library {
+struct blasius_pin_library {
     const char* version;    /**< the full BLASius version it was built from */
     const char* table_hash; /**< hash of the generated CBLAS and LAPACKE tables it was built from */
     /**
@@ -53,11 +52,10 @@ typedef struct blasius_pin_library {
      *
      * Every entry of the library runs on that slot.
      */
-    void (*attach)(const blasius_pin_host* host, size_t slot);
+    void (*attach)(const blasius_pin_host* host, std::size_t slot);
     /** @brief The slot's entries: a pointer to a PinnedSlotEntries (lapacke_pinned.hpp), valid for the process lifetime. */
-    /* NOLINTNEXTLINE(modernize-redundant-void-arg): a C header; `(void)` is the C spelling of no parameters */
-    const void* (*entries)(void);
-} blasius_pin_library;
+    const void* (*entries)();
+};
 
 /**
  * @brief The linker section a statically linked pin archive puts its descriptor in
@@ -77,11 +75,8 @@ typedef struct blasius_pin_library {
 #endif
 
 /** @brief The type of the function #BLASIUS_PIN_LIBRARY_SYMBOL names. */
-/* NOLINTNEXTLINE(modernize-redundant-void-arg): a C header; `(void)` is the C spelling of no parameters */
-typedef const blasius_pin_library* (*blasius_pin_library_fn)(void);
+using blasius_pin_library_fn = const blasius_pin_library* (*)();
 
-#ifdef __cplusplus
 } /* extern "C" */
-#endif
 
-#endif /* BLASIUS_MGR_PIN_LIBRARY_ABI_H */
+#endif /* BLASIUS_MGR_PIN_LIBRARY_ABI_HPP */

@@ -50,13 +50,11 @@ constexpr cba::IndexWidth kWidth = cba::IndexWidth::LP64;
 } // namespace
 
 extern "C" {
-// NOLINTBEGIN(misc-use-internal-linkage): netlib's globals, read by the harness's C files
 int RowMajorStrg = 0;
 int CBLAS_CallFromC = 0;
-// NOLINTEND(misc-use-internal-linkage)
 
-/** @brief The harness's error handler (c_xerbla.c); weak, since the level 1 drivers have none. */
-__attribute__((weak)) void cblas_xerbla(Int info, const char* rout, const char* form, ...);
+/** @brief Report to the harness's cblas_xerbla, where the driver has one (netlib_xerbla.c). */
+void netlib_shim_xerbla(Int info, const char* rout);
 }
 
 namespace {
@@ -68,14 +66,13 @@ namespace {
  * Adapter reports through the BLASius logger, so this sink translates.
  */
 void toXerbla(void* /*user*/, const blasius_log_record* rec) {
-    if (cblas_xerbla == nullptr || rec == nullptr || rec->event != BLASIUS_LOG_EVENT_XERBLA || rec->routine == nullptr) { return; }
+    if (rec == nullptr || rec->event != BLASIUS_LOG_EVENT_XERBLA || rec->routine == nullptr) { return; }
     const std::string_view msg{rec->message};
     constexpr std::string_view kLead{"CBLAS: parameter "};
     if (!msg.starts_with(kLead)) { return; }
     Int info = 0;
     std::from_chars(msg.data() + kLead.size(), msg.data() + msg.size(), info);
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the harness's cblas_xerbla is variadic, as netlib's is
-    cblas_xerbla(info, rec->routine, "");
+    netlib_shim_xerbla(info, rec->routine);
 }
 
 /** @brief The reference Fortran BLAS the suite runs the Adapter over, and its FortranTable. */
@@ -127,7 +124,6 @@ auto call(const char* name, Args... args) {
 } // namespace
 
 // One extern "C" cblas_* per routine of BLASius's CBLAS table.
-// NOLINTBEGIN(bugprone-macro-parentheses,readability-avoid-return-with-void-value,misc-use-internal-linkage): BL_FN's arguments are a type and parenthesised lists; `return call()` forwards void too; the drivers call these
 #define BLASIUS_INT Int
 #define BL_FN(ret, name, params, args) \
     extern "C" ret name params { return call<ret params>(#name, BLASIUS_UNPAREN args); }
@@ -136,14 +132,12 @@ auto call(const char* name, Args... args) {
 #undef BLASIUS_UNPAREN
 #undef BL_FN
 #undef BLASIUS_INT
-// NOLINTEND(bugprone-macro-parentheses,readability-avoid-return-with-void-value,misc-use-internal-linkage)
 
 /**
  * @brief Fortran `cscal`, which the complex level 1 driver (c_cblat1.f) also calls directly.
  *
  * It reaches the loaded library's.
  */
-// NOLINTNEXTLINE(misc-use-internal-linkage): the driver calls it by its Fortran name
 extern "C" void cscal_(const Int* n, const void* a, void* x, const Int* incx) {
     using Cscal = void(const Int*, const void*, void*, const Int*);
     auto* fn = reinterpret_cast<Cscal*>(provider().table->routine("cscal"));
@@ -155,10 +149,8 @@ extern "C" void cscal_(const Int* n, const void* a, void* x, const Int* incx) {
 // Surface does not carry them, so their input turns them off (CMakeLists.txt)
 // and these are never reached.
 extern "C" {
-// NOLINTBEGIN(misc-use-internal-linkage): link-time stand-ins the drivers' C files name
 void cblas_sgemmtr() { std::abort(); }
 void cblas_dgemmtr() { std::abort(); }
 void cblas_cgemmtr() { std::abort(); }
 void cblas_zgemmtr() { std::abort(); }
-// NOLINTEND(misc-use-internal-linkage)
 }

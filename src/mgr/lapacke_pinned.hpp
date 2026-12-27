@@ -34,7 +34,7 @@ inline constexpr std::size_t kPinSlotCap = 64;
 
 /**
  * @brief The `Slot` of the entries a runtime pin library compiles: its slot number is given when
- *        libblasius loads it (pin_library_abi.h), not at compile time.
+ *        libblasius loads it (pin_library_abi.hpp), not at compile time.
  */
 inline constexpr std::size_t kDynamicSlot = static_cast<std::size_t>(-1);
 

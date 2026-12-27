@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -87,7 +88,7 @@ struct Csr {
 
     /** @brief The descriptor of these arrays. */
     [[nodiscard]] blasius_sparse_desc desc() const {
-        blasius_sparse_desc d{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+        blasius_sparse_desc d{};
         d.dtype = dtypeOf<T>();
         d.offset_width = std::is_same_v<Index, int> ? BLASIUS_WIDTH_LP64 : BLASIUS_WIDTH_ILP64;
         d.index_width = d.offset_width;
@@ -149,9 +150,8 @@ class CopyingAdapter : public Adapter {
     [[nodiscard]] const char* name() const override { return "copying"; }
     Status createHandle(const MatrixView& mat, void** handle) override {
         *handle = withValueType(mat.dtype, [&]<class T>(std::type_identity<T> /*type*/) {
-            const auto* bytes = static_cast<const std::byte*>(mat.values);
-            // NOLINTNEXTLINE(cppcoreguidelines-owning-memory): destroyHandle() frees it
-            return new std::vector<std::byte>(bytes, bytes + (static_cast<std::size_t>(mat.nnz) * sizeof(T)));
+            const auto bytes = std::as_bytes(std::span(static_cast<const T*>(mat.values), static_cast<std::size_t>(mat.nnz)));
+            return new std::vector<std::byte>(bytes.begin(), bytes.end()); // destroyHandle() frees it
         });
         ++g_copies;
         return Status::Ok;
@@ -159,7 +159,7 @@ class CopyingAdapter : public Adapter {
     void destroyHandle(void* handle) override {
         if (handle == nullptr) { return; }
         --g_copies;
-        delete static_cast<std::vector<std::byte>*>(handle); // NOLINT(cppcoreguidelines-owning-memory): from createHandle()
+        delete static_cast<std::vector<std::byte>*>(handle);
     }
     Status spmv(Op op, const void* alpha, const MatrixView& mat, void* handle, const void* x, const void* beta, void* y) override {
         return referenceProvider().spmv(op, alpha, copied(mat, handle), nullptr, x, beta, y);
@@ -323,8 +323,8 @@ TEMPLATE_TEST_CASE("An operation of another datatype is refused", "[sparse]", fl
     std::vector<Z> out(9, Z(-1));
     const auto before = out;
     const auto check = [&]<class T>(std::type_identity<T> /*type*/) {
-        const auto* x = reinterpret_cast<const T*>(in.data()); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast): zeros in any type
-        auto* y = reinterpret_cast<T*>(out.data());            // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast): never written
+        const auto* x = reinterpret_cast<const T*>(in.data()); // zeros in any type
+        auto* y = reinterpret_cast<T*>(out.data());            // never written
         if constexpr (!std::is_same_v<T, TestType>) {
             CHECK(spmv(BLASIUS_SPARSE_NO_TRANS, T(1), mat, x, T{}, y) == BLASIUS_SPARSE_TYPE_MISMATCH);
             CHECK(spmm(BLASIUS_SPARSE_ROW_MAJOR, BLASIUS_SPARSE_NO_TRANS, T(1), mat, x, 1, 1, T{}, y, 1) == BLASIUS_SPARSE_TYPE_MISMATCH);
@@ -452,7 +452,7 @@ TEST_CASE("A descriptor is refused as invalid or as not served", "[sparse]") {
     const Csr<blasius_int64> a64(3, 4, 3);
     // Every failure clears the caller's pointer, whatever it held.
     const auto create = [](const blasius_sparse_desc& d) {
-        auto* mat = reinterpret_cast<blasius_sparse_mat*>(&g_copies); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast): never read
+        auto* mat = reinterpret_cast<blasius_sparse_mat*>(&g_copies);
         const auto st = blasius_sparse_create(&mat, &d);
         if (st == BLASIUS_SPARSE_OK) {
             REQUIRE(blasius_sparse_destroy(mat) == BLASIUS_SPARSE_OK);
@@ -471,7 +471,7 @@ TEST_CASE("A descriptor is refused as invalid or as not served", "[sparse]") {
         CHECK(blasius_sparse_create(&mat, nullptr) == BLASIUS_SPARSE_INVALID_ARG);
     }
     SECTION("a zeroed descriptor has no datatype") {
-        const blasius_sparse_desc zeroed{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+        const blasius_sparse_desc zeroed{};
         CHECK(create(zeroed) == BLASIUS_SPARSE_INVALID_ARG);
     }
     SECTION("a value that is not a member") {
@@ -552,7 +552,7 @@ TEST_CASE("A descriptor is refused as invalid or as not served", "[sparse]") {
         CHECK(create(d) == BLASIUS_SPARSE_OK);
     }
     SECTION("a COO matrix without entries needs no arrays") {
-        d = {}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+        d = {};
         d.format = BLASIUS_SPARSE_FORMAT_COO;
         d.dtype = BLASIUS_SPARSE_DTYPE_D;
         d.rows = d.cols = 2;
@@ -584,8 +584,7 @@ TEST_CASE("A descriptor is refused as invalid or as not served", "[sparse]") {
         CHECK(refused([](auto& e) { e.block_cols = 3; }));
         CHECK(refused([](auto& e) { e.block_rows = 0; }));
         CHECK(refused([](auto& e) { e.block_cols = -4; }));
-        // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): the case under test
-        CHECK(refused([](auto& e) { e.block_layout = static_cast<blasius_sparse_layout>(0); }));
+        CHECK(refused([](auto& e) { e.block_layout = BLASIUS_SPARSE_LAYOUT_UNSET; }));
         CHECK(refused([](auto& e) { e.kind = BLASIUS_SPARSE_KIND_TRIANGULAR; })); // not square, and no triangle
         d.offset_width = BLASIUS_WIDTH_ILP64;
         d.cols = std::int64_t{4294967296}; // the indices count blocks
@@ -598,7 +597,7 @@ TEST_CASE("A descriptor is refused as invalid or as not served", "[sparse]") {
 TEST_CASE("A hint is checked before the provider sees it", "[sparse]") {
     const Csr<int> a(3, 4, 3);
     auto* mat = a.create();
-    blasius_sparse_hint good{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+    blasius_sparse_hint good{};
     good.task = BLASIUS_SPARSE_TASK_SPMM;
     good.layout = BLASIUS_SPARSE_COL_MAJOR;
     good.ncols = 2;

@@ -331,7 +331,7 @@ class SparseSlots {
     /** @brief swapTo() with the Slot's mutex held. */
     expected<void, Status> swapToLocked(config::IndexWidth width, const config::provider_choice& choice, const config::caller_info& who);
     /** @brief Make @p entry the Active provider of @p s: one release store (the Swap's publish). */
-    void publishLocked(Slot& s, const ProviderEntry& entry);
+    static void publishLocked(Slot& s, const ProviderEntry& entry);
     /**
      * @brief First use of a Slot: freeze its configuration and publish the configured provider.
      *

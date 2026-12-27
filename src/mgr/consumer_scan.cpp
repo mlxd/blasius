@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <chrono>
 #include <compare>
 #include <mutex>
@@ -152,7 +153,7 @@ using Sym = ElfW(Sym);
  */
 template <typename T>
 T* at(Addr a) noexcept {
-    return reinterpret_cast<T*>(a); // NOLINT(performance-no-int-to-ptr): ELF structures hold addresses as integers
+    return std::bit_cast<T*>(a);
 }
 
 #ifdef __x86_64__

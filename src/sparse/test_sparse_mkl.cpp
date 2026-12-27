@@ -23,6 +23,7 @@
 #include "blasius/blasius_sparse.h"
 #include "library_registry.hpp"
 #include "sparse_slots.hpp"
+#include "test_helpers.hpp"
 
 using namespace blasius;
 using namespace blasius::sparse;
@@ -154,7 +155,7 @@ TEST_CASE("What the MKL sparse Adapter asks of MKL", "[sparse][mkl]") {
     }
 
     SECTION("a hint is passed on, then optimised") {
-        blasius_sparse_hint h{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+        blasius_sparse_hint h{};
         h.task = BLASIUS_SPARSE_TASK_SPMV;
         h.op = BLASIUS_SPARSE_TRANS;
         h.expected_calls = kPow32; // more than MKL's int
@@ -285,7 +286,7 @@ TEST_CASE("Each datatype and width reaches its own MKL entry points", "[sparse][
                 name += suffix;
                 return name;
             };
-            blasius_sparse_desc d{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+            blasius_sparse_desc d{};
             d.dtype = dtype;
             d.offset_width = ilp64 ? BLASIUS_WIDTH_ILP64 : BLASIUS_WIDTH_LP64;
             d.index_width = d.offset_width;
@@ -309,7 +310,7 @@ TEST_CASE("Each datatype and width reaches its own MKL entry points", "[sparse][
                 CHECK(scalars[3] == (complex ? 7.0 : 0.0));
             }
 
-            blasius_sparse_hint h{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+            blasius_sparse_hint h{};
             h.task = BLASIUS_SPARSE_TASK_SPMV;
             h.expected_calls = kPow32;
             CHECK(blasius_sparse_optimize(mat, &h) == BLASIUS_SPARSE_OK);
@@ -342,7 +343,7 @@ struct Diagonal {
     std::array<Index, 3> offsets; /**< row or column offsets; COO reads the first two as rows */
     std::array<Index, 2> indices;
     std::array<double, 2> values{2.0, 4.0};
-    blasius_sparse_desc desc{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+    blasius_sparse_desc desc{};
 
     Diagonal(blasius_sparse_format format, int base) :
         offsets{static_cast<Index>(base), static_cast<Index>(base + 1), static_cast<Index>(base + 2)},
@@ -457,7 +458,7 @@ TEMPLATE_TEST_CASE("Formats, attributes, solves and conversions reach MKL", "[sp
         CHECK((sizes[0] == 1 && sizes[1] == 3 && sizes[2] == 2));
 
         const auto* const hint = mkl.at<std::int64_t>("fake_mkl_hint");
-        blasius_sparse_hint h{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+        blasius_sparse_hint h{};
         h.task = BLASIUS_SPARSE_TASK_TRSV;
         h.expected_calls = 7;
         CHECK(blasius_sparse_optimize(mat, &h) == BLASIUS_SPARSE_OK);
@@ -535,7 +536,7 @@ TEMPLATE_TEST_CASE("BSR, products and sums reach MKL", "[sparse][mkl][spgemm]", 
         const std::array<TestType, 2> offsets{0, 1};
         const TestType index = 0;
         const std::array<double, 4> values{1.0, 2.0, 3.0, 4.0};
-        blasius_sparse_desc d{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+        blasius_sparse_desc d{};
         d.format = BLASIUS_SPARSE_FORMAT_BSR;
         d.dtype = BLASIUS_SPARSE_DTYPE_D;
         d.offset_width = d.index_width = kIlp64 ? BLASIUS_WIDTH_ILP64 : BLASIUS_WIDTH_LP64;
@@ -717,18 +718,11 @@ TEST_CASE("The sparse word mkl opens the library under MKLROOT, as the dense wor
     const auto lib = root / "lib/libmkl_rt.so.3";
     fs::create_symlink(FAKE_MKL_SPARSE, lib);
 
-    // NOLINTBEGIN(concurrency-mt-unsafe): the test sets the variable before any other thread exists
-    const char* before = std::getenv("MKLROOT");
-    const std::string saved = before != nullptr ? before : "";
-    REQUIRE(::setenv("MKLROOT", root.c_str(), 1) == 0);
     auto& slots = SparseSlots::instance();
-    const bool swapped = slots.swap(LP64, "mkl").has_value();
-    if (before != nullptr) {
-        ::setenv("MKLROOT", saved.c_str(), 1);
-    } else {
-        ::unsetenv("MKLROOT");
-    }
-    // NOLINTEND(concurrency-mt-unsafe)
+    const bool swapped = [&] {
+        const blasius::test::ScopedEnv env("MKLROOT", root.string());
+        return slots.swap(LP64, "mkl").has_value();
+    }();
 
     REQUIRE(swapped);
     CHECK(slots.active(LP64)->library->path() == lib.string());

@@ -24,8 +24,6 @@
 #include "scalar_abi.hpp"
 #include "sparse_adapter.hpp"
 
-// NOLINTBEGIN(misc-use-internal-linkage,readability-identifier-naming): a fixture shared library's exported names
-
 extern "C" {
 /** Matrices and descriptors created since the library was opened and not destroyed. */
 int fake_aocl_live = 0;
@@ -449,6 +447,5 @@ int aoclsparse_sp2m(int op_a, void* descr_a, void* a, int op_b, void* descr_b, v
 void omp_set_num_threads(int count) { fake_aocl_threads = count; }
 
 } // extern "C"
-// NOLINTEND(misc-use-internal-linkage,readability-identifier-naming)
 
 #endif // BLASIUS_SPARSE_TEST_AOCL_SPARSE_PROVIDER_HPP

@@ -170,8 +170,11 @@ static const blasius_symbol blasius_rp_table_[] = {
 
 /* Registration makes the provider available only: no default, no Swap. It
  * works before libblasius's own initialisers have run. */
-/* NOLINTNEXTLINE(modernize-redundant-void-arg): the header is C too, where () is an unspecified parameter list */
+#ifdef __cplusplus
+__attribute__((constructor)) static void blasius_rp_register_() {
+#else
 __attribute__((constructor)) static void blasius_rp_register_(void) {
+#endif
     (void)blasius_register_provider(BLASIUS_PROVIDER_NAME, BLASIUS_PROVIDER_WIDTH, BLASIUS_RP_STR(BLASIUS_PROVIDER_PREFIX),
                                     BLASIUS_RP_STR(BLASIUS_PROVIDER_SUFFIX), blasius_rp_table_,
                                     sizeof(blasius_rp_table_) / sizeof(blasius_rp_table_[0]), (const void*)blasius_rp_table_);

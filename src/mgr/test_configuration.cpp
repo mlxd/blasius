@@ -13,7 +13,6 @@
  * the tag times the dot product) and the Gap fixtures (`fxa_` lacks
  * cblas_dscal, `fxb_` has it).
  */
-// NOLINTBEGIN(bugprone-unchecked-optional-access): test assertions dereference the optional under test; the check does not model Catch2's REQUIRE
 #include <catch2/catch_test_macros.hpp>
 #include <iostream>
 #include <map>
@@ -25,6 +24,7 @@
 #include "dispatch_table.hpp"
 #include "logging.hpp"
 #include "sparse_slots.hpp"
+#include "test_helpers.hpp"
 
 using namespace blasius;
 namespace cfg = blasius::config;
@@ -58,8 +58,8 @@ struct FakeProcess {
     }
 };
 
-std::string swapA() { return SWAP_PROVIDER_A; } // NOLINT(modernize-use-string-view): callers build std::strings from it
-std::string swapB() { return SWAP_PROVIDER_B; } // NOLINT(modernize-use-string-view): callers build std::strings from it
+const std::string kSwapA = SWAP_PROVIDER_A;
+const std::string kSwapB = SWAP_PROVIDER_B;
 std::string fxSpec(const std::string& lib, cfg::IndexWidth w) { return lib + (w == ILP64 ? ",prefix=fx_,suffix=64_" : ",prefix=fx_"); }
 
 /** @brief Resolve `text` as a spec owned by the caller. */
@@ -112,8 +112,8 @@ class LogCapture {
 TEST_CASE("Each source picks the provider per Slot, with matching provenance", "[config][first_use]") {
     SECTION("environment only") {
         FakeProcess p;
-        p.env["BLASIUS_DENSE_LP64_PROVIDER"] = fxSpec(swapA(), LP64);
-        p.env["BLASIUS_DENSE_ILP64_PROVIDER"] = fxSpec(swapB(), ILP64);
+        p.env["BLASIUS_DENSE_LP64_PROVIDER"] = fxSpec(kSwapA, LP64);
+        p.env["BLASIUS_DENSE_ILP64_PROVIDER"] = fxSpec(kSwapB, ILP64);
         Wired w{p};
         REQUIRE(ddotOf(w.dense, LP64) == 6.0);   // provider A
         REQUIRE(ddotOf(w.dense, ILP64) == 12.0); // provider B
@@ -121,13 +121,13 @@ TEST_CASE("Each source picks the provider per Slot, with matching provenance", "
         REQUIRE(v.resolved);
         REQUIRE(v.provider.prov.src == cfg::source::env);
         REQUIRE(v.provider.prov.origin == "BLASIUS_DENSE_LP64_PROVIDER");
-        REQUIRE(w.dense.slotInfo(LP64).library_path == swapA());
+        REQUIRE(w.dense.slotInfo(LP64).library_path == kSwapA);
     }
 
     SECTION("config file only") {
         FakeProcess p;
         p.env["BLASIUS_CONFIG"] = "/site/blasius.toml";
-        p.files["/site/blasius.toml"] = "dense.lp64.provider = \"" + fxSpec(swapB(), LP64) + "\"\n";
+        p.files["/site/blasius.toml"] = "dense.lp64.provider = \"" + fxSpec(kSwapB, LP64) + "\"\n";
         Wired w{p};
         REQUIRE(ddotOf(w.dense, LP64) == 12.0);
         const auto v = w.resolver.view(cfg::surface::dense, cfg::width::lp64);
@@ -138,7 +138,7 @@ TEST_CASE("Each source picks the provider per Slot, with matching provenance", "
     SECTION("Consumer default only") {
         FakeProcess p;
         Wired w{p};
-        const Spec s{fxSpec(swapA(), LP64)};
+        const Spec s{fxSpec(kSwapA, LP64)};
         const cfg::caller_info lib{.object = "libconsumer.so", .file = {}};
         REQUIRE(w.conf.provider(kConsumer, cfg::slot::dense_lp64, s.spec, lib).code == status::ok);
         REQUIRE(ddotOf(w.dense, LP64) == 6.0);
@@ -149,12 +149,12 @@ TEST_CASE("Each source picks the provider per Slot, with matching provenance", "
 
     SECTION("mixed: env beats the file, the file beats a Consumer default, per Slot") {
         FakeProcess p;
-        p.env["BLASIUS_DENSE_LP64_PROVIDER"] = fxSpec(swapA(), LP64);
+        p.env["BLASIUS_DENSE_LP64_PROVIDER"] = fxSpec(kSwapA, LP64);
         p.env["BLASIUS_CONFIG"] = "/c.toml";
         p.files["/c.toml"] =
-            "dense.lp64.provider = \"" + fxSpec(swapB(), LP64) + "\"\n" + "dense.ilp64.provider = \"" + fxSpec(swapB(), ILP64) + "\"\n";
+            "dense.lp64.provider = \"" + fxSpec(kSwapB, LP64) + "\"\n" + "dense.ilp64.provider = \"" + fxSpec(kSwapB, ILP64) + "\"\n";
         Wired w{p};
-        const Spec a64{fxSpec(swapA(), ILP64)};
+        const Spec a64{fxSpec(kSwapA, ILP64)};
         REQUIRE(w.conf.provider(kConsumer, cfg::slot::dense_ilp64, a64.spec).code == status::ok);
         REQUIRE(ddotOf(w.dense, LP64) == 6.0);   // env: A
         REQUIRE(ddotOf(w.dense, ILP64) == 12.0); // file: B, over the Consumer default's A
@@ -168,12 +168,12 @@ TEST_CASE("Each source picks the provider per Slot, with matching provenance", "
 
 TEST_CASE("An Application override after resolution Swaps; a Consumer default does not", "[config][swap]") {
     FakeProcess p;
-    p.env["BLASIUS_DENSE_LP64_PROVIDER"] = fxSpec(swapA(), LP64);
+    p.env["BLASIUS_DENSE_LP64_PROVIDER"] = fxSpec(kSwapA, LP64);
     Wired w{p};
     REQUIRE(ddotOf(w.dense, LP64) == 6.0); // first use resolves the Slot
     const auto swaps = w.dense.slotInfo(LP64).swap_count;
 
-    const Spec b{fxSpec(swapB(), LP64)};
+    const Spec b{fxSpec(kSwapB, LP64)};
     const cfg::caller_info app{.object = "/usr/bin/app", .file = {}};
     LogCapture log;
     setLogLevel(LogLevel::Info);
@@ -189,10 +189,12 @@ TEST_CASE("An Application override after resolution Swaps; a Consumer default do
     REQUIRE(prov.caller == app);
     // Logged at Info with the caller and the old and new provider.
     const auto text = log.text();
-    REQUIRE(text.find("swapped lp64 from '" + swapA() + "' to '" + swapB() + "' (requested by /usr/bin/app)") != std::string::npos);
+    std::string swapped = "swapped lp64 from '";
+    swapped.append(kSwapA).append("' to '").append(kSwapB).append("' (requested by /usr/bin/app)");
+    REQUIRE(text.find(swapped) != std::string::npos);
 
     SECTION("a later Consumer default returns already_resolved and never Swaps") {
-        const Spec a{fxSpec(swapA(), LP64)};
+        const Spec a{fxSpec(kSwapA, LP64)};
         REQUIRE(w.conf.provider(kConsumer, cfg::slot::dense_lp64, a.spec, {"libother.so", {}}).code == status::already_resolved);
         REQUIRE(ddotOf(w.dense, LP64) == 12.0);
         REQUIRE(w.dense.slotInfo(LP64).swap_count == swaps + 1);
@@ -204,7 +206,7 @@ TEST_CASE("An Application override after resolution Swaps; a Consumer default do
         REQUIRE(f.swap_attempted);
         REQUIRE(f.swap == Status::LibraryNotFound);
         REQUIRE(ddotOf(w.dense, LP64) == 12.0);
-        REQUIRE(w.resolver.view(cfg::surface::dense, cfg::width::lp64).provider.stated.path == swapB());
+        REQUIRE(w.resolver.view(cfg::surface::dense, cfg::width::lp64).provider.stated.path == kSwapB);
     }
 
     SECTION("an invalid spec is refused before any Swap") {
@@ -215,13 +217,13 @@ TEST_CASE("An Application override after resolution Swaps; a Consumer default do
     }
 
     SECTION("a direct Swap records Application provenance and resolves its Slot") {
-        const cfg::ProviderConfig a64{.lib_path = swapA(), .prefix = "fx_", .suffix = "64_", .index_width = ILP64};
+        const cfg::ProviderConfig a64{.lib_path = kSwapA, .prefix = "fx_", .suffix = "64_", .index_width = ILP64};
         REQUIRE(w.dense.swap(a64, app).has_value());
         const auto v = w.resolver.view(cfg::surface::dense, cfg::width::ilp64);
         REQUIRE(v.resolved);
         REQUIRE(v.provider.prov.src == cfg::source::application);
         REQUIRE(v.provider.prov.caller == app);
-        const Spec b64{fxSpec(swapB(), ILP64)};
+        const Spec b64{fxSpec(kSwapB, ILP64)};
         REQUIRE(w.conf.provider(kConsumer, cfg::slot::dense_ilp64, b64.spec).code == status::already_resolved);
     }
 }
@@ -229,7 +231,7 @@ TEST_CASE("An Application override after resolution Swaps; a Consumer default do
 TEST_CASE("An Application override before resolution is just configuration", "[config][swap]") {
     FakeProcess p;
     Wired w{p};
-    const Spec a{fxSpec(swapA(), LP64)};
+    const Spec a{fxSpec(kSwapA, LP64)};
     const auto r = w.conf.provider(kApp, cfg::slot::dense_lp64, a.spec);
     REQUIRE(r.code == status::ok);
     REQUIRE_FALSE(r.swap_attempted);
@@ -245,8 +247,8 @@ TEST_CASE("baseline= serves the Gaps of its Slot", "[config][gap]") {
     REQUIRE(w.dense.lookup("cblas_dscal", LP64).found()); // a Gap of the Active provider
     const auto route = w.dense.routeOf("cblas_dscal", LP64);
     REQUIRE(route.has_value());
-    REQUIRE(route->route == Route::GapBaseline);
-    REQUIRE(route->provider == GAP_BASELINE_LIB);
+    REQUIRE(blasius::test::required(route).route == Route::GapBaseline);
+    REQUIRE(blasius::test::required(route).provider == GAP_BASELINE_LIB);
 }
 
 TEST_CASE("load = eager opens the Active and Baseline providers of every configured Slot at first call", "[config][eager]") {
@@ -357,4 +359,3 @@ TEST_CASE("An eager load of a sparse Slot that may not fall back reports it and 
     REQUIRE(loads.size() == 1);
     CHECK(loads[0].status == Status::NoProvider);
 }
-// NOLINTEND(bugprone-unchecked-optional-access)

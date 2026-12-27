@@ -17,7 +17,6 @@
  * ctest runs each case in its own process. Under ThreadSanitizer, for
  * the Swap race: `ctest --preset tsan -L adapter_route`.
  */
-// NOLINTBEGIN(bugprone-unchecked-optional-access): test assertions dereference the optional under test; the check does not model Catch2's REQUIRE
 // The tests spell their 64-bit indices `long long`.
 #define BLASIUS_INT64 long long
 #include <array>
@@ -41,6 +40,7 @@
 #include "dispatch_table.hpp"
 #include "lapacke_adapter.hpp"
 #include "registry.hpp"
+#include "test_helpers.hpp"
 
 using namespace blasius;
 namespace cfg = blasius::config;
@@ -214,8 +214,8 @@ TEST_CASE("A provider with Fortran LAPACK only serves LAPACKE through the Adapte
         }
         const auto route = table.routeOf("LAPACKE_dgesdd_work", width);
         REQUIRE(route.has_value());
-        CHECK(route->route == Route::Adapter);
-        CHECK(route->provider == FORTRAN_PROVIDER_A);
+        CHECK(blasius::test::required(route).route == Route::Adapter);
+        CHECK(blasius::test::required(route).provider == FORTRAN_PROVIDER_A);
         CHECK(table.routeOf("LAPACKE_set_nancheck", width) == std::nullopt); // BLASius's own
     }
 
@@ -257,8 +257,8 @@ TEST_CASE("lapacke=native on a Fortran-only provider makes its LAPACKE Gaps to t
     CHECK(report.native_count == 0);
     CHECK(report.adapter_count == 0);
     CHECK(report.gaps.size() == report.routine_count);
-    CHECK(table.routeOf("LAPACKE_dgesv", LP64)->route == Route::GapBaseline);
-    CHECK(table.routeOf("LAPACKE_dgesv", LP64)->provider == GAP_BASELINE_LIB);
+    CHECK(blasius::test::required(table.routeOf("LAPACKE_dgesv", LP64)).route == Route::GapBaseline);
+    CHECK(blasius::test::required(table.routeOf("LAPACKE_dgesv", LP64)).provider == GAP_BASELINE_LIB);
 
     double b0 = 0;
     CHECK(dgesv(LP64, b0) == 200); // the Gap baseline fixture's LAPACKE_dgesv
@@ -275,17 +275,17 @@ TEST_CASE("lapacke=adapter is used even where native LAPACKE exists", "[adapter_
     double b0 = 0;
 
     REQUIRE(table.swap(fortranFx(FORTRAN_PROVIDER_NATIVE, LP64)).has_value()); // auto: native first
-    CHECK(table.routeOf("LAPACKE_dgesv", LP64)->route == Route::Native);
+    CHECK(blasius::test::required(table.routeOf("LAPACKE_dgesv", LP64)).route == Route::Native);
     CHECK(dgesv(LP64, b0) == 77);
-    CHECK(table.routeOf("LAPACKE_dgetrf", LP64)->route == Route::Adapter); // no native dgetrf
+    CHECK(blasius::test::required(table.routeOf("LAPACKE_dgetrf", LP64)).route == Route::Adapter); // no native dgetrf
 
     REQUIRE(table.swap(fortranFx(FORTRAN_PROVIDER_NATIVE, LP64, cfg::LapackeSource::Adapter)).has_value());
-    CHECK(table.routeOf("LAPACKE_dgesv", LP64)->route == Route::Adapter);
+    CHECK(blasius::test::required(table.routeOf("LAPACKE_dgesv", LP64)).route == Route::Adapter);
     CHECK(dgesv(LP64, b0) == 0);
     CHECK(b0 == 30.0);
 
     REQUIRE(table.swap(fortranFx(FORTRAN_PROVIDER_NATIVE, LP64, cfg::LapackeSource::Native)).has_value());
-    CHECK(table.routeOf("LAPACKE_dgesv", LP64)->route == Route::Native);
+    CHECK(blasius::test::required(table.routeOf("LAPACKE_dgesv", LP64)).route == Route::Native);
     CHECK(dgesv(LP64, b0) == 77);
 }
 
@@ -1024,8 +1024,8 @@ TEST_CASE("A Gap runs on a Fortran-only baseline through the Adapter, under lapa
             REQUIRE(table.swap(noLapacke(width, c.active)).has_value());
             const auto route = table.routeOf("LAPACKE_dgesv", width);
             REQUIRE(route.has_value());
-            CHECK(route->route == Route::BaselineAdapter);
-            CHECK(route->provider == c.baseline_lib);
+            CHECK(blasius::test::required(route).route == Route::BaselineAdapter);
+            CHECK(blasius::test::required(route).provider == c.baseline_lib);
 
             double b0 = 0;
             REQUIRE(dgesv(width, b0) == 0);
@@ -1059,7 +1059,7 @@ TEST_CASE("lapacke=native on a Fortran-only baseline leaves the Gap Unserved, wi
     double b0 = 0;
     CHECK(dgesv(LP64, b0) == BLASIUS_LAPACK_INFO_UNSERVED);
     CHECK(b0 == 1.0); // nothing ran
-    CHECK(table.routeOf("LAPACKE_dgesv", LP64)->route == Route::Unserved);
+    CHECK(blasius::test::required(table.routeOf("LAPACKE_dgesv", LP64)).route == Route::Unserved);
     CHECK(detail::adapterPinSlotsUsed(LP64) == 0);
 
     const auto text = log.text();
@@ -1168,7 +1168,7 @@ TEST_CASE("LAPACKE_set_nancheck(0) turns NaN checks off for the Adapter, as an A
     auto& resolver = cfg::process_resolver();
     const auto pc = resolver.process_view();
     REQUIRE(pc.nancheck.value.has_value());
-    CHECK(*pc.nancheck.value == cfg::nancheck::off);
+    CHECK(blasius::test::required(pc.nancheck.value) == cfg::nancheck::off);
     CHECK(pc.nancheck.prov.src == cfg::source::application);
     CHECK_FALSE(pc.nancheck.prov.caller.empty());
     CHECK(pc.nancheck.prov.caller.object.find("blasius_lapacke_route_tests") != std::string::npos);
@@ -1197,7 +1197,7 @@ TEST_CASE("A set nancheck reaches the Gap baseline before its first use", "[adap
     REQUIRE(table.swap(fortranFx(FORTRAN_PROVIDER_A, LP64, cfg::LapackeSource::Native)).has_value());
     double b0 = 0;
     CHECK(dgesv(LP64, b0) == 77); // a Gap: the baseline's native LAPACKE_dgesv
-    CHECK(table.routeOf("LAPACKE_dgesv", LP64)->provider == FORTRAN_PROVIDER_NATIVE);
+    CHECK(blasius::test::required(table.routeOf("LAPACKE_dgesv", LP64)).provider == FORTRAN_PROVIDER_NATIVE);
 
     // The baseline library's own flag, read from the mapping BLASius opened.
     void* handle = dlopen(FORTRAN_PROVIDER_NATIVE, RTLD_NOW | RTLD_NOLOAD);
@@ -1270,10 +1270,9 @@ TEST_CASE("The Accelerate preset is lapacke=auto and lands on the Adapter with n
         // The Accelerate-mangled Fortran-only fixture stands in for the framework.
         c.lib_path = FORTRAN_PROVIDER_ACCELERATE;
         REQUIRE(table.swap(c).has_value());
-        CHECK(table.routeOf("LAPACKE_dgesv", width)->route == Route::Adapter);
+        CHECK(blasius::test::required(table.routeOf("LAPACKE_dgesv", width)).route == Route::Adapter);
         double b0 = 0;
         CHECK(dgesv(width, b0) == 0);
         CHECK(b0 == 40.0);
     }
 }
-// NOLINTEND(bugprone-unchecked-optional-access)

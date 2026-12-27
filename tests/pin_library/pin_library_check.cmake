@@ -70,7 +70,7 @@ if(MODE STREQUAL "shared")
     # routine enumeration and signatures (the pin-table hash covers the signatures)
     # and, beside the public headers, both generated tables (a slot holds the CBLAS and the LAPACKE
     # entries).
-    foreach(f IN ITEMS pin_library.cpp pin_library_abi.h pin_library_build.hpp.in lapacke_pinned_slot.hpp
+    foreach(f IN ITEMS pin_library.cpp pin_library_abi.hpp pin_library_build.hpp.in lapacke_pinned_slot.hpp
                        lapacke_pinned.hpp routine_index.hpp compiler.hpp lapacke_adapter.hpp provider_config.hpp
                        fortran_mangling.hpp provider_presets.hpp generated/dense_routines.hpp
                        generated/dense_signatures.hpp)

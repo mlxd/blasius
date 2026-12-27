@@ -3,8 +3,6 @@
  * @file test_resolver.cpp
  * @brief Tests for the configuration resolver.
  */
-// NOLINTBEGIN(bugprone-unchecked-optional-access): test assertions dereference the optional under test; the check does not model Catch2's REQUIRE
-// NOLINTBEGIN(concurrency-mt-unsafe): the test sets and reads the process environment on the Catch2 thread, before the code under test reads it
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -20,6 +18,7 @@
 #include "resolver.hpp"
 #include "resolver_impl.hpp"
 #include "shipped_baseline_build.hpp"
+#include "test_helpers.hpp"
 
 using namespace blasius;
 using namespace blasius::config;
@@ -272,7 +271,7 @@ TEST_CASE("a word fills its preset and explicit fields override it within the so
 
     const auto il = r.resolve(surface::dense, width::ilp64);
     REQUIRE(il.provider.preset.has_value());
-    CHECK(*il.provider.preset == presets::Provider::ScipyOpenblas);
+    CHECK(blasius::test::required(il.provider.preset) == presets::Provider::ScipyOpenblas);
     const auto* art = presets::find_artifact(presets::Provider::ScipyOpenblas, presets::Platform::LinuxX8664, presets::Width::Ilp64,
                                              presets::ArtifactKind::Shared);
     REQUIRE(art != nullptr);
@@ -517,7 +516,8 @@ TEST_CASE("the build order (BLASIUS_AUTO_ORDER) replaces this build's platform r
         CHECK(default_auto_order(surface::sparse, host, v, "openblas").empty()); // dense only
     }
     // Another platform's row is not this build's to replace.
-    const auto other = *host == presets::Platform::MacosArm64 ? presets::Platform::LinuxAarch64 : presets::Platform::MacosArm64;
+    const auto other =
+        blasius::test::required(host) == presets::Platform::MacosArm64 ? presets::Platform::LinuxAarch64 : presets::Platform::MacosArm64;
     CHECK(default_auto_order(surface::dense, other, cpu_vendor::other, "openblas") ==
           default_auto_order(surface::dense, other, cpu_vendor::other, std::nullopt));
 
@@ -563,7 +563,7 @@ TEST_CASE("the build order (BLASIUS_AUTO_ORDER) replaces this build's platform r
 TEST_CASE("build_auto_order() is what this build was configured with", "[resolver][auto]") {
 #ifdef BLASIUS_TEST_EXPECT_AUTO_ORDER
     REQUIRE(build_auto_order().has_value());
-    CHECK(*build_auto_order() == BLASIUS_TEST_EXPECT_AUTO_ORDER);
+    CHECK(blasius::test::required(build_auto_order()) == BLASIUS_TEST_EXPECT_AUTO_ORDER);
 #else
     CHECK_FALSE(build_auto_order().has_value()); // the table holds, as in published builds
 #endif
@@ -1190,7 +1190,7 @@ TEST_CASE("alias: BLASIUS_BLAS_LIB without a slash is lib=", "[resolver][alias]"
         return;
     }
     REQUIRE(c.provider.stated.lib.has_value());
-    CHECK(*c.provider.stated.lib == "libopenblas.so.0");
+    CHECK(blasius::test::required(c.provider.stated.lib) == "libopenblas.so.0");
     CHECK_FALSE(c.provider.stated.path.has_value());
     CHECK(stated(c.provider) == "lib=libopenblas.so.0");
 }
@@ -1482,12 +1482,12 @@ TEST_CASE("discovery never looks in the current directory", "[resolver][discover
 }
 
 TEST_CASE("the default environment reader works on the real environment", "[resolver][discovery]") {
-    ::setenv("BLASIUS_RESOLVER_TEST_VAR", "yes", 1);
-    const char* v = secure_env("BLASIUS_RESOLVER_TEST_VAR");
+    blasius::test::setEnv("BLASIUS_RESOLVER_TEST_VAR", "yes");
+    const char* v = blasius::test::secure_env("BLASIUS_RESOLVER_TEST_VAR");
     REQUIRE(v != nullptr);
     CHECK(std::string(v) == "yes");
-    ::unsetenv("BLASIUS_RESOLVER_TEST_VAR");
-    CHECK(secure_env("BLASIUS_RESOLVER_TEST_VAR") == nullptr);
+    blasius::test::unsetEnv("BLASIUS_RESOLVER_TEST_VAR");
+    CHECK(blasius::test::secure_env("BLASIUS_RESOLVER_TEST_VAR") == nullptr);
 }
 
 TEST_CASE("callers: dladdr names the object of an address", "[resolver][caller]") {
@@ -1580,7 +1580,7 @@ TEST_CASE("explain for a mixed configuration matches the golden file", "[resolve
 
     const std::string text = r.explain();
     const std::string_view built = omp_word(kShippedBaselineOpenMpFamily);
-    if (const char* upd = std::getenv("BLASIUS_UPDATE_GOLDEN"); upd != nullptr && *upd != '\0') {
+    if (const char* upd = blasius::test::secure_env("BLASIUS_UPDATE_GOLDEN"); upd != nullptr && *upd != '\0') {
         std::ofstream(std::string(BLASIUS_RESOLVER_GOLDEN_DIR) + "/explain_mixed.txt", std::ios::binary)
             << with_baseline_omp(text, built, "none");
     }
@@ -1612,5 +1612,3 @@ TEST_CASE("baseline rejects auto", "[resolver]") {
     CHECK(r.baseline(tier::application, slot::dense_lp64, word("auto"), lib_a).code == status::bad_value);
     CHECK(r.baseline(tier::application, slot::dense_lp64, word("openblas"), lib_a).code == status::ok);
 }
-// NOLINTEND(concurrency-mt-unsafe)
-// NOLINTEND(bugprone-unchecked-optional-access)

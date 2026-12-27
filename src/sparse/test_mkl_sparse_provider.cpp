@@ -27,7 +27,6 @@ std::int64_t fake_mkl_created[4] = {0, 0, 0, 0};
 std::int64_t fake_mkl_blocks[2] = {0, 0};
 int fake_mkl_product[2] = {0, 0};
 
-// NOLINTBEGIN(misc-use-internal-linkage,readability-non-const-parameter): a fixture shared library: these are its exported ABI, with oneMKL's signatures
 extern "C" {
 
 int mkl_sparse_s_create_csr(void** a, int /*base*/, int /*rows*/, int /*cols*/, int* /*rows_start*/, int* /*rows_end*/, int* /*col_ind*/,
@@ -149,4 +148,3 @@ int mkl_sparse_sp2m(int op_a, matrix_descr descr_a, void* /*a*/, int op_b, matri
 }
 
 } // extern "C"
-// NOLINTEND(misc-use-internal-linkage,readability-non-const-parameter)

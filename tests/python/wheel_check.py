@@ -345,7 +345,7 @@ def test_contents(a) -> None:
                   "BlasiusPinTableHash.cmake", "BlasiusAddFortranModules.cmake"):
             assert f"blasius/lib/cmake/BLASius/{f}" in names, f"CMake package file {f} is missing"
         # The sources blasius_add_adapter_pin_library compiles.
-        for f in ("pin_library.cpp", "pin_library_abi.h", "pin_library_build.hpp.in", "lapacke_pinned_slot.hpp",
+        for f in ("pin_library.cpp", "pin_library_abi.hpp", "pin_library_build.hpp.in", "lapacke_pinned_slot.hpp",
                   "compiler.hpp", "provider_presets.hpp", "generated/dense_routines.hpp", "generated/dense_signatures.hpp"):
             assert f"blasius/share/blasius/pin_library/{f}" in names, f"pin library source {f} is missing"
         # The modules blasius_add_fortran_modules compiles.

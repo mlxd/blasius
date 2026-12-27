@@ -24,13 +24,10 @@
 #ifndef BLASIUS_ABI_STATUS_HPP
 #define BLASIUS_ABI_STATUS_HPP
 
-// NOLINTBEGIN(performance-enum-size): a C API enum is int-sized, as its C enum is
-
 #include "../blasius_export.h"
 
-// NOLINTNEXTLINE(modernize-concat-nested-namespaces): C++11, the floor for C++ readers of the C headers
-namespace blasius {
-namespace abi {
+namespace blasius::abi {
+extern "C" {
 /**
  * @brief What a BLASius-owned call did: success, a non-error outcome, or why
  *        it failed.
@@ -76,8 +73,8 @@ enum class status : int {
      *  ::BLASIUS_LAPACK_INFO_UNSERVED (blasius_lapack_info.h; ADR 0008). */
     unserved = 17,
 };
-} // namespace abi
-} // namespace blasius
+} // extern "C"
+} // namespace blasius::abi
 
 /**
  * @brief A short, static, lower-case name for a status, for logs and messages.
@@ -88,7 +85,5 @@ enum class status : int {
  *         and must not be freed.
  */
 extern "C" BLASIUS_API const char* blasius_status_string(::blasius::abi::status status);
-
-// NOLINTEND(performance-enum-size)
 
 #endif /* BLASIUS_ABI_STATUS_HPP */

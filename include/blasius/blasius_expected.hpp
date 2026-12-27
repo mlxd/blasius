@@ -132,8 +132,10 @@ inline constexpr bool valid_error =
  * @param what What was accessed, for the message.
  */
 [[noreturn]] inline void bad_access(const char* what) noexcept {
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): one allocation-free message on the abort path
-    std::fprintf(stderr, "blasius::expected: %s\n", what);
+    // Without an allocation: this is the abort path.
+    (void)std::fputs("blasius::expected: ", stderr);
+    (void)std::fputs(what, stderr);
+    (void)std::fputs("\n", stderr);
     std::abort();
 }
 

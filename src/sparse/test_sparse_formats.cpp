@@ -5,6 +5,7 @@
  *        provider, against a dense oracle (test_sparse_stored.hpp).
  */
 #include <array>
+#include <bit>
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
@@ -154,16 +155,14 @@ TEST_CASE("The arguments of a triangular solve are checked", "[sparse][solve]") 
     const auto trsmStatus = [&](blasius_sparse_layout layout, blasius_int64 ncols, blasius_int64 ldb, blasius_int64 ldx) {
         return blasius_sparse_trsm_d(layout, kNoTrans, 1.0, mat, b.data(), ncols, ldb, x.data(), ldx);
     };
-    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): an out-of-range value is the case under test
-    CHECK(blasius_sparse_trsv_d(static_cast<blasius_sparse_op>(9), 1.0, mat, b.data(), x.data()) == BLASIUS_SPARSE_INVALID_ARG);
+    CHECK(blasius_sparse_trsv_d(std::bit_cast<blasius_sparse_op>(9), 1.0, mat, b.data(), x.data()) == BLASIUS_SPARSE_INVALID_ARG);
     CHECK(blasius_sparse_trsv_d(kNoTrans, 1.0, nullptr, b.data(), x.data()) == BLASIUS_SPARSE_INVALID_ARG);
     CHECK(blasius_sparse_trsv_d(kNoTrans, 1.0, mat, nullptr, x.data()) == BLASIUS_SPARSE_INVALID_ARG);
     CHECK(blasius_sparse_trsv_d(kNoTrans, 1.0, mat, b.data(), nullptr) == BLASIUS_SPARSE_INVALID_ARG);
     CHECK(blasius_sparse_trsv_z(kNoTrans, nullptr, mat, b.data(), x.data()) == BLASIUS_SPARSE_INVALID_ARG);
     CHECK(blasius_sparse_trsv_z(kNoTrans, b.data(), mat, b.data(), x.data()) == BLASIUS_SPARSE_TYPE_MISMATCH);
     CHECK(blasius_sparse_trsm_z(kRows, kNoTrans, b.data(), mat, b.data(), 1, 1, x.data(), 1) == BLASIUS_SPARSE_TYPE_MISMATCH);
-    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): an out-of-range value is the case under test
-    CHECK(trsmStatus(static_cast<blasius_sparse_layout>(0), 1, 2, 2) == BLASIUS_SPARSE_INVALID_ARG);
+    CHECK(trsmStatus(BLASIUS_SPARSE_LAYOUT_UNSET, 1, 2, 2) == BLASIUS_SPARSE_INVALID_ARG);
     CHECK(trsmStatus(kRows, -1, 2, 2) == BLASIUS_SPARSE_INVALID_ARG);
     CHECK(trsmStatus(kRows, 2, 1, 2) == BLASIUS_SPARSE_INVALID_ARG);
     CHECK(trsmStatus(kRows, 2, 2, 1) == BLASIUS_SPARSE_INVALID_ARG);
@@ -174,7 +173,7 @@ TEST_CASE("The arguments of a triangular solve are checked", "[sparse][solve]") 
     CHECK(trsmStatus(kRows, 1, 1, 1) == BLASIUS_SPARSE_OK);
 
     // A hint for a solve needs a triangle too.
-    blasius_sparse_hint h{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+    blasius_sparse_hint h{};
     h.task = BLASIUS_SPARSE_TASK_TRSV;
     h.expected_calls = 1;
     CHECK(blasius_sparse_optimize(mat, &h) == BLASIUS_SPARSE_OK);
@@ -220,8 +219,7 @@ TEST_CASE("The arguments of a conversion are checked", "[sparse][convert]") {
     constexpr auto kNoTrans = BLASIUS_SPARSE_NO_TRANS;
     constexpr auto kCsr = BLASIUS_SPARSE_FORMAT_CSR;
     int not_a_plan = 0;
-    auto* const junk =
-        reinterpret_cast<blasius_sparse_plan*>(&not_a_plan); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast): never read
+    auto* const junk = reinterpret_cast<blasius_sparse_plan*>(&not_a_plan);
     auto* plan = junk;
     blasius_int64 nnz = -7;
     const auto refused = [&](blasius_sparse_status st, blasius_sparse_status want) {
@@ -230,12 +228,10 @@ TEST_CASE("The arguments of a conversion are checked", "[sparse][convert]") {
         CHECK(nnz == -7);
         plan = junk;
     };
-    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): an out-of-range value is the case under test
-    refused(blasius_sparse_convert_plan(&plan, static_cast<blasius_sparse_op>(9), mat, kCsr, &nnz), BLASIUS_SPARSE_INVALID_ARG);
+    refused(blasius_sparse_convert_plan(&plan, std::bit_cast<blasius_sparse_op>(9), mat, kCsr, &nnz), BLASIUS_SPARSE_INVALID_ARG);
     refused(blasius_sparse_convert_plan(&plan, kNoTrans, nullptr, kCsr, &nnz), BLASIUS_SPARSE_INVALID_ARG);
     refused(blasius_sparse_convert_plan(&plan, kNoTrans, mat, kCsr, nullptr), BLASIUS_SPARSE_INVALID_ARG);
-    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): an out-of-range value is the case under test
-    refused(blasius_sparse_convert_plan(&plan, kNoTrans, mat, static_cast<blasius_sparse_format>(9), &nnz), BLASIUS_SPARSE_INVALID_ARG);
+    refused(blasius_sparse_convert_plan(&plan, kNoTrans, mat, std::bit_cast<blasius_sparse_format>(9), &nnz), BLASIUS_SPARSE_INVALID_ARG);
     refused(blasius_sparse_convert_plan(&plan, kNoTrans, mat, BLASIUS_SPARSE_FORMAT_BSR, &nnz),
             BLASIUS_SPARSE_INVALID_ARG); // no block shape
     CHECK(blasius_sparse_convert_plan(nullptr, kNoTrans, mat, kCsr, &nnz) == BLASIUS_SPARSE_INVALID_ARG);
@@ -265,7 +261,7 @@ TEST_CASE("The arguments of a conversion are checked", "[sparse][convert]") {
     const std::array<blasius_int64, 1> row{4294967296};
     const std::array<int, 1> col{1};
     const std::array<double, 1> value{2.0};
-    blasius_sparse_desc d{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+    blasius_sparse_desc d{};
     d.format = BLASIUS_SPARSE_FORMAT_COO;
     d.dtype = BLASIUS_SPARSE_DTYPE_D;
     d.offset_width = BLASIUS_WIDTH_ILP64;

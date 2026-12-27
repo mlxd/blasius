@@ -17,11 +17,11 @@
  * process (where libc's returns null for everything). On macOS, which has no
  * secure_getenv, it defines the issetugid() that libblasius asks instead.
  */
-// NOLINTBEGIN(bugprone-unchecked-optional-access): test assertions dereference the optional under test; the check does not model Catch2's REQUIRE
-// NOLINTBEGIN(concurrency-mt-unsafe): the test sets and reads the process environment on the Catch2 thread, before the code under test reads it
+#include <bit>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib>
 #include <cstring>
+#include <dlfcn.h>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -33,6 +33,7 @@
 #include "discovery.hpp"
 #include "registry.hpp"
 #include "resolver.hpp"
+#include "test_helpers.hpp"
 
 namespace {
 std::mutex g_mu;
@@ -50,7 +51,8 @@ extern "C" char* secure_getenv(const char* name) noexcept {
         const std::scoped_lock lk(g_mu);
         if (g_secure) { return nullptr; }
     }
-    return std::getenv(name);
+    static auto* const real = reinterpret_cast<char* (*)(const char*)>(dlsym(RTLD_NEXT, "secure_getenv"));
+    return real(name);
 }
 #endif
 
@@ -81,17 +83,16 @@ void touch(const fs::path& p) {
 }
 
 /** @brief One discovery case: files under the root, the environment, and what must win. */
-// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): fields in reading order; a handful of test cases
 struct Case {
     std::string name;
     std::string word;
     Platform platform = Platform::LinuxX8664;
     cfg::IndexWidth width = LP64;
     blasius::threading threading = blasius::threading::unset;
+    LocationKind kind = LocationKind::Loader;
     std::vector<std::string> files;         /**< relative to the root */
     std::map<std::string, std::string> env; /**< values may start with "@", meaning "<root>/" */
     std::string expect;                     /**< path relative to the root, or "=" + a verbatim name; empty: nothing found */
-    LocationKind kind = LocationKind::Loader;
 };
 
 /** @brief The preset provider for @p word; fails the case for an unknown word. */
@@ -145,51 +146,51 @@ TEST_CASE("mkl: explicit path, then $MKLROOT, then the oneAPI directory, then th
         {
          .name = "env",
          .word = "mkl",
+         .kind = LocationKind::Env,
          .files = all,
          .env = {{"MKLROOT", "@mklroot"}},
          .expect = "mklroot/lib/libmkl_rt.so.3",
-         .kind = LocationKind::Env,
          },
         {
          .name = "env-glob-highest",
          .word = "mkl",
+         .kind = LocationKind::Env,
          .files = {"mklroot/lib/libmkl_rt.so.2", "mklroot/lib/libmkl_rt.so.3", "mklroot/lib/libmkl_rt.so"},
          .env = {{"MKLROOT", "@mklroot"}},
          .expect = "mklroot/lib/libmkl_rt.so.3",
-         .kind = LocationKind::Env,
          },
         {
          .name = "env-empty-dir", // $MKLROOT set but holding no libmkl_rt: the next location
             .word = "mkl",
+         .kind = LocationKind::Dir,
          .files = {"mklroot/lib/libother.so", "opt/intel/oneapi/mkl/latest/lib/libmkl_rt.so.3"},
          .env = {{"MKLROOT", "@mklroot"}},
          .expect = "opt/intel/oneapi/mkl/latest/lib/libmkl_rt.so.3",
-         .kind = LocationKind::Dir,
          },
         {
          .name = "install-dir",
          .word = "mkl",
+         .kind = LocationKind::Dir,
          .files = all,
          .expect = "opt/intel/oneapi/mkl/latest/lib/libmkl_rt.so.3",
-         .kind = LocationKind::Dir,
          },
         {
          .name = "relative-env", // a relative MKLROOT would search the current directory: ignored
             .word = "mkl",
+         .kind = LocationKind::Dir,
          .files = {"opt/intel/oneapi/mkl/latest/lib/libmkl_rt.so.3"},
          .env = {{"MKLROOT", "mklroot"}},
          .expect = "opt/intel/oneapi/mkl/latest/lib/libmkl_rt.so.3",
-         .kind = LocationKind::Dir,
          },
-        {.name = "loader", .word = "mkl", .expect = "=libmkl_rt.so.3", .kind = LocationKind::Loader},
+        {.name = "loader", .word = "mkl", .kind = LocationKind::Loader, .expect = "=libmkl_rt.so.3"},
         {
          .name = "ilp64-same-file",
          .word = "mkl",
          .width = ILP64,
+         .kind = LocationKind::Env,
          .files = all,
          .env = {{"MKLROOT", "@mklroot"}},
          .expect = "mklroot/lib/libmkl_rt.so.3",
-         .kind = LocationKind::Env,
          },
         {.name = "not-on-aarch64", .word = "mkl", .platform = Platform::LinuxAarch64, .files = all, .env = {{"MKLROOT", "@mklroot"}}},
     };
@@ -257,7 +258,7 @@ TEST_CASE("mkl at ILP64 takes the _64 names of the file it finds", "[discovery][
     REQUIRE(c.size() == 1);
     CHECK(c.front().suffix == "_64");
     REQUIRE(c.front().fortran.has_value());
-    CHECK(c.front().fortran->mangle("dgemm") == "dgemm_64");
+    CHECK(blasius::test::required(c.front().fortran).mangle("dgemm") == "dgemm_64");
 }
 
 TEST_CASE("armpl: $ARMPL_LIBRARIES, $ARMPL_DIR/lib, the apt directory, the highest armpl_*, then the loader; _mp by default",
@@ -270,90 +271,90 @@ TEST_CASE("armpl: $ARMPL_LIBRARIES, $ARMPL_DIR/lib, the apt directory, the highe
          .name = "libraries",
          .word = "armpl",
          .platform = A64,
+         .kind = LocationKind::Env,
          .files = pair,
          .env = {{"ARMPL_LIBRARIES", "@libs"}, {"ARMPL_DIR", "@dir"}},
          .expect = "libs/libarmpl_lp64_mp.so",
-         .kind = LocationKind::Env,
          },
         {
          .name = "libraries-serial",
          .word = "armpl",
          .platform = A64,
          .threading = serial,
+         .kind = LocationKind::Env,
          .files = pair,
          .env = {{"ARMPL_LIBRARIES", "@libs"}},
          .expect = "libs/libarmpl_lp64.so",
-         .kind = LocationKind::Env,
          },
         {
          .name = "dir",
          .word = "armpl",
          .platform = A64,
+         .kind = LocationKind::Env,
          .files = {"dir/lib/libarmpl_lp64_mp.so", "opt/arm/arm-performance-libraries/lib/libarmpl_lp64_mp.so"},
          .env = {{"ARMPL_DIR", "@dir"}},
          .expect = "dir/lib/libarmpl_lp64_mp.so",
-         .kind = LocationKind::Env,
          },
         {
          .name = "apt",
          .word = "armpl",
          .platform = A64,
+         .kind = LocationKind::Dir,
          .files = {"opt/arm/arm-performance-libraries/lib/libarmpl_lp64_mp.so", "opt/arm/armpl_26.07_gcc/lib/libarmpl_lp64_mp.so"},
          .expect = "opt/arm/arm-performance-libraries/lib/libarmpl_lp64_mp.so",
-         .kind = LocationKind::Dir,
          },
         {
          .name = "glob-highest",
          .word = "armpl",
          .platform = A64,
+         .kind = LocationKind::Dir,
          .files =
                 {
                     "opt/arm/armpl_24.10_gcc/lib/libarmpl_lp64_mp.so",
                     "opt/arm/armpl_26.07_gcc/lib/libarmpl_lp64_mp.so",
                     "opt/arm/armpl_9.1_gcc/lib/libarmpl_lp64_mp.so",
                 }, .expect = "opt/arm/armpl_26.07_gcc/lib/libarmpl_lp64_mp.so",
-         .kind = LocationKind::Dir,
          },
         {
          .name = "glob-highest-serial",
          .word = "armpl",
          .platform = A64,
          .threading = serial,
+         .kind = LocationKind::Dir,
          .files =
                 {
                     "opt/arm/armpl_24.10_gcc/lib/libarmpl_lp64.so",
                     "opt/arm/armpl_26.07_gcc/lib/libarmpl_lp64.so",
                     "opt/arm/armpl_26.07_gcc/lib/libarmpl_lp64_mp.so",
                 }, .expect = "opt/arm/armpl_26.07_gcc/lib/libarmpl_lp64.so",
-         .kind = LocationKind::Dir,
          },
         {
          .name = "mp-only-no-serial-fallback", // serial asked for, only _mp present: not found there
             .word = "armpl",
          .platform = A64,
          .threading = serial,
+         .kind = LocationKind::Loader,
          .files = {"opt/arm/arm-performance-libraries/lib/libarmpl_lp64_mp.so"},
          .expect = "=libarmpl_lp64.so",
-         .kind = LocationKind::Loader,
          },
-        {.name = "loader", .word = "armpl", .platform = A64, .expect = "=libarmpl_lp64_mp.so", .kind = LocationKind::Loader},
+        {.name = "loader", .word = "armpl", .platform = A64, .kind = LocationKind::Loader, .expect = "=libarmpl_lp64_mp.so"},
         {
          .name = "loader-serial",
          .word = "armpl",
          .platform = A64,
          .threading = serial,
-         .expect = "=libarmpl_lp64.so",
          .kind = LocationKind::Loader,
+         .expect = "=libarmpl_lp64.so",
          },
         {
          .name = "ilp64",
          .word = "armpl",
          .platform = A64,
          .width = ILP64,
+         .kind = LocationKind::Env,
          .files = {"libs/libarmpl_ilp64_mp.so", "libs/libarmpl_lp64_mp.so"},
          .env = {{"ARMPL_LIBRARIES", "@libs"}},
          .expect = "libs/libarmpl_ilp64_mp.so",
-         .kind = LocationKind::Env,
          },
         {.name = "not-on-x86_64", .word = "armpl", .files = pair, .env = {{"ARMPL_LIBRARIES", "@libs"}}},
         // macOS: the env vars and /opt/arm/armpl_*; no leaf name goes to the loader there.
@@ -361,9 +362,9 @@ TEST_CASE("armpl: $ARMPL_LIBRARIES, $ARMPL_DIR/lib, the apt directory, the highe
          .name = "macos",
          .word = "armpl",
          .platform = Platform::MacosArm64,
+         .kind = LocationKind::Dir,
          .files = {"opt/arm/armpl_26.07_flang-22/lib/libarmpl_lp64_mp.dylib"},
          .expect = "opt/arm/armpl_26.07_flang-22/lib/libarmpl_lp64_mp.dylib",
-         .kind = LocationKind::Dir,
          },
         {.name = "macos-nothing", .word = "armpl", .platform = Platform::MacosArm64},
     };
@@ -436,39 +437,39 @@ TEST_CASE("aocl: $AOCL_ROOT, then AMD's trees (gcc before aocc, highest version)
         {
          .name = "root",
          .word = "aocl",
+         .kind = LocationKind::Env,
          .files = {"aoclroot/lib_LP64/libflame.so", amd[2]},
          .env = {{"AOCL_ROOT", "@aoclroot"}},
          .expect = "aoclroot/lib_LP64/libflame.so",
-         .kind = LocationKind::Env,
          },
-        {.name = "gcc-highest-mt", .word = "aocl", .files = amd, .expect = amd[2], .kind = LocationKind::Dir},
-        {.name = "gcc-highest-st", .word = "aocl", .threading = serial, .files = amd, .expect = amd[3], .kind = LocationKind::Dir},
-        {.name = "aocc-when-no-gcc", .word = "aocl", .files = {amd[0]}, .expect = amd[0], .kind = LocationKind::Dir},
+        {.name = "gcc-highest-mt", .word = "aocl", .kind = LocationKind::Dir, .files = amd, .expect = amd[2]},
+        {.name = "gcc-highest-st", .word = "aocl", .threading = serial, .kind = LocationKind::Dir, .files = amd, .expect = amd[3]},
+        {.name = "aocc-when-no-gcc", .word = "aocl", .kind = LocationKind::Dir, .files = {amd[0]}, .expect = amd[0]},
         {
          .name = "home",
          .word = "aocl",
+         .kind = LocationKind::Dir,
          .files = {"home/u/aocl/5.3.0/gcc/MT/lib_LP64/libflame.so", "home/u/aocl/5.3.0/gcc/ST/lib_LP64/libflame.so"},
          .env = {{"HOME", "@home/u"}},
          .expect = "home/u/aocl/5.3.0/gcc/MT/lib_LP64/libflame.so",
-         .kind = LocationKind::Dir,
          },
         {
          .name = "home-serial",
          .word = "aocl",
          .threading = serial,
+         .kind = LocationKind::Dir,
          .files = {"home/u/aocl/5.3.0/gcc/MT/lib_LP64/libflame.so", "home/u/aocl/5.3.0/gcc/ST/lib_LP64/libflame.so"},
          .env = {{"HOME", "@home/u"}},
          .expect = "home/u/aocl/5.3.0/gcc/ST/lib_LP64/libflame.so",
-         .kind = LocationKind::Dir,
          },
         {
          .name = "ilp64-directory",
          .word = "aocl",
          .width = ILP64,
+         .kind = LocationKind::Env,
          .files = {"aoclroot/lib_LP64/libflame.so", "aoclroot/lib_ILP64/libflame.so"},
          .env = {{"AOCL_ROOT", "@aoclroot"}},
          .expect = "aoclroot/lib_ILP64/libflame.so",
-         .kind = LocationKind::Env,
          },
         {.name = "nothing", .word = "aocl"}, // no loader name for aocl (ADR 0007)
     };
@@ -479,23 +480,23 @@ TEST_CASE("aocl: $AOCL_ROOT, then AMD's trees (gcc before aocc, highest version)
 
 TEST_CASE("openblas: the Homebrew keg on macOS, else the loader names, run-time soname first", "[discovery][openblas]") {
     const Case cases[] = {
-        {.name = "linux-loader", .word = "openblas", .expect = "=libopenblas.so.0", .kind = LocationKind::Loader},
-        {.name = "linux-loader-ilp64", .word = "openblas", .width = ILP64, .expect = "=libopenblas64_.so.0", .kind = LocationKind::Loader},
+        {.name = "linux-loader", .word = "openblas", .kind = LocationKind::Loader, .expect = "=libopenblas.so.0"},
+        {.name = "linux-loader-ilp64", .word = "openblas", .width = ILP64, .kind = LocationKind::Loader, .expect = "=libopenblas64_.so.0"},
         {
          .name = "keg",
          .word = "openblas",
          .platform = Platform::MacosArm64,
+         .kind = LocationKind::Keg,
          .files = {"opt/homebrew/opt/openblas/lib/libopenblas.dylib"},
          .expect = "opt/homebrew/opt/openblas/lib/libopenblas.dylib",
-         .kind = LocationKind::Keg,
          },
         {
          .name = "keg-intel",
          .word = "openblas",
          .platform = Platform::MacosX8664,
+         .kind = LocationKind::Keg,
          .files = {"usr/local/opt/openblas/lib/libopenblas.dylib"},
          .expect = "usr/local/opt/openblas/lib/libopenblas.dylib",
-         .kind = LocationKind::Keg,
          },
         {.name = "no-keg", .word = "openblas", .platform = Platform::MacosArm64},
     };
@@ -518,8 +519,8 @@ TEST_CASE("openblas: the Homebrew keg on macOS, else the loader names, run-time 
 
 TEST_CASE("netlib: the loader names", "[discovery][netlib]") {
     const Case cases[] = {
-        {.name = "loader", .word = "netlib", .expect = "=libcblas.so", .kind = LocationKind::Loader},
-        {.name = "loader-ilp64", .word = "netlib", .width = ILP64, .expect = "=libcblas64.so", .kind = LocationKind::Loader},
+        {.name = "loader", .word = "netlib", .kind = LocationKind::Loader, .expect = "=libcblas.so"},
+        {.name = "loader-ilp64", .word = "netlib", .width = ILP64, .kind = LocationKind::Loader, .expect = "=libcblas64.so"},
         {.name = "not-on-macos", .word = "netlib", .platform = Platform::MacosArm64},
     };
     for (const auto& c : cases) {
@@ -533,23 +534,23 @@ TEST_CASE("accelerate: the framework path, handed to dlopen as it is, never stat
          .name = "framework",
          .word = "accelerate",
          .platform = Platform::MacosArm64,
-         .expect = "=/System/Library/Frameworks/Accelerate.framework/Accelerate",
          .kind = LocationKind::Loader,
+         .expect = "=/System/Library/Frameworks/Accelerate.framework/Accelerate",
          },
         {
          .name = "framework-ilp64",
          .word = "accelerate",
          .platform = Platform::MacosArm64,
          .width = ILP64,
-         .expect = "=/System/Library/Frameworks/Accelerate.framework/Accelerate",
          .kind = LocationKind::Loader,
+         .expect = "=/System/Library/Frameworks/Accelerate.framework/Accelerate",
          },
         {
          .name = "intel-mac",
          .word = "accelerate",
          .platform = Platform::MacosX8664,
-         .expect = "=/System/Library/Frameworks/Accelerate.framework/Accelerate",
          .kind = LocationKind::Loader,
+         .expect = "=/System/Library/Frameworks/Accelerate.framework/Accelerate",
          },
         {.name = "not-on-linux", .word = "accelerate"},
     };
@@ -588,8 +589,7 @@ TEST_CASE("scipy-openblas: only the lib dir the Python package hands in", "[disc
     CHECK(blasius_private_set_discovery_dir("scipy-openblas", BLASIUS_WIDTH_LP64, "relative/lib") == BLASIUS_STATUS_BAD_VALUE);
     CHECK(blasius_private_set_discovery_dir("scipy-openblas", BLASIUS_WIDTH_LP64, "") == BLASIUS_STATUS_BAD_VALUE);
     CHECK(blasius_private_set_discovery_dir(nullptr, BLASIUS_WIDTH_LP64, "/opt/x") == BLASIUS_STATUS_BAD_VALUE);
-    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): an out-of-range width is the case under test
-    CHECK(blasius_private_set_discovery_dir("scipy-openblas", static_cast<blasius_width>(7), "/opt/x") == BLASIUS_STATUS_BAD_VALUE);
+    CHECK(blasius_private_set_discovery_dir("scipy-openblas", std::bit_cast<blasius_width>(7), "/opt/x") == BLASIUS_STATUS_BAD_VALUE);
     CHECK(bindingDir("scipy-openblas", LP64) == (root / "wheel32/lib").string());
 
     // NULL forgets it.
@@ -602,8 +602,8 @@ TEST_CASE("A vendor variable read through a secure_env that returns nothing, as 
     const auto root = freshRoot("secure");
     touch(root / "mklroot/lib/libmkl_rt.so.3");
     touch(root / "armlibs/libarmpl_lp64_mp.so");
-    ::setenv("MKLROOT", (root / "mklroot").c_str(), 1);
-    ::setenv("ARMPL_LIBRARIES", (root / "armlibs").c_str(), 1);
+    blasius::test::setEnv("MKLROOT", (root / "mklroot"));
+    blasius::test::setEnv("ARMPL_LIBRARIES", (root / "armlibs"));
     DiscoveryContext ctx; // the default reader: secure_env
     ctx.root = root;
     ctx.loader = false;
@@ -625,8 +625,8 @@ TEST_CASE("A vendor variable read through a secure_env that returns nothing, as 
         const std::scoped_lock lk(g_mu);
         g_secure = false;
     }
-    ::unsetenv("MKLROOT");
-    ::unsetenv("ARMPL_LIBRARIES");
+    blasius::test::unsetEnv("MKLROOT");
+    blasius::test::unsetEnv("ARMPL_LIBRARIES");
 
     CHECK(mkl.found.empty());
     REQUIRE_FALSE(mkl.searched.empty());
@@ -661,5 +661,3 @@ TEST_CASE("Version order: digit runs by value", "[discovery][version]") {
     // Equal by value, different text: a fixed order either way, never both.
     CHECK(versionLess("x01", "x1") != versionLess("x1", "x01"));
 }
-// NOLINTEND(concurrency-mt-unsafe)
-// NOLINTEND(bugprone-unchecked-optional-access)

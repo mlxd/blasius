@@ -33,11 +33,11 @@ if(NOT UNIX)
 endif()
 
 # The fake provider of known speed: plain LP64 names, and plain + MKL's _64.
-add_library(bench_fake_provider MODULE bench_fake_provider.c)
-add_library(bench_fake_provider64 MODULE bench_fake_provider.c)
+add_library(bench_fake_provider MODULE bench_fake_provider.cpp)
+add_library(bench_fake_provider64 MODULE bench_fake_provider.cpp)
 target_compile_definitions(bench_fake_provider64 PRIVATE FAKE_WITH_64)
 foreach(_fake IN ITEMS bench_fake_provider bench_fake_provider64)
-    target_compile_definitions(${_fake} PRIVATE _GNU_SOURCE)
+    target_include_directories(${_fake} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../utils)
     target_link_libraries(${_fake} PRIVATE ${CMAKE_DL_LIBS})
 endforeach()
 

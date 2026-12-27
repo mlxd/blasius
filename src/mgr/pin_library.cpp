@@ -6,7 +6,7 @@
  *
  * It is the same per-slot source as the compiled-in slots (lapacke_pinned_slot.hpp), instantiated
  * for kDynamicSlot, plus the one exported function that reports the library's exact build
- * (pin_library_abi.h): the full BLASius version, and a hash of the generated CBLAS and LAPACKE
+ * (pin_library_abi.hpp): the full BLASius version, and a hash of the generated CBLAS and LAPACKE
  * tables and signatures the entries were compiled from. The build configures both into this
  * library's own pin_library_build.hpp (from pin_library_build.hpp.in):
  *
@@ -33,7 +33,7 @@
 
 #include "blasius/blasius_export.h"
 #include "lapacke_pinned_slot.hpp"
-#include "pin_library_abi.h"
+#include "pin_library_abi.hpp"
 #include "pin_library_build.hpp"
 
 template const blasius::detail::PinnedSlotEntries& blasius::detail::pinnedSlotEntries<blasius::detail::kDynamicSlot>();
@@ -70,14 +70,12 @@ namespace {
  * become a text relocation in a position-independent program. `used` and `retain` keep it through
  * the compiler's and the linker's dead-code removal, since nothing refers to it by name.
  */
-// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables): the linker section is the interface
 #if __has_attribute(retain)
 __attribute__((used, retain, section(BLASIUS_PIN_SECTION)))
 #else
 __attribute__((used, section(BLASIUS_PIN_SECTION)))
 #endif
 const blasius_pin_library* g_registration = &kLibrary;
-// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 } // namespace
 #else

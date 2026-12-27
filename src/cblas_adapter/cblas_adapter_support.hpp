@@ -197,7 +197,7 @@ class ConjCopy {
      */
     ConjCopy(const void* v, Int n, Int inc) : source_{v}, inc_{inc} {
         if (n <= 0) { return; }
-        // NOLINTNEXTLINE(bugprone-sizeof-expression): two reals per complex element
+        // Two reals per complex element.
         buffer_ = static_cast<T*>(std::malloc(sizeof(T) * 2 * static_cast<std::size_t>(n)));
         if (buffer_ == nullptr) {
             failed_ = true;

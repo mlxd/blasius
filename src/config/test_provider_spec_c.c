@@ -3,18 +3,19 @@
  * @file test_provider_spec_c.c
  * @brief Compiled as C: proves blasius_provider_spec.h is a C header and the C layer works from C.
  */
-/* NOLINTBEGIN(clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling): CHECK reports with fprintf; the Annex K _s functions are absent from glibc */
 #include <stdio.h>
 #include <string.h>
 
 #include "blasius/blasius_provider_spec.h"
 
-#define CHECK(cond)                                                                  \
-    do {                                                                             \
-        if (!(cond)) {                                                               \
-            fprintf(stderr, "%s:%d: check failed: %s\n", __FILE__, __LINE__, #cond); \
-            return 1;                                                                \
-        }                                                                            \
+#define LINE_TEXT_(line) #line
+#define LINE_TEXT(line)  LINE_TEXT_(line)
+#define CHECK(cond)                                                                        \
+    do {                                                                                   \
+        if (!(cond)) {                                                                     \
+            fputs(__FILE__ ":" LINE_TEXT(__LINE__) ": check failed: " #cond "\n", stderr); \
+            return 1;                                                                      \
+        }                                                                                  \
     } while (0)
 
 int main(void) {
@@ -45,8 +46,7 @@ int main(void) {
     spec.fortran_returns = BLASIUS_FORTRAN_RETURNS_INTEL;
     CHECK(blasius_provider_spec_format(&spec, out, sizeof out, NULL) == BLASIUS_STATUS_OK);
     CHECK(strcmp(out, "mkl,fortran_returns=intel") == 0);
-    /* NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): an out-of-range value is the case under test */
-    spec.fortran_returns = (blasius_fortran_returns)42;
+    *(int*)&spec.fortran_returns = 42; /* no member: what a caller's mistake stores */
     CHECK(blasius_provider_spec_format(&spec, out, sizeof out, NULL) == BLASIUS_STATUS_BAD_VALUE);
     CHECK(blasius_provider_spec_parse("mkl,fortran_returns=g77", &spec, storage, sizeof storage, NULL) == BLASIUS_STATUS_BAD_VALUE);
 
@@ -59,10 +59,8 @@ int main(void) {
     spec.cblas = BLASIUS_CBLAS_UNSET;
     CHECK(blasius_provider_spec_format(&spec, out, sizeof out, NULL) == BLASIUS_STATUS_OK);
     CHECK(strcmp(out, "mkl") == 0);
-    /* NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): an out-of-range value is the case under test */
-    spec.cblas = (blasius_cblas)42;
+    *(int*)&spec.cblas = 42;
     CHECK(blasius_provider_spec_format(&spec, out, sizeof out, NULL) == BLASIUS_STATUS_BAD_VALUE);
     CHECK(blasius_provider_spec_parse("mkl,cblas=auto_", &spec, storage, sizeof storage, NULL) == BLASIUS_STATUS_BAD_VALUE);
     return 0;
 }
-/* NOLINTEND(clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling) */

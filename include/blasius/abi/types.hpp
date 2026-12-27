@@ -25,9 +25,8 @@
 
 #include "../blasius_int.h"
 
-// NOLINTNEXTLINE(modernize-concat-nested-namespaces): C++11, the floor for C++ readers of the C headers
-namespace blasius {
-namespace abi {
+namespace blasius::abi {
+extern "C" {
 /** @brief A single-precision complex value, ABI-compatible with `float _Complex`. */
 struct complex_float {
     float real; /**< The real part. */
@@ -47,7 +46,7 @@ struct complex_double {
  * calling through BLASius; the provider receives the same pointer.
  */
 using select_fn = void (*)();
-} // namespace abi
-} // namespace blasius
+} // extern "C"
+} // namespace blasius::abi
 
 #endif /* BLASIUS_ABI_TYPES_HPP */

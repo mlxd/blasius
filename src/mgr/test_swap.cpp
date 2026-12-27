@@ -7,7 +7,6 @@
  * Built as its own executable so the `tsan` preset can run it under
  * ThreadSanitizer (ctest -L swap).
  */
-// NOLINTBEGIN(concurrency-mt-unsafe): the test sets and reads the process environment on the Catch2 thread, before the code under test reads it
 // The tests spell their 64-bit indices `long long`.
 #define BLASIUS_INT64 long long
 #include <atomic>
@@ -20,6 +19,7 @@
 
 #include "blasius/blasius.h"
 #include "dispatch_table.hpp"
+#include "test_helpers.hpp"
 
 using namespace blasius;
 namespace cfg = blasius::config;
@@ -244,10 +244,10 @@ TEST_CASE("Requested thread count is applied at prepare", "[swap][thread_control
 TEST_CASE("Concurrent first calls run the lazy Default search once", "[swap][default]") {
     GlobalTableGuard guard;
     auto& table = DispatchTable::instance();
-    setenv("BLASIUS_BLAS_LIB", SWAP_PROVIDER_B, 1);
-    setenv("BLASIUS_BLAS_PREFIX", "fx_", 1);
-    setenv("BLASIUS_BLAS_SUFFIX", "", 1);
-    setenv("BLASIUS_INDEX_WIDTH", "lp64", 1);
+    blasius::test::setEnv("BLASIUS_BLAS_LIB", SWAP_PROVIDER_B);
+    blasius::test::setEnv("BLASIUS_BLAS_PREFIX", "fx_");
+    blasius::test::setEnv("BLASIUS_BLAS_SUFFIX", "");
+    blasius::test::setEnv("BLASIUS_INDEX_WIDTH", "lp64");
 
     const auto before = table.slotInfo(LP64).swap_count;
     constexpr int kThreads = 6;
@@ -268,10 +268,10 @@ TEST_CASE("Concurrent first calls run the lazy Default search once", "[swap][def
     REQUIRE(wrong == 0);
     REQUIRE(table.slotInfo(LP64).swap_count == before + 1);
 
-    unsetenv("BLASIUS_BLAS_LIB");
-    unsetenv("BLASIUS_BLAS_PREFIX");
-    unsetenv("BLASIUS_BLAS_SUFFIX");
-    unsetenv("BLASIUS_INDEX_WIDTH");
+    blasius::test::unsetEnv("BLASIUS_BLAS_LIB");
+    blasius::test::unsetEnv("BLASIUS_BLAS_PREFIX");
+    blasius::test::unsetEnv("BLASIUS_BLAS_SUFFIX");
+    blasius::test::unsetEnv("BLASIUS_INDEX_WIDTH");
 }
 #endif
 
@@ -703,4 +703,3 @@ TEST_CASE("Concurrent named lookups and Swaps agree on every pointer", "[lookup]
     // Named lookups never published anything on the ILP64 Slot.
     REQUIRE_FALSE(table.hasProvider(ILP64));
 }
-// NOLINTEND(concurrency-mt-unsafe)

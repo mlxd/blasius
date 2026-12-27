@@ -9,7 +9,6 @@
  * ends the process. The child writes what the C API did to the pipe its log goes to; the parent
  * compares.
  */
-// NOLINTBEGIN(concurrency-mt-unsafe): the child sets its environment before its first BLASius call, on its only thread
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <csignal>
@@ -30,6 +29,7 @@
 #include "blasius/blasius_sparse.h"
 #include "blasius_test_nocore.h"
 #include "sparse_slots.hpp"
+#include "test_helpers.hpp"
 
 using namespace blasius;
 using namespace blasius::sparse;
@@ -92,11 +92,11 @@ ChildResult inChild(const Environment& env, const std::function<void()>& body) {
         close(fds[0]);
         dup2(fds[1], STDERR_FILENO);
         for (const char* name : {"BLASIUS_ON_MISSING", "BLASIUS_SPARSE_ON_MISSING", "BLASIUS_SPARSE_PROVIDER", "BLASIUS_SPARSE_BASELINE"}) {
-            unsetenv(name);
+            blasius::test::unsetEnv(name);
         }
-        setenv("BLASIUS_CONFIG", "", 1);
+        blasius::test::setEnv("BLASIUS_CONFIG", "");
         for (const auto& [name, value] : env) {
-            setenv(name.c_str(), value.c_str(), 1);
+            blasius::test::setEnv(name, value);
         }
         auto& slots = SparseSlots::instance();
         (void)slots.registerAdapter(
@@ -266,7 +266,7 @@ TEST_CASE("Solves and conversions that a provider lacks follow the same setting"
             constexpr std::array<blasius_int64, 2> offsets64{0, 1};
             constexpr std::array<int, 2> offsets{0, 1};
             constexpr std::array<double, 1> value{2.0};
-            blasius_sparse_desc d{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+            blasius_sparse_desc d{};
             d.dtype = BLASIUS_SPARSE_DTYPE_D;
             d.offset_width = d.index_width = width;
             d.kind = BLASIUS_SPARSE_KIND_TRIANGULAR;
@@ -426,4 +426,3 @@ TEST_CASE("A Slot whose named provider can't be used stays empty until one can",
         }
     }
 }
-// NOLINTEND(concurrency-mt-unsafe)

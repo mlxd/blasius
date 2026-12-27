@@ -147,7 +147,7 @@ template <class... E>
 /** @brief The descriptor of a CSR matrix as the typed create functions take it. */
 [[nodiscard]] blasius_sparse_desc csrDesc(blasius_sparse_dtype dtype, blasius_width width, std::int64_t rows, std::int64_t cols,
                                           std::int64_t nnz, const void* row_ptr, const void* col_ind, const void* values) {
-    blasius_sparse_desc d{}; // NOLINT(bugprone-invalid-enum-default-initialization): zero means not set
+    blasius_sparse_desc d{};
     d.dtype = dtype;
     d.offset_width = width;
     d.index_width = width;

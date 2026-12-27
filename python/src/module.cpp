@@ -851,11 +851,11 @@ class py_sink {
                 py_log_record rec{r.level,           known_event(r.event),  r.slot, owned(r.routine), owned(r.provider),
                                   owned(r.baseline), std::string(r.message)};
                 (*fn_)(nb::cast(std::move(rec)));
-            } catch (nb::python_error&) { // NOLINT(bugprone-empty-catch): a sink that raises drops its record
-            } catch (...) {               // NOLINT(bugprone-empty-catch): nothing may escape into C
+            } catch (nb::python_error&) { // a sink that raises drops its record
+            } catch (...) {               // nothing may escape into C
             }
             if (PyErr_Occurred() != nullptr) { PyErr_Clear(); }
-        } catch (...) { // NOLINT(bugprone-empty-catch): nothing may escape into C
+        } catch (...) { // nothing may escape into C
         }
     }
 

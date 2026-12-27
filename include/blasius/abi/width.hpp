@@ -16,13 +16,10 @@
 #ifndef BLASIUS_ABI_WIDTH_HPP
 #define BLASIUS_ABI_WIDTH_HPP
 
-// NOLINTBEGIN(performance-enum-size): a C API enum is int-sized, as its C enum is
-
 #include "../blasius_export.h"
 
-// NOLINTNEXTLINE(modernize-concat-nested-namespaces): C++11, the floor for C++ readers of the C headers
-namespace blasius {
-namespace abi {
+namespace blasius::abi {
+extern "C" {
 /**
  * @brief An index width: which of a routine's two entry points, and which
  *        Slot of a Surface.
@@ -31,9 +28,7 @@ enum class width : int {
     lp64 = 0,  /**< 32-bit indices (`blasius_int`). */
     ilp64 = 1, /**< 64-bit indices (`blasius_int64`). */
 };
-} // namespace abi
-} // namespace blasius
-
-// NOLINTEND(performance-enum-size)
+} // extern "C"
+} // namespace blasius::abi
 
 #endif /* BLASIUS_ABI_WIDTH_HPP */

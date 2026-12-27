@@ -12,7 +12,6 @@
  * widest-type helpers. Only the cases the tests use are covered: row-major,
  * no-transpose, positive increments.
  */
-// NOLINTBEGIN(misc-use-internal-linkage): a fixture shared library: these functions are its exported ABI
 #include <math.h>
 #include <stddef.h>
 
@@ -174,8 +173,8 @@ static long long dgesv_impl(i64 n, i64 nrhs, double* a, i64 lda, i64* ipiv_out, 
     return 0;
 }
 
-int scipy_LAPACKE_dgesv(const int matrix_layout, const int n, const int nrhs, double* a, const int lda, int* ipiv, double* b,
-                        const int ldb) {
+extern int scipy_LAPACKE_dgesv(const int matrix_layout, const int n, const int nrhs, double* a, const int lda, int* ipiv, double* b,
+                               const int ldb) {
     (void)matrix_layout; /* row-major only */
     i64 ipiv64[64] = {0};
     const long long info = dgesv_impl(n, nrhs, a, lda, ipiv64, b, ldb);
@@ -185,16 +184,16 @@ int scipy_LAPACKE_dgesv(const int matrix_layout, const int n, const int nrhs, do
     return (int)info;
 }
 
-long long scipy_LAPACKE_dgesv64_(const int matrix_layout, const i64 n, const i64 nrhs, double* a, const i64 lda, i64* ipiv, double* b,
-                                 const i64 ldb) {
+extern long long scipy_LAPACKE_dgesv64_(const int matrix_layout, const i64 n, const i64 nrhs, double* a, const i64 lda, i64* ipiv,
+                                        double* b, const i64 ldb) {
     (void)matrix_layout;
     return dgesv_impl(n, nrhs, a, lda, ipiv, b, ldb);
 }
 
 /* Middle-level (_work) presence marker; the high-level fixture needs no
  * workspace, so this simply forwards. */
-int scipy_LAPACKE_dgesv_work(const int matrix_layout, const int n, const int nrhs, double* a, const int lda, int* ipiv, double* b,
-                             const int ldb) {
+extern int scipy_LAPACKE_dgesv_work(const int matrix_layout, const int n, const int nrhs, double* a, const int lda, int* ipiv, double* b,
+                                    const int ldb) {
     return scipy_LAPACKE_dgesv(matrix_layout, n, nrhs, a, lda, ipiv, b, ldb);
 }
 
@@ -206,50 +205,51 @@ int scipy_LAPACKE_dgesv_work(const int matrix_layout, const int n, const int nrh
 
 static int tp_num_threads = 4;
 
-void scipy_openblas_set_num_threads(int n) { tp_num_threads = n; }
-int scipy_openblas_get_num_threads(void) { return tp_num_threads; }
-void scipy_openblas_set_num_threads64_(int n) { tp_num_threads = n; }
-int scipy_openblas_get_num_threads64_(void) { return tp_num_threads; }
+extern void scipy_openblas_set_num_threads(int n) { tp_num_threads = n; }
+extern int scipy_openblas_get_num_threads(void) { return tp_num_threads; }
+extern void scipy_openblas_set_num_threads64_(int n) { tp_num_threads = n; }
+extern int scipy_openblas_get_num_threads64_(void) { return tp_num_threads; }
 
 /* ------------------------------------------------------------------ */
 /* LP64 surface: scipy_cblas_*                                         */
 /* ------------------------------------------------------------------ */
 
-float scipy_cblas_sdot(const int N, const float* X, const int incX, const float* Y, const int incY) {
+extern float scipy_cblas_sdot(const int N, const float* X, const int incX, const float* Y, const int incY) {
     return sdot_impl(N, X, incX, Y, incY);
 }
-double scipy_cblas_ddot(const int N, const double* X, const int incX, const double* Y, const int incY) {
+extern double scipy_cblas_ddot(const int N, const double* X, const int incX, const double* Y, const int incY) {
     return ddot_impl(N, X, incX, Y, incY);
 }
-void scipy_cblas_daxpy(const int N, const double alpha, const double* X, const int incX, double* Y, const int incY) {
+extern void scipy_cblas_daxpy(const int N, const double alpha, const double* X, const int incX, double* Y, const int incY) {
     daxpy_impl(N, alpha, X, incX, Y, incY);
 }
-double scipy_cblas_dnrm2(const int N, const double* X, const int incX) { return dnrm2_impl(N, X, incX); }
-double scipy_cblas_dasum(const int N, const double* X, const int incX) { return dasum_impl(N, X, incX); }
-size_t scipy_cblas_idamax(const int N, const double* X, const int incX) { return idamax_impl(N, X, incX); }
-void scipy_cblas_zaxpy(const int N, const void* alpha, const void* X, const int incX, void* Y, const int incY) {
+extern double scipy_cblas_dnrm2(const int N, const double* X, const int incX) { return dnrm2_impl(N, X, incX); }
+extern double scipy_cblas_dasum(const int N, const double* X, const int incX) { return dasum_impl(N, X, incX); }
+extern size_t scipy_cblas_idamax(const int N, const double* X, const int incX) { return idamax_impl(N, X, incX); }
+extern void scipy_cblas_zaxpy(const int N, const void* alpha, const void* X, const int incX, void* Y, const int incY) {
     zaxpy_impl(N, (const double*)alpha, (const double*)X, incX, (double*)Y, incY);
 }
-void scipy_cblas_dgemv(const int order, const int TransA, const int M, const int N, const double alpha, const double* A, const int lda,
-                       const double* X, const int incX, const double beta, double* Y, const int incY) {
+extern void scipy_cblas_dgemv(const int order, const int TransA, const int M, const int N, const double alpha, const double* A,
+                              const int lda, const double* X, const int incX, const double beta, double* Y, const int incY) {
     (void)order;
     (void)TransA;
     dgemv_impl(M, N, alpha, A, lda, X, incX, beta, Y, incY);
 }
-void scipy_cblas_dger(const int order, const int M, const int N, const double alpha, const double* X, const int incX, const double* Y,
-                      const int incY, double* A, const int lda) {
+extern void scipy_cblas_dger(const int order, const int M, const int N, const double alpha, const double* X, const int incX,
+                             const double* Y, const int incY, double* A, const int lda) {
     (void)order;
     dger_impl(M, N, alpha, X, incX, Y, incY, A, lda);
 }
-void scipy_cblas_sgemm(const int Order, const int TransA, const int TransB, const int M, const int N, const int K, const float alpha,
-                       const float* A, const int lda, const float* B, const int ldb, const float beta, float* C, const int ldc) {
+extern void scipy_cblas_sgemm(const int Order, const int TransA, const int TransB, const int M, const int N, const int K, const float alpha,
+                              const float* A, const int lda, const float* B, const int ldb, const float beta, float* C, const int ldc) {
     (void)Order;
     (void)TransA;
     (void)TransB;
     sgemm_impl(M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
 }
-void scipy_cblas_dgemm(const int Order, const int TransA, const int TransB, const int M, const int N, const int K, const double alpha,
-                       const double* A, const int lda, const double* B, const int ldb, const double beta, double* C, const int ldc) {
+extern void scipy_cblas_dgemm(const int Order, const int TransA, const int TransB, const int M, const int N, const int K,
+                              const double alpha, const double* A, const int lda, const double* B, const int ldb, const double beta,
+                              double* C, const int ldc) {
     (void)Order;
     (void)TransA;
     (void)TransB;
@@ -265,11 +265,11 @@ void scipy_cblas_dgemm(const int Order, const int TransA, const int TransB, cons
 /* cached function pointer.                                             */
 /* ------------------------------------------------------------------ */
 
-double alt_cblas_ddot(const int N, const double* X, const int incX, const double* Y, const int incY) {
+extern double alt_cblas_ddot(const int N, const double* X, const int incX, const double* Y, const int incY) {
     return 2.0 * ddot_impl(N, X, incX, Y, incY);
 }
 
-double alt_cblas_dasum(const int N, const double* X, const int incX) { return 2.0 * dasum_impl(N, X, incX); }
+extern double alt_cblas_dasum(const int N, const double* X, const int incX) { return 2.0 * dasum_impl(N, X, incX); }
 
 /* ------------------------------------------------------------------ */
 /* Garbage-result surface: junk_cblas_*                                */
@@ -282,58 +282,59 @@ double alt_cblas_dasum(const int N, const double* X, const int incX) { return 2.
 
 #define JUNK_HIGH ((size_t)0xDEADBEEF00000000ULL)
 
-double junk_cblas_ddot(const int N, const double* X, const int incX, const double* Y, const int incY) {
+extern double junk_cblas_ddot(const int N, const double* X, const int incX, const double* Y, const int incY) {
     return ddot_impl(N, X, incX, Y, incY);
 }
-size_t junk_cblas_idamax(const int N, const double* X, const int incX) { return JUNK_HIGH | idamax_impl(N, X, incX); }
-double junk_cblas_ddot64_(const i64 N, const double* X, const i64 incX, const double* Y, const i64 incY) {
+extern size_t junk_cblas_idamax(const int N, const double* X, const int incX) { return JUNK_HIGH | idamax_impl(N, X, incX); }
+extern double junk_cblas_ddot64_(const i64 N, const double* X, const i64 incX, const double* Y, const i64 incY) {
     return ddot_impl(N, X, incX, Y, incY);
 }
-size_t junk_cblas_idamax64_(const i64 N, const double* X, const i64 incX) { return JUNK_HIGH | idamax_impl(N, X, incX); }
+extern size_t junk_cblas_idamax64_(const i64 N, const double* X, const i64 incX) { return JUNK_HIGH | idamax_impl(N, X, incX); }
 
 /* ------------------------------------------------------------------ */
 /* ILP64 surface: scipy_cblas_*64_                                     */
 /* ------------------------------------------------------------------ */
 
-float scipy_cblas_sdot64_(const i64 N, const float* X, const i64 incX, const float* Y, const i64 incY) {
+extern float scipy_cblas_sdot64_(const i64 N, const float* X, const i64 incX, const float* Y, const i64 incY) {
     return sdot_impl(N, X, incX, Y, incY);
 }
-double scipy_cblas_ddot64_(const i64 N, const double* X, const i64 incX, const double* Y, const i64 incY) {
+extern double scipy_cblas_ddot64_(const i64 N, const double* X, const i64 incX, const double* Y, const i64 incY) {
     return ddot_impl(N, X, incX, Y, incY);
 }
-void scipy_cblas_daxpy64_(const i64 N, const double alpha, const double* X, const i64 incX, double* Y, const i64 incY) {
+extern void scipy_cblas_daxpy64_(const i64 N, const double alpha, const double* X, const i64 incX, double* Y, const i64 incY) {
     daxpy_impl(N, alpha, X, incX, Y, incY);
 }
-double scipy_cblas_dnrm264_(const i64 N, const double* X, const i64 incX) { return dnrm2_impl(N, X, incX); }
-double scipy_cblas_dasum64_(const i64 N, const double* X, const i64 incX) { return dasum_impl(N, X, incX); }
-size_t scipy_cblas_idamax64_(const i64 N, const double* X, const i64 incX) { return idamax_impl(N, X, incX); }
-void scipy_cblas_zaxpy64_(const i64 N, const void* alpha, const void* X, const i64 incX, void* Y, const i64 incY) {
+extern double scipy_cblas_dnrm264_(const i64 N, const double* X, const i64 incX) { return dnrm2_impl(N, X, incX); }
+extern double scipy_cblas_dasum64_(const i64 N, const double* X, const i64 incX) { return dasum_impl(N, X, incX); }
+extern size_t scipy_cblas_idamax64_(const i64 N, const double* X, const i64 incX) { return idamax_impl(N, X, incX); }
+extern void scipy_cblas_zaxpy64_(const i64 N, const void* alpha, const void* X, const i64 incX, void* Y, const i64 incY) {
     zaxpy_impl(N, (const double*)alpha, (const double*)X, incX, (double*)Y, incY);
 }
 /* CBLAS enum parameters stay `int` in ILP64 builds; only index integers widen. */
-void scipy_cblas_dgemv64_(const int order, const int TransA, const i64 M, const i64 N, const double alpha, const double* A, const i64 lda,
-                          const double* X, const i64 incX, const double beta, double* Y, const i64 incY) {
+extern void scipy_cblas_dgemv64_(const int order, const int TransA, const i64 M, const i64 N, const double alpha, const double* A,
+                                 const i64 lda, const double* X, const i64 incX, const double beta, double* Y, const i64 incY) {
     (void)order;
     (void)TransA;
     dgemv_impl(M, N, alpha, A, lda, X, incX, beta, Y, incY);
 }
-void scipy_cblas_dger64_(const int order, const i64 M, const i64 N, const double alpha, const double* X, const i64 incX, const double* Y,
-                         const i64 incY, double* A, const i64 lda) {
+extern void scipy_cblas_dger64_(const int order, const i64 M, const i64 N, const double alpha, const double* X, const i64 incX,
+                                const double* Y, const i64 incY, double* A, const i64 lda) {
     (void)order;
     dger_impl(M, N, alpha, X, incX, Y, incY, A, lda);
 }
-void scipy_cblas_sgemm64_(const int Order, const int TransA, const int TransB, const i64 M, const i64 N, const i64 K, const float alpha,
-                          const float* A, const i64 lda, const float* B, const i64 ldb, const float beta, float* C, const i64 ldc) {
+extern void scipy_cblas_sgemm64_(const int Order, const int TransA, const int TransB, const i64 M, const i64 N, const i64 K,
+                                 const float alpha, const float* A, const i64 lda, const float* B, const i64 ldb, const float beta,
+                                 float* C, const i64 ldc) {
     (void)Order;
     (void)TransA;
     (void)TransB;
     sgemm_impl(M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
 }
-void scipy_cblas_dgemm64_(const int Order, const int TransA, const int TransB, const i64 M, const i64 N, const i64 K, const double alpha,
-                          const double* A, const i64 lda, const double* B, const i64 ldb, const double beta, double* C, const i64 ldc) {
+extern void scipy_cblas_dgemm64_(const int Order, const int TransA, const int TransB, const i64 M, const i64 N, const i64 K,
+                                 const double alpha, const double* A, const i64 lda, const double* B, const i64 ldb, const double beta,
+                                 double* C, const i64 ldc) {
     (void)Order;
     (void)TransA;
     (void)TransB;
     dgemm_impl(M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
 }
-// NOLINTEND(misc-use-internal-linkage)

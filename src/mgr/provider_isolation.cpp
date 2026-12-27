@@ -15,6 +15,7 @@
 #include <span>
 #include <string>
 
+#include "dl.hpp"
 #include "logging.hpp"
 #include "preload_source.hpp"
 #include "symbol_modifer.hpp"
@@ -492,7 +493,6 @@ Outcome stepPreloadRuntime(PrepareContext& ctx) {
     std::string tried;
     for (const auto& candidate : candidates) {
         // Mapped already (the Consumer's, or an idle copy)? NOLOAD maps nothing.
-        // NOLINTNEXTLINE(bugprone-signed-bitwise): dlopen's flags are an int bit set by POSIX
         void* mapped_already = dlopen(candidate.c_str(), RTLD_LAZY | RTLD_NOLOAD);
         if (check) {
             // Before anything is mapped: another LLVM-family object serving or started is refused.
@@ -514,15 +514,13 @@ Outcome stepPreloadRuntime(PrepareContext& ctx) {
                 return refuse(Status::RefusedOpenMpFamily, std::move(detail), refusalLevel(ctx));
             }
         }
-        // NOLINTNEXTLINE(bugprone-signed-bitwise): dlopen's flags are an int bit set by POSIX
         const int flags = RTLD_NOW | RTLD_GLOBAL | RTLD_NODELETE | (mapped_already != nullptr ? RTLD_NOLOAD : 0);
         if (dlopen(candidate.c_str(), flags) != nullptr) {
             log(LogLevel::Info, {.event = BLASIUS_LOG_EVENT_PROVIDER_OPENED, .provider = c.lib_path}, "preloaded the ", familyName(family),
                 " OpenMP runtime '", candidate, "' (RTLD_GLOBAL) for '", c.lib_path, "'");
             return {};
         }
-        const char* err = dlerror(); // NOLINT(concurrency-mt-unsafe): glibc keeps the dlerror state per thread
-        tried += (tried.empty() ? "" : "; ") + candidate + ": " + (err != nullptr ? err : "dlopen failed");
+        tried += (tried.empty() ? "" : "; ") + candidate + ": " + dl::error_text();
     }
     return refuse(Status::LibraryNotFound,
                   std::string{"no "} + familyName(family) + " OpenMP runtime could be preloaded for '" + c.lib_path + "' (" +
@@ -548,7 +546,7 @@ Outcome openProvider(PrepareContext& ctx) {
     }
 #ifdef _WIN32
     if (t.loader.loadLibrary(t.cfg.lib_path.c_str()) == nullptr) {
-        std::string why = t.loader.lastError();
+        std::string why = dl::error_text();
         return fail(Status::LibraryNotFound, std::move(why));
     }
 #else
@@ -557,8 +555,8 @@ Outcome openProvider(PrepareContext& ctx) {
     // provider's own directory are its layers.
     t.mapped_before = isolation::LoadedObjects::capture();
     constexpr int kFlags = RTLD_NOW | RTLD_LOCAL | RTLD_NODELETE;
-    // NOLINTNEXTLINE(bugprone-signed-bitwise): dlopen's flags are an int bit set by POSIX
-    void* handle = dlopen(t.cfg.lib_path.c_str(), kFlags | RTLD_NOLOAD);
+    constexpr int kAdoptFlags = RTLD_NOW | RTLD_LOCAL | RTLD_NODELETE | RTLD_NOLOAD;
+    void* handle = dlopen(t.cfg.lib_path.c_str(), kAdoptFlags);
     if (t.cfg.preloaded) {
         // The `preload` source adopts the object the process preloaded and
         // never maps one itself.
@@ -584,15 +582,13 @@ Outcome openProvider(PrepareContext& ctx) {
     } else {
         handle = dlopen(t.cfg.lib_path.c_str(), kFlags);
     }
-    if (handle == nullptr && t.cfg.preload_runtime && !t.cfg.serial_fallback.empty()) {
-        // The threaded file will not open even with its runtime preloaded (macOS: its @rpath/libomp.dylib
+    if (handle == nullptr && t.cfg.preload_runtime && !t.cfg.serial_fallback.empty() && fallBackToSerial(ctx, dl::error_text())) {
+        // The threaded file would not open even with its runtime preloaded (macOS: its @rpath/libomp.dylib
         // does not resolve): the serial file, with a Warning.
-        const char* err = dlerror(); // NOLINT(concurrency-mt-unsafe): glibc keeps the dlerror state per thread
-        if (fallBackToSerial(ctx, err != nullptr ? err : "dlopen failed")) { handle = dlopen(t.cfg.lib_path.c_str(), kFlags); }
+        handle = dlopen(t.cfg.lib_path.c_str(), kFlags);
     }
     if (handle == nullptr) {
-        const char* err = dlerror(); // NOLINT(concurrency-mt-unsafe): glibc keeps the dlerror state per thread
-        std::string why = err != nullptr ? err : "dlopen failed";
+        std::string why = dl::error_text();
         log(LogLevel::Info,
             {
                 .event = BLASIUS_LOG_EVENT_PROVIDER_UNAVAILABLE,

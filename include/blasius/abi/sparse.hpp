@@ -115,15 +115,12 @@
 #ifndef BLASIUS_ABI_SPARSE_HPP
 #define BLASIUS_ABI_SPARSE_HPP
 
-// NOLINTBEGIN(performance-enum-size): a C API enum is int-sized, as its C enum is
-
 #include "../blasius_export.h"
 #include "../blasius_int.h"
 #include "width.hpp"
 
-// NOLINTNEXTLINE(modernize-concat-nested-namespaces): C++11, the floor for C++ readers of the C headers
-namespace blasius {
-namespace abi {
+namespace blasius::abi {
+extern "C" {
 /** @brief The incomplete struct behind ::blasius_sparse_mat; libblasius defines it. */
 struct sparse_mat_s;
 /**
@@ -161,8 +158,9 @@ enum class sparse_op : int {
 
 /** @brief How a dense matrix argument is stored; the values are CBLAS's and LAPACKE's. */
 enum class sparse_layout : int {
-    row_major = 101, /**< Rows are contiguous; the leading dimension is at least the number of columns. */
-    col_major = 102, /**< Columns are contiguous; the leading dimension is at least the number of rows. */
+    layout_unset = 0, /**< Not stated; refused where a layout is required. */
+    row_major = 101,  /**< Rows are contiguous; the leading dimension is at least the number of columns. */
+    col_major = 102,  /**< Columns are contiguous; the leading dimension is at least the number of rows. */
 };
 
 /** @brief How the arrays of a ::blasius_sparse_desc describe the matrix. */
@@ -173,12 +171,13 @@ enum class sparse_format : int {
     bsr = 3, /**< Compressed rows of dense blocks: `offsets` counts blocks by block row, `indices` holds each one's block column. */
 };
 
-/** @brief A matrix's datatype, by its BLAS letter. 0 is no member, so a datatype left out is refused. */
+/** @brief A matrix's datatype, by its BLAS letter. */
 enum class sparse_dtype : int {
-    s = 1, /**< Single precision. */
-    d = 2, /**< Double precision. */
-    c = 3, /**< Single-precision complex. */
-    z = 4, /**< Double-precision complex. */
+    unset = 0, /**< Not stated; refused, since a matrix has no default datatype. */
+    s = 1,     /**< Single precision. */
+    d = 2,     /**< Double precision. */
+    c = 3,     /**< Single-precision complex. */
+    z = 4,     /**< Double-precision complex. */
 };
 
 /** @brief What the stored entries stand for. */
@@ -202,12 +201,13 @@ enum class sparse_diag : int {
     unit = 1,     /**< The diagonal is all ones and is not read. */
 };
 
-/** @brief The operation a ::blasius_sparse_hint is about. 0 is no member, so a task left out is refused. */
+/** @brief The operation a ::blasius_sparse_hint is about. */
 enum class sparse_task : int {
-    spmv = 1, /**< Sparse matrix times vector. */
-    spmm = 2, /**< Sparse matrix times dense matrix. */
-    trsv = 3, /**< Triangular solve with one right-hand side. */
-    trsm = 4, /**< Triangular solve with a dense matrix of right-hand sides. */
+    unset = 0, /**< Not stated; refused, since a hint has no default operation. */
+    spmv = 1,  /**< Sparse matrix times vector. */
+    spmm = 2,  /**< Sparse matrix times dense matrix. */
+    trsv = 3,  /**< Triangular solve with one right-hand side. */
+    trsm = 4,  /**< Triangular solve with a dense matrix of right-hand sides. */
 };
 
 /**
@@ -274,15 +274,15 @@ struct sparse_hint {
 };
 
 /** @brief C spelling: `BLASIUS_SPARSE_OK`, not `BLASIUS_SPARSE_STATUS_OK`. @return The C spelling. */
-constexpr const char* c_enumerator_prefix(sparse_status /*tag*/) { return "BLASIUS_SPARSE_"; }
+extern "C++" constexpr const char* c_enumerator_prefix(sparse_status /*tag*/) { return "BLASIUS_SPARSE_"; }
 
 /** @brief C spelling: `BLASIUS_SPARSE_NO_TRANS`, not `BLASIUS_SPARSE_OP_NO_TRANS`. @return The C spelling. */
-constexpr const char* c_enumerator_prefix(sparse_op /*tag*/) { return "BLASIUS_SPARSE_"; }
+extern "C++" constexpr const char* c_enumerator_prefix(sparse_op /*tag*/) { return "BLASIUS_SPARSE_"; }
 
 /** @brief C spelling: `BLASIUS_SPARSE_ROW_MAJOR`, not `BLASIUS_SPARSE_LAYOUT_ROW_MAJOR`. @return The C spelling. */
-constexpr const char* c_enumerator_prefix(sparse_layout /*tag*/) { return "BLASIUS_SPARSE_"; }
-} // namespace abi
-} // namespace blasius
+extern "C++" constexpr const char* c_enumerator_prefix(sparse_layout /*tag*/) { return "BLASIUS_SPARSE_"; }
+} // extern "C"
+} // namespace blasius::abi
 
 /**
  * @brief A human-readable name for a sparse status.
@@ -1078,7 +1078,5 @@ extern "C" BLASIUS_API ::blasius::abi::sparse_status blasius_sparse_plan_fill(::
  * @return ::BLASIUS_SPARSE_OK, or ::BLASIUS_SPARSE_INVALID_ARG for a NULL plan.
  */
 extern "C" BLASIUS_API ::blasius::abi::sparse_status blasius_sparse_plan_destroy(::blasius::abi::sparse_plan* plan);
-
-// NOLINTEND(performance-enum-size)
 
 #endif /* BLASIUS_ABI_SPARSE_HPP */

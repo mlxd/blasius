@@ -200,8 +200,7 @@ blasius_status lookupResult(const blasius::Lookup& l, void (**fn)()) {
     if (!blasius::ok(l.status)) { return toC(l.status); }
     if (l.fn == nullptr) { return BLASIUS_STATUS_SYMBOL_NOT_FOUND; }
     // A data pointer from dlsym to a function pointer: POSIX guarantees it.
-    *fn = reinterpret_cast<void (*)()>(
-        l.fn); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast): dlsym result to a function pointer, as POSIX allows
+    *fn = reinterpret_cast<void (*)()>(l.fn);
     return BLASIUS_STATUS_OK;
 }
 

@@ -18,9 +18,8 @@
  * Death tests fork a child that aborts on purpose; the child switches
  * core dumps off first (tests/blasius_test_nocore.h).
  */
-// NOLINTBEGIN(bugprone-unchecked-optional-access): test assertions dereference the optional under test; the check does not model Catch2's REQUIRE
-// NOLINTBEGIN(concurrency-mt-unsafe): the test sets and reads the process environment on the Catch2 thread, before the code under test reads it
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
@@ -35,9 +34,12 @@
 #include "blasius_test_nocore.h"
 #include "cxx/gap_unserved_decode.hpp"
 #include "dispatch_table.hpp"
+#include "test_helpers.hpp"
 
 #if defined(__unix__) || defined(__APPLE__)
 #include <csignal>
+#include <span>
+#include <stdexcept>
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
@@ -81,8 +83,8 @@ const double kOnes[3] = {1.0, 1.0, 1.0};
 class StderrCapture {
   public:
     StderrCapture() : file_(std::tmpfile()), saved_(dup(2)) {
+        if (file_ == nullptr) { throw std::runtime_error("no temporary file to capture stderr in"); }
         std::fflush(stderr);
-        // NOLINTNEXTLINE(clang-analyzer-core.NonNullParamChecker): tmpfile fails only with no usable temporary directory
         dup2(fileno(file_), 2);
     }
     ~StderrCapture() {
@@ -97,14 +99,13 @@ class StderrCapture {
     std::string text() {
         std::fflush(stderr);
         std::string out;
-        std::rewind(file_); // NOLINT(bugprone-unsafe-functions): rewind also clears the EOF and error indicators
-        char buf[512];
-        // NOLINTNEXTLINE(clang-analyzer-unix.Stream,clang-analyzer-unix.Errno): rewind above resets the position and indicators; a short read ends the loop
-        while (auto n = std::fread(buf, 1, sizeof buf, file_)) {
-            out.append(buf, n);
+        // pread leaves the offset, which fd 2 shares, at the end.
+        std::array<char, 512> buf{};
+        for (;;) {
+            const auto n = pread(fileno(file_), buf.data(), buf.size(), static_cast<off_t>(out.size()));
+            if (n <= 0) { return out; }
+            out.append(buf.data(), static_cast<std::size_t>(n));
         }
-        std::fseek(file_, 0, SEEK_END);
-        return out;
     }
 
   private:
@@ -271,7 +272,7 @@ TEST_CASE("Gap fallback never crosses width", "[gap][width]") {
     REQUIRE(lp != nullptr);
     REQUIRE(ilp != nullptr);
     REQUIRE(lp != ilp);
-    REQUIRE(table.routeOf("cblas_drotmg", ILP64)->provider == GAP_BASELINE_LIB);
+    REQUIRE(blasius::test::required(table.routeOf("cblas_drotmg", ILP64)).provider == GAP_BASELINE_LIB);
 }
 
 TEST_CASE("Named lookup serves a Gap from the Baseline provider without publishing", "[gap][lookup]") {
@@ -352,8 +353,8 @@ void requireUnservedCalls() {
         // wrapper's error branch, which keeps the width's own integer type.
         REQUIRE(blasius_lapack_info_classify(info) == BLASIUS_LAPACK_INFO_KIND_UNSERVED);
         requireWrapperDecodesUnserved(info);
-        // NOLINTNEXTLINE(bugprone-suspicious-memory-comparison): both objects are memset whole, padding included, so every byte compared is a known pattern
-        REQUIRE(std::memcmp(&args, &before, sizeof args) == 0);
+        // Both were set whole, padding included.
+        REQUIRE(std::ranges::equal(std::as_bytes(std::span(&args, 1)), std::as_bytes(std::span(&before, 1))));
     }
 }
 
@@ -388,7 +389,7 @@ TEST_CASE("An Unserved LAPACKE call returns the reserved info and touches no arg
     const auto looked = table.lookup("LAPACKE_dgesvxx", LP64);
     REQUIRE(looked.status == Status::Unserved);
     REQUIRE_FALSE(looked.found());
-    REQUIRE(table.routeOf("LAPACKE_dgesvxx", LP64)->route == Route::Unserved);
+    REQUIRE(blasius::test::required(table.routeOf("LAPACKE_dgesvxx", LP64)).route == Route::Unserved);
     table.reset();
 }
 
@@ -464,7 +465,7 @@ TEST_CASE("Coverage report lists exactly the Gaps and where they go", "[gap][cov
         const auto report = table.coverage(Surface::Cblas, LP64);
         REQUIRE_FALSE(report.active);
         REQUIRE(report.gaps.empty());
-        REQUIRE(table.routeOf("cblas_ddot", LP64)->route == Route::Unserved);
+        REQUIRE(blasius::test::required(table.routeOf("cblas_ddot", LP64)).route == Route::Unserved);
     }
 
     REQUIRE(table.swap(activeFx()).has_value());
@@ -516,13 +517,13 @@ TEST_CASE("Coverage report lists exactly the Gaps and where they go", "[gap][cov
     for (const auto& g : cblas.gaps) {
         const auto route = table.routeOf(g.routine, LP64);
         REQUIRE(route.has_value());
-        REQUIRE(route->route == g.route);
-        REQUIRE(route->provider == g.provider);
+        REQUIRE(blasius::test::required(route).route == g.route);
+        REQUIRE(blasius::test::required(route).provider == g.provider);
     }
-    REQUIRE(table.routeOf("cblas_ddot", LP64)->route == Route::Native);
-    REQUIRE(table.routeOf("cblas_ddot", LP64)->provider == GAP_ACTIVE_LIB);
-    REQUIRE(table.routeOf("LAPACKE_dgesv", LP64)->route == Route::GapBaseline);
-    REQUIRE(table.routeOf("cblas_dnrm2", LP64)->route == Route::Unserved);
+    REQUIRE(blasius::test::required(table.routeOf("cblas_ddot", LP64)).route == Route::Native);
+    REQUIRE(blasius::test::required(table.routeOf("cblas_ddot", LP64)).provider == GAP_ACTIVE_LIB);
+    REQUIRE(blasius::test::required(table.routeOf("LAPACKE_dgesv", LP64)).route == Route::GapBaseline);
+    REQUIRE(blasius::test::required(table.routeOf("cblas_dnrm2", LP64)).route == Route::Unserved);
     REQUIRE_FALSE(table.routeOf("not_a_routine", LP64).has_value());
 
     // The report opens the baseline (it has to look in it), and only that.
@@ -555,15 +556,15 @@ TEST_CASE("on_missing=abort keeps resolve() from falling back", "[gap][on_missin
 
 TEST_CASE("on_missing=abort makes an unusable named provider a hard failure", "[gap][on_missing]") {
     DispatchTable table;
-    setenv("BLASIUS_BLAS_LIB", kNoSuchLibrary, 1);
-    setenv("BLASIUS_INDEX_WIDTH", "lp64", 1);
+    blasius::test::setEnv("BLASIUS_BLAS_LIB", kNoSuchLibrary);
+    blasius::test::setEnv("BLASIUS_INDEX_WIDTH", "lp64");
 
     table.setOnMissing(OnMissing::Abort);
     REQUIRE(toStatus(table.loadDefaultProvider(LP64)) == Status::NoProvider);
     REQUIRE_FALSE(table.hasProvider(LP64)); // no silent fall back to a candidate
 
-    unsetenv("BLASIUS_BLAS_LIB");
-    unsetenv("BLASIUS_INDEX_WIDTH");
+    blasius::test::unsetEnv("BLASIUS_BLAS_LIB");
+    blasius::test::unsetEnv("BLASIUS_INDEX_WIDTH");
 }
 
 #if defined(__unix__) || defined(__APPLE__)
@@ -668,5 +669,3 @@ TEST_CASE("A Gap with no Baseline provider to open aborts", "[gap][death]") {
     REQUIRE(result.output.find(GAP_ACTIVE_LIB) != std::string::npos);
 }
 #endif
-// NOLINTEND(concurrency-mt-unsafe)
-// NOLINTEND(bugprone-unchecked-optional-access)

@@ -25,7 +25,6 @@ struct PendingAttribution {
     std::string file;
 };
 
-// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): per-thread state by design
 thread_local PendingAttribution t_pending;
 
 } // namespace

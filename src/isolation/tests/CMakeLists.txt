@@ -48,7 +48,8 @@ set_target_properties(blasius_fake_bystander_elsewhere PROPERTIES
 add_executable(blasius_isolation_tests test_elf_rebind.cpp prototype_oracle.c)
 target_include_directories(blasius_isolation_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # The prototype header is test-only reference code; keep its warnings quiet.
-set_source_files_properties(prototype_oracle.c PROPERTIES COMPILE_OPTIONS "-w")
+set_source_files_properties(prototype_oracle.c PROPERTIES COMPILE_OPTIONS "-w"
+                            COMPILE_DEFINITIONS _GNU_SOURCE) # dlinfo, dl_iterate_phdr
 target_link_libraries(blasius_isolation_tests PRIVATE
     blasius_isolation Catch2::Catch2WithMain ${CMAKE_DL_LIBS})
 target_compile_definitions(blasius_isolation_tests PRIVATE

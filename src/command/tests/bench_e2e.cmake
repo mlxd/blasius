@@ -6,7 +6,7 @@
 #   -DWORK=<scratch dir> -DMODE=<smoke|rank|threads|write>
 #   -DLIBDIR=<directory of libblasius> (write: the default target it must not touch)
 #
-# The fakes (bench_fake_provider.c) are copied into a fake filesystem under
+# The fakes (bench_fake_provider.cpp) are copied into a fake filesystem under
 # each word's file name: $MKLROOT/lib/libmkl_rt.so.3, $AOCL_ROOT/lib_LP64/
 # libflame.so and libopenblas.so.0 on LD_LIBRARY_PATH. Every run clears the
 # BLASIUS_* and thread variables it inherits, so the outcome doesn't depend on

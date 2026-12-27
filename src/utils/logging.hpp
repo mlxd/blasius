@@ -49,14 +49,9 @@
 
 #include "blasius/blasius_config.h"
 #include "compiler.hpp"
+#include "secure_env.hpp"
 
 namespace blasius {
-
-namespace config {
-// resolver.hpp: the one environment reader of the library.
-// NOLINTNEXTLINE(readability-redundant-declaration): declared here too so logging need not include the resolver
-[[nodiscard]] const char* secure_env(const char* name) noexcept;
-} // namespace config
 
 /**
  * @brief How much the logger lets through; each level includes those before it.
@@ -262,6 +257,21 @@ inline SinkState& sinkState() {
 BLASIUS_NO_SANITIZE_FUNCTION inline void callSink(blasius_log_fn fn, void* user, const blasius_log_record* rec) { fn(user, rec); }
 
 /**
+ * @brief Hand one record to a sink, or print it when there is none.
+ * @return False when the sink threw, which it must not: the record is then lost.
+ */
+inline bool handOver(blasius_log_fn fn, void* user, const blasius_log_record& rec) noexcept {
+    try {
+        if (fn != nullptr) {
+            callSink(fn, user, &rec);
+        } else {
+            printToStderr(rec);
+        }
+        return true;
+    } catch (...) { return false; }
+}
+
+/**
  * @brief Send one record to the effective sink now.
  *
  * No BLASius lock may be held.
@@ -280,14 +290,7 @@ inline void deliver(const blasius_log_record& rec) {
         if (s.calls != nullptr) { s.calls->prev = &call; }
         s.calls = &call;
     }
-    try {
-        if (call.fn != nullptr) {
-            callSink(call.fn, call.user, &rec);
-        } else {
-            printToStderr(rec);
-        }
-    } catch (...) { // NOLINT(bugprone-empty-catch): a sink must not throw; if it does, the record is dropped
-    }
+    (void)handOver(call.fn, call.user, rec);
     const std::scoped_lock lk(s.mu);
     if (call.prev != nullptr) {
         call.prev->next = call.next;
@@ -409,8 +412,7 @@ inline void flushLogsBeforeAbort() noexcept {
             detail::printToStderr(r.view());
         }
         d.pending.clear();
-    } catch (...) { // NOLINT(bugprone-empty-catch): flushing deferred records must not throw; what is left is dropped
-    }
+    } catch (...) { (void)std::fputs("blasius: some log records could not be written before the abort\n", stderr); }
 }
 
 /**

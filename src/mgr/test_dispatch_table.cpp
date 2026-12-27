@@ -5,7 +5,6 @@
  *        Default search, environment names, Swap and introspection, through
  *        private tables and through the exported stubs.
  */
-// NOLINTBEGIN(concurrency-mt-unsafe): the test sets and reads the process environment on the Catch2 thread, before the code under test reads it
 // The tests spell their 64-bit indices `long long`.
 #define BLASIUS_INT64 long long
 #include <array>
@@ -14,6 +13,7 @@
 
 #include "blasius/blasius.h"
 #include "dispatch_table.hpp"
+#include "test_helpers.hpp"
 #include "test_presets.hpp"
 
 using namespace blasius;
@@ -114,9 +114,9 @@ TEST_CASE("Default search only settles for a provider that responds", "[dispatch
     // the search at the fixture under a prefix it does not use: dlopen succeeds
     // and every symbol lookup then fails. Accepting it would occupy the slot and
     // turn the first dispatched call into an abort, with no fallback.
-    setenv("BLASIUS_BLAS_LIB", TEST_PROVIDER_LIB, 1);
-    setenv("BLASIUS_BLAS_PREFIX", "no_such_prefix_", 1);
-    setenv("BLASIUS_INDEX_WIDTH", "lp64", 1);
+    blasius::test::setEnv("BLASIUS_BLAS_LIB", TEST_PROVIDER_LIB);
+    blasius::test::setEnv("BLASIUS_BLAS_PREFIX", "no_such_prefix_");
+    blasius::test::setEnv("BLASIUS_INDEX_WIDTH", "lp64");
 
     DispatchTable table;
     const auto status = toStatus(table.loadDefaultProvider(cfg::IndexWidth::LP64));
@@ -130,22 +130,22 @@ TEST_CASE("Default search only settles for a provider that responds", "[dispatch
     }
 
     // Positive control: with the prefix the fixture does use, it is accepted.
-    setenv("BLASIUS_BLAS_PREFIX", "scipy_", 1);
+    blasius::test::setEnv("BLASIUS_BLAS_PREFIX", "scipy_");
     DispatchTable good;
     REQUIRE(good.loadDefaultProvider(cfg::IndexWidth::LP64).has_value());
     REQUIRE(good.lookup("cblas_ddot", cfg::IndexWidth::LP64).fn != nullptr);
 
-    unsetenv("BLASIUS_BLAS_LIB");
-    unsetenv("BLASIUS_BLAS_PREFIX");
-    unsetenv("BLASIUS_INDEX_WIDTH");
+    blasius::test::unsetEnv("BLASIUS_BLAS_LIB");
+    blasius::test::unsetEnv("BLASIUS_BLAS_PREFIX");
+    blasius::test::unsetEnv("BLASIUS_INDEX_WIDTH");
 }
 
 TEST_CASE("Old env names configure the first stub call end to end", "[dispatch_table][hybrid][aliases]") {
     // Configure the global instance via the environment, as a consumer would.
-    setenv("BLASIUS_BLAS_LIB", TEST_PROVIDER_LIB, 1);
-    setenv("BLASIUS_BLAS_PREFIX", "scipy_", 1);
-    setenv("BLASIUS_BLAS_SUFFIX", "", 1);
-    setenv("BLASIUS_INDEX_WIDTH", "lp64", 1);
+    blasius::test::setEnv("BLASIUS_BLAS_LIB", TEST_PROVIDER_LIB);
+    blasius::test::setEnv("BLASIUS_BLAS_PREFIX", "scipy_");
+    blasius::test::setEnv("BLASIUS_BLAS_SUFFIX", "");
+    blasius::test::setEnv("BLASIUS_INDEX_WIDTH", "lp64");
 
     DispatchTable::instance().reset();
     // The deprecated names reach the resolver as aliases of BLASIUS_DENSE_PROVIDER
@@ -156,11 +156,10 @@ TEST_CASE("Old env names configure the first stub call end to end", "[dispatch_t
     const std::array<double, 3> y{4.0, 5.0, 6.0};
     REQUIRE(cblas_ddot(3, x.data(), 1, y.data(), 1) == 32.0);
 
-    unsetenv("BLASIUS_BLAS_LIB");
-    unsetenv("BLASIUS_BLAS_PREFIX");
-    unsetenv("BLASIUS_BLAS_SUFFIX");
-    unsetenv("BLASIUS_INDEX_WIDTH");
+    blasius::test::unsetEnv("BLASIUS_BLAS_LIB");
+    blasius::test::unsetEnv("BLASIUS_BLAS_PREFIX");
+    blasius::test::unsetEnv("BLASIUS_BLAS_SUFFIX");
+    blasius::test::unsetEnv("BLASIUS_INDEX_WIDTH");
     DispatchTable::instance().reset();
 }
 #endif
-// NOLINTEND(concurrency-mt-unsafe)

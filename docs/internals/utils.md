@@ -9,6 +9,18 @@ internals use (`blasius::expected` from the public `blasius_expected.hpp`).
 :project: blasius-internals
 ```
 
+## `src/utils/secure_env.hpp`
+
+```{doxygenfile} secure_env.hpp
+:project: blasius-internals
+```
+
+## `src/utils/process_env.hpp`
+
+```{doxygenfile} process_env.hpp
+:project: blasius-internals
+```
+
 ## `src/utils/errors.hpp`
 
 ```{doxygenfile} errors.hpp

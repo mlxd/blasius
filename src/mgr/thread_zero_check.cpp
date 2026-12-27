@@ -14,9 +14,9 @@
  *
  * Usage: blasius_thread_zero_check c_api|toml|env|siblings
  */
-#include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <iostream>
 #include <set>
 #include <string>
 #include <utility>
@@ -29,7 +29,6 @@
 #include <sched.h>
 #endif
 
-// NOLINTBEGIN(cppcoreguidelines-pro-type-vararg): a command-line check whose report is printf-formatted
 namespace {
 
 constexpr int kSkip = 77;
@@ -76,7 +75,7 @@ int physicalCoresInMask() {
 /** @brief Whether `get` reports `expected`, with a line saying what was seen. */
 int expect(int expected, const char* what) {
     const int got = blasius_get_num_threads();
-    std::printf("%s: get=%d expected=%d\n", what, got, expected);
+    std::cout << what << ": get=" << got << " expected=" << expected << '\n';
     return got == expected && got >= 1 ? 0 : 1;
 }
 
@@ -93,7 +92,7 @@ int main(int argc, char** argv) {
         char sep = 0;
         int b = -1;
         if (!(in >> a >> sep >> b) || (sep != ',' && sep != '-')) {
-            std::puts("cpu 0 has no SMT sibling here: skipped");
+            std::cout << "cpu 0 has no SMT sibling here: skipped\n";
             return kSkip;
         }
         cpu_set_t mask;
@@ -107,7 +106,7 @@ int main(int argc, char** argv) {
 #endif
     const int cores = physicalCoresInMask();
     if (cores < 1) {
-        std::puts("no CPU topology: skipped");
+        std::cout << "no CPU topology: skipped\n";
         return kSkip;
     }
     if (c == "c_api") {
@@ -122,4 +121,3 @@ int main(int argc, char** argv) {
     if (c == "env") { return expect(cores, "env"); } // BLASIUS_THREADS=0, from the test's environment
     return 2;
 }
-// NOLINTEND(cppcoreguidelines-pro-type-vararg)

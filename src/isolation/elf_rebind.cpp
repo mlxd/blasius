@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
@@ -23,6 +24,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "secure_env.hpp"
 
 #ifndef _WIN32
 #include <dlfcn.h>
@@ -110,7 +113,7 @@ using Half = ElfW(Half);
  */
 template <typename T>
 T* at(Addr a) noexcept {
-    return reinterpret_cast<T*>(a); // NOLINT(performance-no-int-to-ptr): ELF structures hold addresses as integers
+    return std::bit_cast<T*>(a);
 }
 
 /**
@@ -1078,8 +1081,7 @@ std::vector<LlvmRuntimeObject> mapped_llvm_runtimes() noexcept {
         };
         dl_iterate_phdr(scan_runtime, &scan);
         if (!scan.failed) { return std::move(scan.found); }
-    } catch (const std::bad_alloc&) { // NOLINT(bugprone-empty-catch): an allocation failure reads as "none found"
-    }
+    } catch (const std::bad_alloc&) { return {}; } // reads as "none found"
     return {};
 }
 
@@ -1089,8 +1091,7 @@ namespace {
 std::string registration_record() {
     const std::string key = "__KMP_REGISTERED_LIB_" + std::to_string(getpid()) + "_" + std::to_string(getuid());
     // The runtime's own registration record, not configuration.
-    // NOLINTNEXTLINE(concurrency-mt-unsafe): a read-only lookup; the runtime writes the record through setenv itself
-    if (const char* env = std::getenv(key.c_str()); env != nullptr && *env != 0) { return env; } // BLASIUS_ALLOW_GETENV: not configuration
+    if (const char* env = config::secure_env(key.c_str()); env != nullptr && *env != 0) { return env; }
     std::ifstream shm("/dev/shm/" + key);
     std::string record;
     if (shm && std::getline(shm, record, '\0')) { return record; }
@@ -1149,14 +1150,13 @@ std::optional<LlvmRuntimeObject> runtime_of_record([[maybe_unused]] const std::s
         const unsigned long long address = std::strtoull(record.c_str(), &end, 16);
         if (end == record.c_str() || address == 0) { return std::nullopt; }
         Dl_info info{};
-        // NOLINTNEXTLINE(performance-no-int-to-ptr): the runtime's record is text; the address in it is the only form it is given in
-        const auto* where = reinterpret_cast<const void*>(static_cast<std::uintptr_t>(address));
+        // The record is text: the address in it is the only form it is given in.
+        const auto* where = std::bit_cast<const void*>(static_cast<std::uintptr_t>(address));
         if (dladdr(where, &info) == 0) { return std::nullopt; }
         for (const auto& runtime : among) {
             if (runtime.base == info.dli_fbase) { return runtime; }
         }
-    } catch (const std::bad_alloc&) { // NOLINT(bugprone-empty-catch): an allocation failure reads as "no record"
-    }
+    } catch (const std::bad_alloc&) { return std::nullopt; } // reads as "no record"
 #endif
     return std::nullopt;
 }

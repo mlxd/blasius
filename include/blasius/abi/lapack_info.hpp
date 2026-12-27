@@ -50,16 +50,13 @@
 #ifndef BLASIUS_ABI_LAPACK_INFO_HPP
 #define BLASIUS_ABI_LAPACK_INFO_HPP
 
-// NOLINTBEGIN(performance-enum-size): a C API enum is int-sized, as its C enum is
-
 #include <cstdint>
 
 #include "../blasius_export.h"
 #include "status.hpp"
 
-// NOLINTNEXTLINE(modernize-concat-nested-namespaces): C++11, the floor for C++ readers of the C headers
-namespace blasius {
-namespace abi {
+namespace blasius::abi {
+extern "C" {
 /**
  * @brief The top of the reserved band: BLASius owns the 64K `info` values
  *        below it. `BASE` itself is not a code.
@@ -74,8 +71,8 @@ enum class lapack_info : int {
     /** The routine is Unserved: no provider ran it, and no argument was read or written. */
     unserved = lapack_info_base - 1,
 };
-} // namespace abi
-} // namespace blasius
+} // extern "C"
+} // namespace blasius::abi
 
 /**
  * @brief Whether `info` lies in the band BLASius reserves.
@@ -97,9 +94,8 @@ extern "C" BLASIUS_API int blasius_lapack_info_is_blasius(std::int64_t info);
  */
 extern "C" BLASIUS_API ::blasius::abi::status blasius_lapack_info_status(std::int64_t info);
 
-// NOLINTNEXTLINE(modernize-concat-nested-namespaces): C++11, the floor for C++ readers of the C headers
-namespace blasius {
-namespace abi {
+namespace blasius::abi {
+extern "C" {
 /**
  * @brief What a LAPACKE `info` means, as blasius_lapack_info_classify() sorts it.
  *
@@ -128,8 +124,8 @@ enum class lapack_info_kind : int {
     /** A value in the BLASius band that this version does not assign (a later minor's code). */
     unknown_blasius = 5,
 };
-} // namespace abi
-} // namespace blasius
+} // extern "C"
+} // namespace blasius::abi
 
 /**
  * @brief Sort a LAPACKE `info` into a ::blasius_lapack_info_kind.
@@ -143,7 +139,5 @@ enum class lapack_info_kind : int {
  * @return The kind; always one of the ::blasius_lapack_info_kind members.
  */
 extern "C" BLASIUS_API ::blasius::abi::lapack_info_kind blasius_lapack_info_classify(std::int64_t info);
-
-// NOLINTEND(performance-enum-size)
 
 #endif /* BLASIUS_ABI_LAPACK_INFO_HPP */

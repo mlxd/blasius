@@ -442,10 +442,10 @@ void encode_string(std::string& out, sv s) {
             case '\f': out += "\\f"; break;
             default:
                 if (c < 0x20 || c == 0x7f) {
-                    char buf[8];
-                    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): a fixed-width escape into a stack buffer
-                    std::snprintf(buf, sizeof buf, "\\u%04X", static_cast<unsigned>(c));
-                    out += buf;
+                    constexpr sv kHex = "0123456789ABCDEF";
+                    out += "\\u00";
+                    out += kHex[c >> 4U];
+                    out += kHex[c & 0xFU];
                 } else {
                     out += ch;
                 }

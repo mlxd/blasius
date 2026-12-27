@@ -140,6 +140,7 @@ constexpr ::blasius::abi::c_enumerator<blasius_sparse_op> BLASIUS_SPARSE_NO_TRAN
 constexpr ::blasius::abi::c_enumerator<blasius_sparse_op> BLASIUS_SPARSE_TRANS(blasius_sparse_op::trans);
 constexpr ::blasius::abi::c_enumerator<blasius_sparse_op> BLASIUS_SPARSE_CONJ_TRANS(blasius_sparse_op::conj_trans);
 using blasius_sparse_layout = ::blasius::abi::sparse_layout;
+constexpr ::blasius::abi::c_enumerator<blasius_sparse_layout> BLASIUS_SPARSE_LAYOUT_UNSET(blasius_sparse_layout::layout_unset);
 constexpr ::blasius::abi::c_enumerator<blasius_sparse_layout> BLASIUS_SPARSE_ROW_MAJOR(blasius_sparse_layout::row_major);
 constexpr ::blasius::abi::c_enumerator<blasius_sparse_layout> BLASIUS_SPARSE_COL_MAJOR(blasius_sparse_layout::col_major);
 using blasius_sparse_format = ::blasius::abi::sparse_format;
@@ -148,6 +149,7 @@ constexpr ::blasius::abi::c_enumerator<blasius_sparse_format> BLASIUS_SPARSE_FOR
 constexpr ::blasius::abi::c_enumerator<blasius_sparse_format> BLASIUS_SPARSE_FORMAT_COO(blasius_sparse_format::coo);
 constexpr ::blasius::abi::c_enumerator<blasius_sparse_format> BLASIUS_SPARSE_FORMAT_BSR(blasius_sparse_format::bsr);
 using blasius_sparse_dtype = ::blasius::abi::sparse_dtype;
+constexpr ::blasius::abi::c_enumerator<blasius_sparse_dtype> BLASIUS_SPARSE_DTYPE_UNSET(blasius_sparse_dtype::unset);
 constexpr ::blasius::abi::c_enumerator<blasius_sparse_dtype> BLASIUS_SPARSE_DTYPE_S(blasius_sparse_dtype::s);
 constexpr ::blasius::abi::c_enumerator<blasius_sparse_dtype> BLASIUS_SPARSE_DTYPE_D(blasius_sparse_dtype::d);
 constexpr ::blasius::abi::c_enumerator<blasius_sparse_dtype> BLASIUS_SPARSE_DTYPE_C(blasius_sparse_dtype::c);
@@ -165,6 +167,7 @@ using blasius_sparse_diag = ::blasius::abi::sparse_diag;
 constexpr ::blasius::abi::c_enumerator<blasius_sparse_diag> BLASIUS_SPARSE_DIAG_NON_UNIT(blasius_sparse_diag::non_unit);
 constexpr ::blasius::abi::c_enumerator<blasius_sparse_diag> BLASIUS_SPARSE_DIAG_UNIT(blasius_sparse_diag::unit);
 using blasius_sparse_task = ::blasius::abi::sparse_task;
+constexpr ::blasius::abi::c_enumerator<blasius_sparse_task> BLASIUS_SPARSE_TASK_UNSET(blasius_sparse_task::unset);
 constexpr ::blasius::abi::c_enumerator<blasius_sparse_task> BLASIUS_SPARSE_TASK_SPMV(blasius_sparse_task::spmv);
 constexpr ::blasius::abi::c_enumerator<blasius_sparse_task> BLASIUS_SPARSE_TASK_SPMM(blasius_sparse_task::spmm);
 constexpr ::blasius::abi::c_enumerator<blasius_sparse_task> BLASIUS_SPARSE_TASK_TRSV(blasius_sparse_task::trsv);
@@ -207,8 +210,9 @@ typedef enum blasius_sparse_op {
 
 /** @brief How a dense matrix argument is stored; the values are CBLAS's and LAPACKE's. */
 typedef enum blasius_sparse_layout {
-    BLASIUS_SPARSE_ROW_MAJOR = 101, /**< Rows are contiguous; the leading dimension is at least the number of columns. */
-    BLASIUS_SPARSE_COL_MAJOR = 102, /**< Columns are contiguous; the leading dimension is at least the number of rows. */
+    BLASIUS_SPARSE_LAYOUT_UNSET = 0, /**< Not stated; refused where a layout is required. */
+    BLASIUS_SPARSE_ROW_MAJOR = 101,  /**< Rows are contiguous; the leading dimension is at least the number of columns. */
+    BLASIUS_SPARSE_COL_MAJOR = 102,  /**< Columns are contiguous; the leading dimension is at least the number of rows. */
 } blasius_sparse_layout;
 
 /** @brief How the arrays of a ::blasius_sparse_desc describe the matrix. */
@@ -220,12 +224,13 @@ typedef enum blasius_sparse_format {
         3, /**< Compressed rows of dense blocks: `offsets` counts blocks by block row, `indices` holds each one's block column. */
 } blasius_sparse_format;
 
-/** @brief A matrix's datatype, by its BLAS letter. 0 is no member, so a datatype left out is refused. */
+/** @brief A matrix's datatype, by its BLAS letter. */
 typedef enum blasius_sparse_dtype {
-    BLASIUS_SPARSE_DTYPE_S = 1, /**< Single precision. */
-    BLASIUS_SPARSE_DTYPE_D = 2, /**< Double precision. */
-    BLASIUS_SPARSE_DTYPE_C = 3, /**< Single-precision complex. */
-    BLASIUS_SPARSE_DTYPE_Z = 4, /**< Double-precision complex. */
+    BLASIUS_SPARSE_DTYPE_UNSET = 0, /**< Not stated; refused, since a matrix has no default datatype. */
+    BLASIUS_SPARSE_DTYPE_S = 1,     /**< Single precision. */
+    BLASIUS_SPARSE_DTYPE_D = 2,     /**< Double precision. */
+    BLASIUS_SPARSE_DTYPE_C = 3,     /**< Single-precision complex. */
+    BLASIUS_SPARSE_DTYPE_Z = 4,     /**< Double-precision complex. */
 } blasius_sparse_dtype;
 
 /** @brief What the stored entries stand for. */
@@ -249,12 +254,13 @@ typedef enum blasius_sparse_diag {
     BLASIUS_SPARSE_DIAG_UNIT = 1,     /**< The diagonal is all ones and is not read. */
 } blasius_sparse_diag;
 
-/** @brief The operation a ::blasius_sparse_hint is about. 0 is no member, so a task left out is refused. */
+/** @brief The operation a ::blasius_sparse_hint is about. */
 typedef enum blasius_sparse_task {
-    BLASIUS_SPARSE_TASK_SPMV = 1, /**< Sparse matrix times vector. */
-    BLASIUS_SPARSE_TASK_SPMM = 2, /**< Sparse matrix times dense matrix. */
-    BLASIUS_SPARSE_TASK_TRSV = 3, /**< Triangular solve with one right-hand side. */
-    BLASIUS_SPARSE_TASK_TRSM = 4, /**< Triangular solve with a dense matrix of right-hand sides. */
+    BLASIUS_SPARSE_TASK_UNSET = 0, /**< Not stated; refused, since a hint has no default operation. */
+    BLASIUS_SPARSE_TASK_SPMV = 1,  /**< Sparse matrix times vector. */
+    BLASIUS_SPARSE_TASK_SPMM = 2,  /**< Sparse matrix times dense matrix. */
+    BLASIUS_SPARSE_TASK_TRSV = 3,  /**< Triangular solve with one right-hand side. */
+    BLASIUS_SPARSE_TASK_TRSM = 4,  /**< Triangular solve with a dense matrix of right-hand sides. */
 } blasius_sparse_task;
 
 /**

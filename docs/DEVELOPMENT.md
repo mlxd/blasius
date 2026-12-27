@@ -174,9 +174,8 @@ A build with `-DBLASIUS_REGENERATE=ON` adds two for the provider presets, `prese
 - `concurrency-mt-unsafe`. BLASius reads configuration only through
   `config::secure_env`, which is `secure_getenv` on Linux; the process
   environment is not written by BLASius once the resolver has read it, so the
-  read is safe. The few deliberate exceptions (the instance marker in
-  `instance_guard.cpp`, tests that set the environment before the library
-  reads it) carry a `NOLINT` with that reason.
+  read is safe. Writing it (the instance marker of `instance_guard.cpp`, and the tests)
+  goes through `src/utils/process_env.hpp`.
 - `cppcoreguidelines-avoid-goto`, `-pro-type-member-init`, `-pro-type-vararg`,
   `-slicing` and `-special-member-functions`.
 - `llvm-namespace-comment` and `misc-use-internal-linkage`.
@@ -191,15 +190,18 @@ clang-tidy 23 defaults: a higher cognitive-complexity threshold,
 `readability-trailing-comma` leaving single-line lists alone (23.1.4's fix
 deletes the comma after an empty `T{}` argument).
 
-A deliberate exception names its check and gives the reason on the same line:
+**Follow the check.** When clang-tidy reports something, change the code: another type, a
+helper, another shape. A `NOLINT` is for the rare case where doing as it says would be
+worse than the finding, such as a libc function with no other form. It names its check and gives the
+reason on the same line:
 `// NOLINT(<check>): <reason>` or `// NOLINTNEXTLINE(<check>): <reason>`
 (`/* ... */` in C headers). Never a bare `NOLINT`, and never a
 `NOLINTBEGIN`/`NOLINTEND` block without a reason; `lint.clang-tidy` checks
 this. `.clang-format` lists `NOLINT` in `CommentPragmas`, so a long reason is
 never reflowed onto a second line; when the code before it wraps, move it to a
 `NOLINTNEXTLINE` above the statement. The public C headers
-(`include/blasius/*.h`) stay C99, so C++-only fixes there (`using` for
-`typedef`, `()` for `(void)`) are exceptions of this kind.
+(`include/blasius/*.h`) stay C99, so a C++-only fix there (`using` for
+`typedef`, `()` for `(void)`) goes under `#ifdef __cplusplus`.
 
 ### Formatting
 
@@ -288,8 +290,9 @@ generated references:
   private and file-local symbols included, one page per component with a short
   overview. Doxygen reads them with `docs/Doxyfile-internals` (Breathe project
   `blasius-internals`). Generated tables, tests and `ext/` are left out. A new
-  source file goes in a `doxygenfile` section on its component's page. Two files
-  that Breathe can't read are linked there instead: `dropin.c` and `pin_library.cpp`.
+  source file goes in a `doxygenfile` section on its component's page. Files
+  that Breathe can't read are linked there instead: `dropin.c`, `pin_library.cpp` and
+  the assembler sources (`.S`).
 - **Python API** (`docs/api/python.md`): `sphinx-autoapi` over
   `python/blasius/`. It parses the package statically, reading the compiled
   extension `blasius._blasius` from its committed typing stub
@@ -510,7 +513,7 @@ CBLAS/LAPACKE tables stay hand-written or keep their own generators.
 
 To change the C API:
 
-1. Edit the C++ in `include/blasius/abi/<x>.hpp` (namespace `blasius::abi`, C++11): an
+1. Edit the C++ in `include/blasius/abi/<x>.hpp` (namespace `blasius::abi`): an
    `enum class … : int`, a struct, an alias, a `constexpr int`, or an `extern "C"` function.
    Its `/** … */` or `/**< … */` doc comment is copied into the C header, so write it there.
    Ordinary `/* … */` comments are not copied. A new `abi/<x>.hpp` also goes in

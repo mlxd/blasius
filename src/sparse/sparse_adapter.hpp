@@ -63,6 +63,7 @@ decltype(auto) withValueType(Dtype dtype, F&& f) {
         case Dtype::s: return std::forward<F>(f)(std::type_identity<float>{});
         case Dtype::c: return std::forward<F>(f)(std::type_identity<std::complex<float>>{});
         case Dtype::z: return std::forward<F>(f)(std::type_identity<std::complex<double>>{});
+        case Dtype::unset: // no matrix has it: creation refuses it
         case Dtype::d: break;
     }
     return std::forward<F>(f)(std::type_identity<double>{});

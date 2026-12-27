@@ -23,7 +23,6 @@
  * through the exported C ABI use the process-wide table, so ctest runs
  * every case in its own process.
  */
-// NOLINTBEGIN(concurrency-mt-unsafe): the test sets and reads the process environment on the Catch2 thread, before the code under test reads it
 #include <catch2/catch_test_macros.hpp>
 #include <csignal>
 #include <cstdio>
@@ -47,6 +46,7 @@
 #include "dispatch_table.hpp"
 #include "logging.hpp"
 #include "registry.hpp"
+#include "test_helpers.hpp"
 
 using namespace blasius;
 namespace cfg = blasius::config;
@@ -117,8 +117,7 @@ std::unique_ptr<DispatchTable> tableWith(const std::map<std::string, std::string
     return table;
 }
 
-// NOLINTNEXTLINE(modernize-use-string-view): callers build std::strings from it
-std::string providerKey(cfg::IndexWidth w) { return w == ILP64 ? "BLASIUS_DENSE_ILP64_PROVIDER" : "BLASIUS_DENSE_LP64_PROVIDER"; }
+std::string providerKey(cfg::IndexWidth w) { return std::string{"BLASIUS_DENSE_"} + (w == ILP64 ? "ILP64" : "LP64") + "_PROVIDER"; }
 
 /** @brief Captures what BLASius logs (std::cerr) for one scope. */
 class LogCapture {
@@ -257,8 +256,8 @@ TEST_CASE("Under on_missing=abort an unavailable word aborts the first call", "[
     for (const auto& word : kWords) {
         INFO(word);
         const auto result = runAborting([&] {
-            ::setenv("BLASIUS_DENSE_LP64_PROVIDER", word.c_str(), 1);
-            ::setenv("BLASIUS_ON_MISSING", "abort", 1);
+            blasius::test::setEnv("BLASIUS_DENSE_LP64_PROVIDER", word);
+            blasius::test::setEnv("BLASIUS_ON_MISSING", "abort");
             providers::DiscoveryContext ctx;
             ctx.root = root;
             ctx.loader = false;
@@ -342,14 +341,14 @@ TEST_CASE("The vendor variables come through the table's environment reader", "[
     setLogLevel(LogLevel::Error);
     const auto root = freshRoot("reader");
     plantFixture(root, "mklroot/lib/libmkl_rt.so.3");
-    ::setenv("MKLROOT", (root / "mklroot").c_str(), 1);
+    blasius::test::setEnv("MKLROOT", (root / "mklroot"));
     auto table = tableWith(
         {
             {"BLASIUS_DENSE_LP64_PROVIDER", "mkl"},
     },
         root);
     REQUIRE(table->loadDefaultProvider(LP64).has_value());
-    ::unsetenv("MKLROOT");
+    blasius::test::unsetEnv("MKLROOT");
     CHECK(isBaselineName(table->slotInfo(LP64).provider_name, LP64));
 }
 
@@ -358,7 +357,7 @@ TEST_CASE("The vendor variables come through the table's environment reader", "[
 namespace {
 
 bool expectedProvider(const char* word) {
-    const char* e = std::getenv("BLASIUS_EXPECT_PROVIDER");
+    const char* e = blasius::test::secure_env("BLASIUS_EXPECT_PROVIDER");
     return e != nullptr && std::string{e} == word;
 }
 
@@ -375,7 +374,7 @@ std::string slotPath(blasius_slot slot) {
 
 #ifndef __APPLE__ // oneMKL is supported on Linux only
 TEST_CASE("Opt-in: mkl is found through MKLROOT (the PyPI mkl wheel)", "[one_word][real][mkl]") {
-    const char* over = std::getenv("BLASIUS_TEST_MKLROOT");
+    const char* over = blasius::test::secure_env("BLASIUS_TEST_MKLROOT");
     const fs::path mklroot = over != nullptr && *over != '\0' ? over : BLASIUS_TEST_MKLROOT;
     bool present = false;
     std::error_code ec;
@@ -386,9 +385,9 @@ TEST_CASE("Opt-in: mkl is found through MKLROOT (the PyPI mkl wheel)", "[one_wor
         if (expectedProvider("mkl")) { FAIL("BLASIUS_EXPECT_PROVIDER=mkl but no libmkl_rt.so* in " << (mklroot / "lib")); }
         SKIP("no libmkl_rt.so* in " << (mklroot / "lib") << "; set BLASIUS_TEST_MKLROOT to run");
     }
-    ::setenv("MKLROOT", mklroot.c_str(), 1);
-    ::setenv("BLASIUS_DENSE_ALL_PROVIDER", "mkl", 1);
-    ::setenv("BLASIUS_LOG", "info", 1);
+    blasius::test::setEnv("MKLROOT", mklroot);
+    blasius::test::setEnv("BLASIUS_DENSE_ALL_PROVIDER", "mkl");
+    blasius::test::setEnv("BLASIUS_LOG", "info");
 
     blasius_slot_status st[4];
     size_t n = 0;
@@ -426,8 +425,8 @@ TEST_CASE("Opt-in: openblas is found in the Homebrew keg", "[one_word][real][ope
         if (expectedProvider("openblas")) { FAIL("BLASIUS_EXPECT_PROVIDER=openblas but Homebrew has no openblas keg"); }
         SKIP("Homebrew has no openblas keg");
     }
-    ::setenv("BLASIUS_DENSE_LP64_PROVIDER", "openblas", 1);
-    ::setenv("BLASIUS_LOG", "info", 1);
+    blasius::test::setEnv("BLASIUS_DENSE_LP64_PROVIDER", "openblas");
+    blasius::test::setEnv("BLASIUS_LOG", "info");
     blasius_slot_status st[2];
     size_t n = 0;
     std::string log;
@@ -471,8 +470,8 @@ TEST_CASE("Opt-in: openblas is found by loader name", "[one_word][real][openblas
         }
         SKIP("no libopenblas.so.0 in the system library directories");
     }
-    ::setenv("BLASIUS_DENSE_LP64_PROVIDER", "openblas", 1);
-    ::setenv("BLASIUS_LOG", "info", 1);
+    blasius::test::setEnv("BLASIUS_DENSE_LP64_PROVIDER", "openblas");
+    blasius::test::setEnv("BLASIUS_LOG", "info");
     blasius_slot_status st[2];
     size_t n = 0;
     std::string log;
@@ -499,4 +498,3 @@ TEST_CASE("Opt-in: openblas is found by loader name", "[one_word][real][openblas
     CHECK(reinterpret_cast<Ddot32>(fn)(3, kX, 1, kY, 1) == 32.0);
 }
 #endif
-// NOLINTEND(concurrency-mt-unsafe)

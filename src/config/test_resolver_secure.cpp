@@ -9,7 +9,6 @@
  * secure_getenv: there the resolver asks issetugid() before getenv(), so this
  * executable defines both of those.
  */
-// NOLINTBEGIN(concurrency-mt-unsafe): the test sets and reads the process environment on the Catch2 thread, before the code under test reads it
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib>
 #include <cstring>
@@ -20,6 +19,7 @@
 #include <string>
 
 #include "resolver.hpp"
+#include "test_helpers.hpp"
 
 namespace {
 std::mutex g_mu;
@@ -52,7 +52,8 @@ extern "C" char* secure_getenv(const char* name) noexcept {
         names().insert(name);
         if (g_secure && std::strncmp(name, "BLASIUS_", 8) == 0) { return nullptr; }
     }
-    return std::getenv(name);
+    static auto* const real = reinterpret_cast<char* (*)(const char*)>(dlsym(RTLD_NEXT, "secure_getenv"));
+    return real(name);
 }
 #endif
 
@@ -61,11 +62,11 @@ using namespace blasius::config;
 namespace {
 struct env_set {
     explicit env_set(const std::string& cfg) {
-        ::setenv("BLASIUS_CONFIG", cfg.c_str(), 1);
-        ::setenv("BLASIUS_THREADS", "7", 1);
-        ::setenv("BLASIUS_DENSE_LP64_PROVIDER", "mkl", 1);
-        ::setenv("BLASIUS_BLAS_LIB", "/p/libold.so", 1);
-        ::setenv("BLASIUS_INDEX_WIDTH", "ilp64", 1);
+        blasius::test::setEnv("BLASIUS_CONFIG", cfg);
+        blasius::test::setEnv("BLASIUS_THREADS", "7");
+        blasius::test::setEnv("BLASIUS_DENSE_LP64_PROVIDER", "mkl");
+        blasius::test::setEnv("BLASIUS_BLAS_LIB", "/p/libold.so");
+        blasius::test::setEnv("BLASIUS_INDEX_WIDTH", "ilp64");
     }
     env_set(const env_set&) = delete;
     env_set& operator=(const env_set&) = delete;
@@ -74,7 +75,7 @@ struct env_set {
     ~env_set() {
         for (const char* n :
              {"BLASIUS_CONFIG", "BLASIUS_THREADS", "BLASIUS_DENSE_LP64_PROVIDER", "BLASIUS_BLAS_LIB", "BLASIUS_INDEX_WIDTH"}) {
-            ::unsetenv(n);
+            blasius::test::unsetEnv(n);
         }
     }
 };
@@ -135,4 +136,3 @@ TEST_CASE("the default reader uses secure_getenv for every BLASIUS_* name", "[re
         g_secure = false;
     }
 }
-// NOLINTEND(concurrency-mt-unsafe)

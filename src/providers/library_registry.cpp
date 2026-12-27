@@ -53,7 +53,7 @@ class LibraryRegistry {
 
         LibraryRef lib{new SharedLibrary(path)};
         if (lib->loader_.loadLibrary(path.c_str()) == nullptr) {
-            if (error != nullptr) { *error = lib->loader_.lastError(); }
+            if (error != nullptr) { *error = detail::dl::error_text(); }
             return nullptr;
         }
         g_opened.fetch_add(1, std::memory_order_relaxed);

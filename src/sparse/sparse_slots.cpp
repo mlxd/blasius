@@ -246,7 +246,6 @@ void SparseSlots::applyNumThreads(int count) {
     }
 }
 
-// NOLINTNEXTLINE(readability-convert-member-functions-to-static): runs under the SparseSlots lock, as its name says
 void SparseSlots::publishLocked(Slot& s, const ProviderEntry& entry) {
     // The requested count reaches the incoming provider as it does a dense one.
     if (const auto count = DispatchTable::instance().requestedThreads()) { entry.adapter->setNumThreads(*count); }
@@ -355,8 +354,7 @@ expected<const ProviderEntry*, Status> SparseSlots::resolveChoiceLocked(config::
         return prepared->entry;
     }
     // A library without a word: the first registered Adapter that responds to it.
-    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): has_identity() and no name, so path or lib is set
-    const std::string lib = st.path ? *st.path : *st.lib;
+    const std::string lib = st.path ? *st.path : st.lib.value_or(std::string{}); // has_identity() and no name: one of them is stated
     std::vector<std::string> names;
     {
         std::scoped_lock lk(factories_mtx_);
@@ -384,8 +382,7 @@ expected<void, Status> SparseSlots::swapToLocked(config::IndexWidth width, const
     }
     if (!st.has_identity()) { return unexpected{Status::InvalidConfig}; }
     if (st.name) { return swapLocked(width, *st.name, {}, who); }
-    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): has_identity() and no name, so path or lib is set
-    const std::string lib = st.path ? *st.path : *st.lib;
+    const std::string lib = st.path ? *st.path : st.lib.value_or(std::string{}); // has_identity() and no name: one of them is stated
     std::vector<std::string> names;
     {
         std::scoped_lock lk(factories_mtx_);

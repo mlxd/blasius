@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -119,10 +120,7 @@ Object fromLinkMap(const link_map* lm) {
     const char* strtab = nullptr;
     std::optional<ElfW(Addr)> soname;
     for (const ElfW(Dyn)* e = dyn; e != nullptr && e->d_tag != DT_NULL; ++e) {
-        if (e->d_tag == DT_STRTAB) {
-            // NOLINTNEXTLINE(performance-no-int-to-ptr): the dynamic section holds addresses as integers
-            strtab = reinterpret_cast<const char*>(ptr(e->d_un.d_ptr));
-        }
+        if (e->d_tag == DT_STRTAB) { strtab = std::bit_cast<const char*>(ptr(e->d_un.d_ptr)); }
         if (e->d_tag == DT_SONAME) { soname = e->d_un.d_val; }
     }
     if (strtab != nullptr && soname) { addName(o, strtab + *soname); }

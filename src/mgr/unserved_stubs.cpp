@@ -43,7 +43,13 @@ void* erase(Fn* fn) {
     return reinterpret_cast<void*>(fn);
 }
 
-// The generated switch: unservedStubFor<Int>(routine).
+/** @brief One row of the generated table. */
+struct UnservedStub {
+    DenseRoutine routine;
+    void* stub;
+};
+
+// The generated table and its lookup: unservedStubFor<Int>(routine).
 #include "generated/unserved_stubs.inc"
 
 /** @brief The type of the I-th argument ahead of INFO: an address, as every FORTRAN 77 argument is. */

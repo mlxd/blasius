@@ -6,18 +6,18 @@
  *
  * Every definition reports tag 2.
  */
-// NOLINTBEGIN(misc-use-internal-linkage): a fixture shared library: these functions are its exported ABI
 
-int fake_kernel(void) { return 2; }
-int fake_core_kernel(void) { return 2; }
-int fake_weak_fn(void) { return 2; }
-int fake_ifunc(void) { return 2; }
-int fake_lazy_kernel(void) { return 2; }
-int fake_hidden(void) { return 2; }
+extern int fake_kernel(void) { return 2; }
+extern int fake_core_kernel(void) { return 2; }
+extern int fake_weak_fn(void) { return 2; }
+extern int fake_ifunc(void) { return 2; }
+extern int fake_lazy_kernel(void) { return 2; }
+extern int fake_hidden(void) { return 2; }
 
+extern int fake_data;
 int fake_data = 2;
+extern int fake_weak_data;
 int fake_weak_data = 2;
 
 __thread int fake_tls = 2;
-int* fake_intruder_tls_address(void) { return &fake_tls; }
-// NOLINTEND(misc-use-internal-linkage)
+extern int* fake_intruder_tls_address(void) { return &fake_tls; }
