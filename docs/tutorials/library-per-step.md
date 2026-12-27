@@ -71,7 +71,7 @@ Look at the first three columns, and it seems like a sure thing. OpenBLAS is ahe
 and oneMKL is well ahead on the QR and the SVD. But then we put the best of both together, and the `swapped` run
 took 1.45 times as long as oneMKL by itself.
 
-It's not the change of library that costs so much. It's the threads. Each library has its own, and when
+It's not the change of library that costs so much, but the threads. Each library has its own, and when
 they've finished a call they don't go to sleep right away, because the next call might be along any moment. So
 when that next call goes to the other library, both sets of threads want the same cores.
 
