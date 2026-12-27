@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Which routines of the Fortran table a provider has, and what a call to one it lacks does."""
+"""Which routines of the Fortran table a provider has, what a call to one it lacks does, and the
+routines that not every provider has with the same arguments."""
 
+import json
 import re
 import signal
 import subprocess
@@ -48,6 +50,30 @@ text = ctypes.create_string_buffer(1)
 lib[f"blasius_chla_transtype{tail}"](text, ctypes.c_size_t(1), ctypes.byref(integer(112)))
 print(text.raw.decode())
 """
+# The first panel of an Aasen factorisation of a fixed 6 by 6 matrix, as ?SYTRF_AA and ?HETRF_AA start
+# it. The last argument says what follows the ten arguments of LAPACK 3.12.1. Prints the pivots of
+# the panel, the factors and INFO, which was 12345. oneMKL leaves numbers of its own behind the pivots.
+PANEL = """
+import ctypes, json, random, sys
+library, symbol, routine, integer, *extra = sys.argv[1:]
+integer = getattr(ctypes, integer)
+real, parts = ctypes.c_float if routine[0] in "sc" else ctypes.c_double, 2 if routine[0] in "cz" else 1
+n, random = 6, random.Random(1)
+a = (real * (n * n * parts))()
+for row in range(n):
+    for column in range(row + 1):
+        for part in range(parts):
+            value = random.uniform(-1, 1) + (4 if row == column else 0)
+            a[(column * n + row) * parts + part] = 0 if part and row == column and "he" in routine else value
+h, work, pivots, info = (real * len(a))(), (real * len(a))(), (integer * n)(), integer(12345)
+h[:n * parts] = a[:n * parts]
+number = lambda value: ctypes.byref(integer(value))
+more = {"length": ctypes.c_size_t(1), "info": ctypes.byref(info)}
+f = ctypes.CDLL(library)[symbol]
+f.restype = None
+f(b"L", number(1), number(n), number(3), a, number(n), pivots, h, number(n), work, *(more[e] for e in extra))
+print(json.dumps([list(pivots)[1:4], list(a), info.value]))
+"""
 
 
 @pytest.fixture(scope="module")
@@ -81,6 +107,35 @@ def test_complex_and_character_results(o):
     p = links.run([sys.executable, "-I", "-B", "-c", RESULTS, o["blasius"], "_64_" if wide else "_",
                    "c_int64" if wide else "c_int32"], env={**links.ENV, **links.choice(o)})
     assert p.stdout.split("\n")[:3] == ["0.440000 0.080000", "0.440000 0.080000", "T"], p.stdout + p.stderr
+
+
+@pytest.mark.parametrize("routine", ["slasyf_aa", "dlasyf_aa", "clasyf_aa", "zlasyf_aa", "clahef_aa", "zlahef_aa"])
+def test_the_panels_of_aasens_method(o, routine):
+    """oneMKL has an INFO at the end of these, as LAPACK 3.7.0 had. Its 64-bit interface leaves it
+    alone, and its 32-bit one writes to it, wherever that is. A program calls them as LAPACK 3.12.1 has
+    them, and gets what a call in the provider's own form gives."""
+    wide = o["width"] == "ilp64"
+    env = {**links.ENV, **links.choice(o)}
+
+    def call(library, symbol, *extra) -> tuple[list, list, int]:
+        p = links.run([sys.executable, "-I", "-B", "-c", PANEL, library, symbol, routine, "c_int64" if wide else "c_int32", *extra],
+                      env=env)
+        return json.loads(p.stdout)
+
+    own = {"baseline": f"blasius_{o['width']}_{routine}_", "mkl": f"{routine}_64_" if wide else f"{routine}_"}.get(
+        o["provider"], f"{routine}_")
+    if o["provider"] == "accelerate":
+        own = links.accelerate_name(o, routine)
+    has_info = o["provider"] == "mkl"
+    pivots, factors, info = call(o["provider_lib"], own, *(["info", "length"] if has_info else ["length"]))
+    assert info == (0 if has_info and not wide else 12345), "the provider's form of the routine is not the expected one"
+    assert max(pivots) > 2, "no rows were exchanged"
+
+    entry = f"blasius_{routine}_64_" if wide else f"blasius_{routine}_"
+    # As Fortran calls it, as most C callers do, and in oneMKL's form, whose INFO keeps its value.
+    for extra in (["length"], [], ["info", "length"]):
+        got = call(o["blasius"], entry, *extra)
+        assert got == [pivots, pytest.approx(factors, rel=1e-4, abs=1e-5), 12345], extra
 
 
 def test_a_routine_neither_provider_has_aborts_with_its_name(o, missing):

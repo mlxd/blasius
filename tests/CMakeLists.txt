@@ -26,8 +26,8 @@ if(UNIX AND NOT APPLE)
     # Provider load pipeline fixtures (prime, rebind, init, refusals).
     add_subdirectory(isolation)
 
-    # Static link: registration objects and blasius_register_provider (ADR 0003).
-    if(BLASIUS_SHARED)
+    # Static link: registration objects and blasius_register_provider (ADR 0003), on a platform that has them.
+    if(BLASIUS_SHARED AND TARGET BLASius::static_openblas_lp64)
         add_subdirectory(static_reg)
     endif()
 
@@ -451,6 +451,10 @@ endif()
 # tools/gen_fortran_names.py: the Fortran name table it reads out of Reference-LAPACK.
 if(BLASIUS_FORTRAN_ADAPTERS)
     blasius_add_pytest(gen_fortran_names ${PROJECT_SOURCE_DIR}/tools/ci/test_gen_fortran_names.py
+                       --ref-lapack ${blasius_ref_lapack_SOURCE_DIR})
+    # tools/gen_fortran_signatures.py: the entry points' signatures, and the record they are made
+    # from against Reference-LAPACK.
+    blasius_add_pytest(gen_fortran_signatures ${PROJECT_SOURCE_DIR}/tools/ci/test_gen_fortran_signatures.py
                        --ref-lapack ${blasius_ref_lapack_SOURCE_DIR})
     # tools/gen_fortran_modules.py: the Fortran modules and the argument types it reads.
     blasius_add_pytest(gen_fortran_modules ${PROJECT_SOURCE_DIR}/tools/ci/test_gen_fortran_modules.py

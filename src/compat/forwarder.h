@@ -1,27 +1,34 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /**
  * @file forwarder.h
- * @brief One forwarder: a standard CBLAS/LAPACKE name that tail-calls libblasius's prefixed stub.
+ * @brief One forwarder: a standard CBLAS, LAPACKE or Fortran name that tail-calls libblasius's
+ *        prefixed stub.
  *
- * The compat archives (one member per routine, hidden weak) and the override
- * library (one shared object, default-visibility weak) are built from this
- * header and the same .inc tables the stubs come from, so a name can never
- * forward to a stub that does not exist.
+ * The compat and Fortran-name archives (one member per routine, hidden weak),
+ * the override library (one shared object, default-visibility weak) and the
+ * drop-in libraries (dropin_names.c) are built from this header and the same
+ * .inc tables the stubs come from, so a name can never forward to a stub that
+ * does not exist.
  *
  * A member or the override source defines BLASIUS_FWD_SET, includes
  * forwarder_set.h (which may be included again for another set), then expands
- * a table entry with BL_FN (see member.h and override.c):
+ * a table entry with BL_FN or BL_FORTRAN_FN (see member.h and override.c):
  *
  *   BLASIUS_FWD_SET_LP64    cblas_dgemm     -> blasius_cblas_dgemm      (32-bit integers)
+ *                           dgemm_          -> blasius_dgemm_
  *   BLASIUS_FWD_SET_ILP64   cblas_dgemm     -> blasius_cblas_dgemm_64   (64-bit integers)
+ *                           dgemm_          -> blasius_dgemm_64_
  *   BLASIUS_FWD_SET_SUFFIX  cblas_dgemm_64  -> blasius_cblas_dgemm_64   (64-bit integers)
+ *                           dgemm_64_       -> blasius_dgemm_64_
  *
  * The three sets are the three kinds of standard name: the unsuffixed names of
  * `compat` (LP64), the unsuffixed names of `compat64` (ILP64, -DMKL_ILP64
- * style) and the `_64` names both ship.
+ * style) and the `_64` names both ship. `fortran` and `fortran64` have the same three.
  *
  * Compiled with optimisation and, where the platform has it, -fno-plt, a
- * forwarder is one indirect jump to the stub: no frame, no second hop.
+ * forwarder is one indirect jump to the stub: no frame, no second hop. A
+ * Fortran one has the stub's own signature, without the hidden CHARACTER
+ * lengths (fortran_stubs.cpp), so it is the same jump.
  */
 #ifndef BLASIUS_FORWARDER_H
 #define BLASIUS_FORWARDER_H
@@ -31,15 +38,13 @@
 #include "blasius/blasius_export.h"
 #include "blasius/blasius_types.h"
 
-/**
- * @name Forwarder sets
- * @brief The three sets a member or the override source selects with BLASIUS_FWD_SET.
- * @{
- */
-#define BLASIUS_FWD_SET_LP64   1 /**< `cblas_dgemm` -> `blasius_cblas_dgemm` */
-#define BLASIUS_FWD_SET_ILP64  2 /**< `cblas_dgemm` -> `blasius_cblas_dgemm_64` */
-#define BLASIUS_FWD_SET_SUFFIX 3 /**< `cblas_dgemm_64` -> `blasius_cblas_dgemm_64` */
-/** @} */
+/** @brief The COMPLEX result of a Fortran function: C's own type, as the stub has it (fortran_complex.c). */
+typedef float _Complex blasius_complex_float_result;
+/** @brief The same for a COMPLEX*16 result. */
+typedef double _Complex blasius_complex_double_result;
+
+/** @brief A row of the Fortran list with a COMPLEX result: BL_FORTRAN_FN with that result type. */
+#define BL_FORTRAN_COMPLEX(ret, name, params, args) BL_FORTRAN_FN(ret##_result, name, params, args)
 
 /**
  * @brief `return` unless the routine returns void, as BLASIUS_FWD_RETURN(ret).

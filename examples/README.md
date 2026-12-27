@@ -192,7 +192,7 @@ library that carries the standard names, and the source asks for them with
 
 - `example_strong_link` links the system BLAS, then `BLASius::compat`, then
   `BLASius::blasius`. The provider is first on the link line, so its `cblas_*`
-  definitions win at zero cost and the compat trampolines are never pulled in
+  definitions win at zero cost and the compat forwarders are never pulled in
   for the names it defines.
 - `example_preload_client` links `BLASius::override`, whose weak forwarders leave
   the reference dynamic. `LD_PRELOAD=<provider>` then answers the call, and

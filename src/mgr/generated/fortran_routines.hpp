@@ -8,8 +8,7 @@
  *
  * Included by routine_index.hpp, which documents the contract; include that.
  * The enumerator's value is the routine's index into a symbol table's
- * Fortran entries, and the number its trampoline passes
- * (generated/fortran_trampolines.inc).
+ * Fortran entries.
  */
 #ifndef BLASIUS_MGR_GENERATED_FORTRAN_ROUTINES_HPP
 #define BLASIUS_MGR_GENERATED_FORTRAN_ROUTINES_HPP

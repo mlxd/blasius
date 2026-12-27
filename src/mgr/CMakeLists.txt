@@ -22,7 +22,7 @@ target_include_directories(blasius_objects PUBLIC
 )
 # The Fortran entry points, where the target has them.
 if(BLASIUS_HAVE_FORTRAN_NAMES)
-    target_sources(blasius_objects PRIVATE fortran_stubs.cpp fortran_trampolines.S)
+    target_sources(blasius_objects PRIVATE fortran_stubs.cpp fortran_complex.c)
 endif()
 # The `preload` provider sources BLASIUS_PRELOAD_SOURCES compiles in reach
 # preload_source.cpp through build_config.hpp (src/config/CMakeLists.txt).
@@ -284,7 +284,7 @@ if(BLASIUS_TESTS)
     # The Fortran entry points over two copies of one fixture provider,
     # `ctest -L fortran_names`. Labelled `swap` too, for the tsan preset subset.
     if(BLASIUS_HAVE_FORTRAN_NAMES)
-        add_executable(blasius_fortran_names_tests test_fortran_names.cpp)
+        add_executable(blasius_fortran_names_tests test_fortran_names.cpp test_fortran_lengths.cpp)
         target_link_libraries(blasius_fortran_names_tests PRIVATE blasius_objects Catch2::Catch2WithMain Threads::Threads)
         target_include_directories(blasius_fortran_names_tests PRIVATE ${PROJECT_SOURCE_DIR}/tests)
         foreach(tag IN ITEMS 1 2)

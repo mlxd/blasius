@@ -12,10 +12,12 @@
  * no provider header.
  *
  * ABI notes:
- * - ::blasius_complex_float and ::blasius_complex_double have the layout and
- *   calling convention of C99 `float _Complex` and `double _Complex` (and of
- *   LAPACKE's `lapack_complex_*`) on the SysV x86-64 and AArch64 ABIs: two
- *   packed floats, or two packed doubles.
+ * - ::blasius_complex_float and ::blasius_complex_double have the layout of C99
+ *   `float _Complex` and `double _Complex` (and of LAPACKE's
+ *   `lapack_complex_*`): two packed floats, or two packed doubles. On the SysV
+ *   x86-64 and AArch64 ABIs they are also passed and returned alike. Other ABIs
+ *   can return a struct differently, 32-bit x86 for one, so the Fortran entry
+ *   points return `float _Complex` and `double _Complex` themselves.
  * - ::blasius_select_fn stands in for every `LAPACK_?_SELECT*` callback type:
  *   all data and function pointers share one register class on the supported
  *   ABIs, so one pointer type passes any of them.
@@ -27,13 +29,13 @@
 
 namespace blasius::abi {
 extern "C" {
-/** @brief A single-precision complex value, ABI-compatible with `float _Complex`. */
+/** @brief A single-precision complex value, laid out as `float _Complex`. */
 struct complex_float {
     float real; /**< The real part. */
     float imag; /**< The imaginary part. */
 };
 
-/** @brief A double-precision complex value, ABI-compatible with `double _Complex`. */
+/** @brief A double-precision complex value, laid out as `double _Complex`. */
 struct complex_double {
     double real; /**< The real part. */
     double imag; /**< The imaginary part. */

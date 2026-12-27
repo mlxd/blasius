@@ -123,7 +123,7 @@ def main() -> int:
     files = set()
     for e in json.loads(db.read_text()):
         p = (Path(e["directory"]) / e["file"]).resolve()
-        if is_local(p) and p.suffix != ".S":  # clang-tidy reads no assembler
+        if is_local(p):
             files.add(str(p))
     files = sorted(files)
     if not files:

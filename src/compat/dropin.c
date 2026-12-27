@@ -14,8 +14,7 @@
  *   libblas64.so.3 and others   dgemm_               -> blasius_dgemm_64_
  *   libblas64_.so.3 and others  dgemm_64_            -> blasius_dgemm_64_
  *
- * An export is one jump in assembler (dropin_names.S), with the caller's arguments and stack in
- * place, so no signature is needed for either kind of name. There is no table here: which provider
+ * An export is a tail call (dropin_names.c), which compiles to one jump. There is no table here: which provider
  * serves a call is libblasius's business alone, and one Swap moves these callers with all others.
  */
 

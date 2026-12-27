@@ -26,7 +26,7 @@ if(UNIX AND NOT APPLE)
 endif()
 
 # 4. Link-time override: a strong cblas_* definition resolved before BLASius's
-#    standard-name trampolines removes BLASius from the call path entirely (no
+#    standard-name forwarders removes BLASius from the call path entirely (no
 #    dlopen, no indirection). The source asks for the standard names
 #    (BLASIUS_COMPAT) and the link line decides who answers them: the provider
 #    must precede BLASius::compat, which then supplies only the names the

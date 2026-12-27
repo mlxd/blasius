@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Generate the Fortran name table and its entry points from Reference-LAPACK.
+"""Generate the Fortran name table and its routine index from Reference-LAPACK.
 
 Reads the routine declarations of the Reference-LAPACK that ext/ref-lapack.pin
 names (ref_lapack.py; read, never compiled) and writes:
@@ -14,10 +14,8 @@ names (ref_lapack.py; read, never compiled) and writes:
                         routine's index into a provider's symbol table, its
                         result, which argument INFO is, and the provider name
                         tried first (PREFER).
-  src/mgr/generated/fortran_trampolines.inc
-                        one assembly row per routine for fortran_trampolines.S,
-                        less the COMPLEX functions, which fortran_stubs.cpp
-                        writes in C++.
+
+The arguments are gen_fortran_signatures.py's, whose list is too large to commit.
 
 A routine is the one declaration of the file named after it: `SUBROUTINE`, or a
 typed `FUNCTION`, whose result is on the statement (fixed form) or declared in
@@ -49,7 +47,6 @@ import ref_lapack  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 TABLE = Path("include/blasius/fortran_functions.inc")
 ROUTINES = Path("src/mgr/generated/fortran_routines.hpp")
-TRAMPOLINES = Path("src/mgr/generated/fortran_trampolines.inc")
 
 # LAPACK's own directory. SRC/CMakeLists.txt compiles the lists ?XLASRC only with XBLAS.
 LAPACK_SRC = Path("SRC")
@@ -85,7 +82,7 @@ RESULTS = {
     "CHARACTER*1": "CHARACTER",
 }
 SUBROUTINE = "SUBROUTINE"
-# Results that come back differently per Fortran return convention: written in C++, no trampoline.
+# Results that come back differently per Fortran return convention: fortran_complex.c writes these out.
 # A REAL one does too, under f2c only, and is a Gap there. A CHARACTER one never does: every
 # convention passes the address and the length of the result ahead of the arguments.
 TYPED = ("COMPLEX", "DOUBLE_COMPLEX")
@@ -242,8 +239,7 @@ def routines_hpp(sets, version: str) -> str:
                  ["The Fortran routine index: one enumerator and one row per Fortran entry point."],
                  ["Included by routine_index.hpp, which documents the contract; include that.",
                   "The enumerator's value is the routine's index into a symbol table's",
-                  "Fortran entries, and the number its trampoline passes",
-                  "(generated/fortran_trampolines.inc)."], version)
+                  "Fortran entries."], version)
     out += f"#ifndef {guard}\n#define {guard}\n\n"
     out += "#include <array>\n#include <cstddef>\n#include <cstdint>\n#include <string_view>\n\n"
     out += "namespace blasius::detail {\n\n"
@@ -271,26 +267,11 @@ def routines_hpp(sets, version: str) -> str:
     return out
 
 
-def trampolines_inc(sets, version: str) -> str:
-    rows = [r for _label, rs in sets for r in rs]
-    typed = [r.name for r in rows if r.result in TYPED]
-    out = header(SPDX_CXX, TRAMPOLINES.name,
-                 ["One trampoline row per Fortran entry point: its name and FortranRoutine index."],
-                 ["Included by fortran_trampolines.S after the assembler macro",
-                  "blasius_fortran_entry, which emits both widths of a row. Left out, because",
-                  "a COMPLEX result depends on the provider's Fortran return convention and",
-                  "fortran_stubs.cpp writes them in C++:",
-                  *(f"  {n}" for n in typed)], version)
-    out += "".join(f"    blasius_fortran_entry {r.name}, {i}\n" for i, r in enumerate(rows) if r.result not in TYPED)
-    return out
-
-
 def generate(ref: Path, out: Path) -> str:
-    """Write the three files under `out`; returns a one-line summary."""
+    """Write the two files under `out`; returns a one-line summary."""
     sets = read_sets(ref)
     version = ref_lapack.read_pin()["version"].removeprefix("v")
-    for path, text in ((TABLE, table_inc(sets, version)), (ROUTINES, routines_hpp(sets, version)),
-                       (TRAMPOLINES, trampolines_inc(sets, version))):
+    for path, text in ((TABLE, table_inc(sets, version)), (ROUTINES, routines_hpp(sets, version))):
         (out / path).parent.mkdir(parents=True, exist_ok=True)
         (out / path).write_text(text)
     return ", ".join(f"{len(rows)} {label}" for label, rows in sets) + " Fortran routines"

@@ -32,11 +32,11 @@ import ref_lapack  # noqa: E402
 # Generators whose output is committed: small, or made with a tool a build can't ask for. The rest
 # run in every configure (tools/generate_sources.py; tools/ci/test_generate_sources.py checks them).
 GENERATORS = {
-    # The Fortran name table and its trampolines, from netlib's BLAS and LAPACK: committed so that a
-    # build without the Adapters needs no Reference-LAPACK.
+    # The Fortran name table and its routine index, from netlib's BLAS and LAPACK: the names are part
+    # of the interface, so a change of one shows in a review, and a build without the Adapters has no
+    # Reference-LAPACK.
     "tools/gen_fortran_names.py": ("include/blasius/fortran_functions.inc",
-                                   "src/mgr/generated/fortran_routines.hpp",
-                                   "src/mgr/generated/fortran_trampolines.inc"),
+                                   "src/mgr/generated/fortran_routines.hpp"),
     # The public C headers, from the C++ declarations in include/blasius/abi/ (venv Python).
     "tools/gen_c_headers.py": tuple(f"include/blasius/blasius_{s}.h" for s in (
         "config", "lapack_info", "provider_spec", "runtime", "sparse", "status", "types", "width")),
