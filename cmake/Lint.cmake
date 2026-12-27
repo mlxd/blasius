@@ -63,10 +63,10 @@ add_test(NAME lint.format
     COMMAND "${BLASIUS_SYSTEM_PYTHON}" "${PROJECT_SOURCE_DIR}/tools/ci/run_clang_format.py"
             --clang-format "${BLASIUS_CLANG_FORMAT}")
 
-# The Adapters' generators read the Reference-LAPACK that CMake fetched. With
+# The generator of the Fortran names reads the Reference-LAPACK that CMake fetched. With
 # BLASIUS_FORTRAN_ADAPTERS=OFF it fetched none, and tools/ref_lapack.py finds one.
 set(_lint_ref_lapack "")
-if(BLASIUS_FORTRAN_ADAPTERS)
+if(blasius_ref_lapack_SOURCE_DIR)
     set(_lint_ref_lapack --ref-lapack "${blasius_ref_lapack_SOURCE_DIR}")
 endif()
 add_test(NAME lint.codegen
@@ -90,6 +90,10 @@ add_test(NAME lint.private-refs-matcher
     COMMAND "${BLASIUS_VENV}/bin/python" ${BLASIUS_PYTEST_ARGS}
             "${PROJECT_SOURCE_DIR}/tools/ci/test_check_private_refs.py")
 
+# Hard gate: no assembler source, no inline instruction (ADR 0020).
+add_test(NAME lint.no-assembly
+    COMMAND "${BLASIUS_VENV}/bin/python" ${BLASIUS_PYTEST_ARGS} "${PROJECT_SOURCE_DIR}/tools/ci/test_no_assembly.py")
+
 set_tests_properties(lint.clang-tidy lint.clang-tidy-runner lint.clang-tidy-config lint.format lint.codegen lint.codegen-untouched lint.reuse
-                     lint.private-refs lint.private-refs-matcher
+                     lint.private-refs lint.private-refs-matcher lint.no-assembly
                      PROPERTIES LABELS lint)

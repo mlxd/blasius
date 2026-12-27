@@ -19,6 +19,7 @@ def pytest_addoption(parser):
     group.addoption("--baseline-lib", default="", help="the Shipped baseline of that width, for what accelerate lacks")
     group.addoption("--blasius", type=Path, help="libblasius.so")
     group.addoption("--fortran-names", type=Path, help="libblasius_fortran.a, or libblasius_fortran64.a for ilp64")
+    group.addoption("--signatures", type=Path, help="the build's generated/fortran_signatures.inc, for the direct link on macOS")
     group.addoption("--dropin", type=Path, help="link with the drop-in libraries of this directory (libblas.so.3), not --fortran-names")
     group.addoption("--work", type=Path, help="scratch directory, emptied first")
     group.addoption("--programs", type=Path, help="check_lapack_testing.py: the directory of the compiled drivers")

@@ -5,6 +5,9 @@
  *
  * dlsym does not see such a definition, so rebinding must not either: the
  * unversioned reference below stays bound to the intruder.
+ *
+ * The version comes from a `.symver` directive. It is no instruction, so it is the
+ * same on every processor. GCC has an attribute for it, symver, but Clang does not.
  */
 extern __attribute__((visibility("default"), noinline)) int fake_hidden_v1(void) { return 1; }
 // NOLINTNEXTLINE(portability-no-assembler): .symver is how a C source defines a versioned symbol

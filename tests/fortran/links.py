@@ -8,7 +8,7 @@
                     -lblas and never heard of BLASius
   directly          the object and the provider's own library, its undefined names moved to the
                     provider's spelling with objcopy, or on macOS, which has no objcopy, defined as
-                    jumps to it (mach_o_jumps)
+                    C functions that call it (provider_forwarders)
 
 check_blas_testing.py and check_lapack_testing.py require the same output from both. That is the
 criterion, not that every test inside passes: a provider has failures of its own (a sum accumulated
@@ -17,7 +17,6 @@ in another order, say), and they are the same ones in both.
 
 import ctypes
 import os
-import platform
 import re
 import shlex
 import shutil
@@ -31,6 +30,7 @@ SKIP_TAG = "BLASIUS_SKIP"
 DARWIN = sys.platform == "darwin"
 # dlopen takes this path, but no file is there: the library is in dyld's shared cache.
 ACCELERATE = "/System/Library/Frameworks/Accelerate.framework/Accelerate"
+INCLUDE = Path(__file__).resolve().parents[2] / "include"
 # One thread everywhere: the reference programs' numbers depend on the order of a sum.
 ENV = {
     "PATH": os.environ.get("PATH", ""), "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1",
@@ -49,7 +49,7 @@ def run(cmd, **kw) -> subprocess.CompletedProcess:
 def options(request) -> dict:
     """The command line's options, or a skip when the compiler or the provider is not here."""
     keys = ("fc", "cc", "objcopy", "nm", "width", "provider", "provider_lib", "baseline_lib", "blasius", "fortran_names", "work",
-            "emulator", "dropin")
+            "emulator", "dropin", "signatures")
     opts = {k: request.config.getoption("--" + k.replace("_", "-")) for k in keys}
     if opts["fc"] and shutil.which(opts["fc"]) is None:
         pytest.skip(f"{SKIP_TAG}: no {opts['fc']}")
@@ -94,29 +94,50 @@ def accelerate_name(o: dict, routine: str) -> str | None:
     return name if hasattr(ctypes.CDLL(ACCELERATE), name) else None
 
 
-# COMPLEX comes back from Accelerate, and from a C_LAPACK baseline's ?LADIV, through a hidden first
-# argument; a gfortran program wants it in registers.
-HIDDEN_RESULT = """
-struct {kind}_{name} {{ {kind} re, im; }};
-void {name}_provider(struct {kind}_{name}*{more}) __asm__("_{target}");
-struct {kind}_{name} {name}_({parameters}) {{
-    struct {kind}_{name} result;
-    {name}_provider(&result{arguments});
-    return result;
-}}
+# The provider's routine under a name of its own, by an asm label: `$NEWLAPACK` is no part of a C name.
+FORWARDERS = """
+#include <stddef.h>
+#include "blasius/blasius_types.h"
+#define BLASIUS_INT {integer}
+#define TEXT_(x)  #x
+#define TEXT(x)   TEXT_(x)
+#define SYMBOL(x) TEXT(__USER_LABEL_PREFIX__) x
 """
 
 
-def mach_o_jumps(o: dict, called: set[str]) -> tuple[str, list[str]]:
-    """C source that defines the plain names as the provider's routines, and the libraries it needs.
+def forwarder(row: tuple[str, str, str, str, str], target: str, hidden: bool) -> str:
+    """C source that defines one routine, a row of the generated list, as a call to `target`.
+
+    `hidden`: a COMPLEX result comes back from Accelerate, and from a C_LAPACK baseline's ?LADIV,
+    through a hidden first argument. A gfortran program wants it in registers.
+    """
+    kind, result, name, params, args = row
+    if kind == "COMPLEX" and hidden:
+        return (f'void {name}_provider({result}*, {params}) __asm__(SYMBOL("{target}"));\n'
+                f"{result} {name}_({params}) {{ {result} z; {name}_provider(&z, {args}); return z; }}\n")
+    lengths = 0 if kind == "TEXT" else params.count("char*")
+    types = ", ".join([params, *["size_t"] * lengths])
+    values = ", ".join([args, *["1"] * lengths])
+    call = f"{name}_provider({values});"
+    return (f'{result} {name}_provider({types}) __asm__(SYMBOL("{target}"));\n'
+            f"{result} {name}_({params}) {{ {call if result == 'void' else 'return ' + call} }}\n")
+
+
+def signatures(path: Path) -> dict[str, tuple[str, str, str, str, str]]:
+    """The rows of the generated list (tools/gen_fortran_signatures.py), by routine."""
+    rows = re.findall(r"^BL_FORTRAN_(\w+)\((\w+), (\w+), \((.*?)\), \((.*?)\)\)$", path.read_text(), re.M)
+    return {row[2]: row for row in rows}
+
+
+def provider_forwarders(o: dict, called: set[str]) -> tuple[str, list[str]]:
+    """C source that defines the plain names as calls to the provider's routines, and the libraries it needs.
 
     What Accelerate lacks is the Shipped baseline's, as it is through BLASius.
     """
-    jump = {"x86_64": 'jmp *_{target}@GOTPCREL(%rip)',
-            "arm64": 'adrp x16, _{target}@GOTPAGE\\nldr x16, [x16, _{target}@GOTPAGEOFF]\\nbr x16'}[platform.machine()]
     baseline = Path(o["baseline_lib"] or o["provider_lib"]).resolve()
     baseline_names = symbols(o, baseline, "defined")
-    source = ""
+    rows = signatures(o["signatures"])
+    source = FORWARDERS.replace("{integer}", "blasius_int64" if o["width"] == "ilp64" else "blasius_int")
     for name in sorted(called):
         target = accelerate_name(o, name) if o["provider"] == "accelerate" else None
         hidden = target is not None
@@ -124,13 +145,7 @@ def mach_o_jumps(o: dict, called: set[str]) -> tuple[str, list[str]]:
             spellings = [f"blasius_{o['width']}_{n}_" for n in (name.removesuffix("r") if name.endswith("gemmtr") else name, name)]
             target = next(n for n in spellings if n in baseline_names)
             hidden = name.endswith("ladiv")
-        if hidden and re.fullmatch("[cz](dot[cu]|ladiv)", name):
-            count = 2 if name.endswith("ladiv") else 5
-            source += HIDDEN_RESULT.format(
-                kind="float" if name[0] == "c" else "double", name=name, target=target, more=", const void*" * count,
-                parameters=", ".join(f"const void* a{i}" for i in range(count)), arguments="".join(f", a{i}" for i in range(count)))
-        else:
-            source += f'__asm__(".text\\n.globl _{name}_\\n.p2align 4\\n_{name}_:\\n{jump.format(target=target)}");\n'
+        source += forwarder(rows[name], target, hidden)
     links = [str(baseline), f"-Wl,-rpath,{baseline.parent}"]
     return source, [*links, "-Wl,-framework,Accelerate"] if o["provider"] == "accelerate" else links
 
@@ -171,11 +186,11 @@ def link_both(o: dict, obj: Path, name: str) -> tuple[Path, Path, set[str]]:
 
     straight = work / f"{name}.direct"
     if DARWIN:
-        source, link = mach_o_jumps(o, called)
-        jumps = work / f"{name}.jumps.c"
-        jumps.write_text(source)
-        run([o["cc"], "-O1", "-c", jumps, "-o", jumps.with_suffix(".o")])
-        run([o["fc"], obj, jumps.with_suffix(".o"), *link, "-o", straight])
+        source, link = provider_forwarders(o, called)
+        forwarders = work / f"{name}.forwarders.c"
+        forwarders.write_text(source)
+        run([o["cc"], "-O1", f"-I{INCLUDE}", "-c", forwarders, "-o", forwarders.with_suffix(".o")])
+        run([o["fc"], obj, forwarders.with_suffix(".o"), *link, "-o", straight])
         return through, straight, called
 
     prefix, link = direct_link(o)
