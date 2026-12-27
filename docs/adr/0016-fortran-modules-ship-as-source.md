@@ -13,7 +13,7 @@ BLASius ships four Fortran modules as generated source, and a Consumer compiles 
 
 ## Decisions
 
-- **Four modules, by what they need.** `blasius_config` and `blasius` call only C names, so they work wherever `libblasius` does. The width modules need the Fortran names, so they are installed and compiled only where the target has those (Linux and macOS, on x86_64 and aarch64).
+- **Four modules, by what they need.** `blasius_config` and `blasius` call only C names, so they work wherever `libblasius` does. The width modules need the Fortran names, so they are installed and compiled only where the target has those (Linux and macOS).
 - **Generated,** by `tools/gen_fortran_modules.py`: constants and settings from the C headers, which come from the C++ definitions (ADR 0005); the C prototypes from the CBLAS and LAPACKE tables; the argument types of the 2089 Fortran names from Reference-LAPACK's own declarations. A new C function whose shape the generator does not know fails the generation, until it gets a rule or is left out by name.
 - **A default `INTEGER` everywhere in `blasius_config` and `blasius`.** The Consumer's compiler options therefore choose the width: `blasius` calls the 64-bit routines, and so the `dense` ILP64 Slot, when it is compiled with `-fdefault-integer-8`. This is the rule that `BLASius::fortran` and `BLASius::fortran64` follow. A width module states its kinds, whatever the options are.
 - **An optional `stat`, and `error stop` without it.** That is how Fortran's own statements behave. The two statuses that are not failures (ADR 0005) never stop a program. A LAPACK call puts LAPACKE's `info` in `stat`.

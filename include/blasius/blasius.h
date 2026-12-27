@@ -86,7 +86,9 @@
 #endif
 
 /*
- * Asm labels (GCC, Clang) bind a declaration to an arbitrary symbol name.
+ * Asm labels (GCC, Clang) bind a declaration to an arbitrary symbol name. A
+ * label holds no instruction, so it is the same on every processor (ADR 0020
+ * says why no other way to bind a name will do).
  * Compilers without them get object-like macros instead
  * (blasius_name_macros.h). The choice is made here by compiler detection;
  * BLASIUS_FORCE_NAME_MACROS forces the macro path and exists for the header

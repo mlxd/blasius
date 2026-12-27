@@ -4,6 +4,8 @@ status: accepted
 
 # Fortran names are entry points on the dense Surface
 
+_The trampolines are superseded by [ADR 0020](0020-fortran-entry-points-are-typed-functions.md): an entry point is a typed C++ function, on any processor. The rest of this record stands._
+
 `libblasius` exports Fortran-style entry points beside its C names, prefixed and in both widths: `blasius_dgemm_` takes 32-bit integers and `blasius_dgemm_64_` takes 64-bit ones. They are a second way into the dense Surface, not a Surface of their own: same Slots, same Active provider, same Gap rule, so one Swap moves the C and the Fortran callers together. The plain names (`dgemm_`, `dgemm_64_`) come from opt-in static archives.
 
 They cover the BLAS and LAPACK of Reference-LAPACK 3.12.1: 155 BLAS and 1934 LAPACK routines, so 4178 names. This replaces [ADR 0010](0010-v1-exports-no-fortran-style-names.md), which kept the first version C-only.

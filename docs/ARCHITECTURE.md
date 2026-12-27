@@ -117,7 +117,7 @@ a dispatched call reaches its provider. The artifacts behind the reference kinds
 | Artifact | Contents | Reference kind it serves |
 |----------|----------|--------------------------|
 | `libblasius.so` (`BLASius::blasius`) | prefixed names, strong | `prefixed`: the default header |
-| `libblasius_compat.a` (`BLASius::compat`) | hidden weak trampolines, standard name to prefixed stub, one archive member per routine; LP64 names plus `_64` | `compat`: stock-header objects; settled at static link time, so nothing can capture them |
+| `libblasius_compat.a` (`BLASius::compat`) | hidden weak forwarders, standard name to prefixed stub, one archive member per routine; LP64 names plus `_64` | `compat`: stock-header objects; settled at static link time, so nothing can capture them |
 | `libblasius_compat64.a` (`BLASius::compat64`) | the same with unsuffixed names taking 64-bit integers (and the `_64` names) | `compat64`: `-DMKL_ILP64`-style objects; cannot share a link with `compat` or `override` |
 | `libblasius_fortran.a`, `libblasius_fortran64.a` (`BLASius::fortran`, `BLASius::fortran64`) | `compat` and `compat64` for the plain Fortran names, `dgemm_` | the same two, for Fortran objects |
 | `libblasius_override.so` (`BLASius::override`) | shared weak forwarders, `-fno-plt`; LP64 names plus `_64`, no unsuffixed-ILP64 variant | `override`: a preload or an earlier provider wins at zero cost |
@@ -128,11 +128,11 @@ a dispatched call reaches its provider. The artifacts behind the reference kinds
 on the link line), a deliberate Bypass.
 
 All are generated from the same `.inc` tables as the stubs (one tiny source per
-routine for the archives, one translation unit for the shared library; see
+routine for the archives, one translation unit for each shared library; see
 [src/compat/](../src/compat/CMakeLists.txt)), so a standard name cannot forward to a stub
 that does not exist. `override` is versioned in lockstep with `libblasius`
 (`libblasius_override.so.0.N`) and exists only for a shared `libblasius`. On Mach-O the
-`compat` trampolines are private-extern, and `override`'s forwarders are weak unless
+`compat` forwarders are private-extern, and `override`'s forwarders are weak unless
 `src/compat/override.c` is compiled with `BLASIUS_OVERRIDE_MACHO_STRONG`, which has not been
 tested (ADR 0002).
 
@@ -184,7 +184,9 @@ The `_64`-suffixed spellings always take 64-bit integers.
 
 **Asm labels.** The header declares `cblas_dgemm` with
 `__asm__(__USER_LABEL_PREFIX__ "blasius_cblas_dgemm")`, so the compiler emits the prefixed
-symbol (Mach-O's leading underscore comes from `__USER_LABEL_PREFIX__`). On a compiler
+symbol (Mach-O's leading underscore comes from `__USER_LABEL_PREFIX__`). A label names a symbol and
+holds no instruction, so it works on any processor
+([ADR 0020](adr/0020-fortran-entry-points-are-typed-functions.md) has the alternatives). On a compiler
 without asm labels (anything that is neither GCC nor Clang) the header includes
 `blasius_name_macros.h` instead: one object-like
 macro per name, `#define cblas_dgemm blasius_cblas_dgemm`. The choice is made by compiler
@@ -301,7 +303,7 @@ Rewrites applied by the generators:
 | `int` / `lapack_int` / `lapack_logical` (indices, sizes, increments, leading dims) | `BLASIUS_INT` | switched per index-width expansion |
 | `enum CBLAS_*`, `matrix_layout` | `int` | ABI-identical; keeps the tables header-free; **never widens** with index width |
 | `CBLAS_INDEX` (i?amax returns) | `size_t` | matches OpenBLAS/scipy-openblas |
-| `lapack_complex_float/double` (values and pointers) | `blasius_complex_float/double` | POD structs, calling-convention-compatible with C99 `_Complex` on SysV x86-64 / AArch64 (see [blasius_types.h](../include/blasius/blasius_types.h)) |
+| `lapack_complex_float/double` (values and pointers) | `blasius_complex_float/double` | POD structs, laid out as C99 `_Complex`, and passed and returned alike on SysV x86-64 / AArch64 (see [blasius_types.h](../include/blasius/blasius_types.h)) |
 | `LAPACK_?_SELECT*` callbacks | `blasius_select_fn` | pointer register class is what matters at the call boundary |
 | `cblas_xerbla` | _excluded_ | varargs cannot be forwarded through a fixed-signature stub |
 
@@ -370,24 +372,31 @@ every output is deterministic and is what the build has.
 
 ### 4.4 Fortran entry points
 
-A Fortran routine's arguments are never described to BLASius, except for where INFO is.
-[tools/gen_fortran_names.py](../tools/gen_fortran_names.py) reads the routine names, result
-types and the position of INFO out of Reference-LAPACK's `BLAS/SRC`, `SRC` and `INSTALL` and writes three tables:
-`include/blasius/fortran_functions.inc` (the public list), and under `src/mgr/generated/` the
-`FortranRoutine` index and one assembler row per routine.
+Everything about them comes from the declarations in Reference-LAPACK's `BLAS/SRC`, `SRC` and
+`INSTALL`. A build needs none of those sources, because what it takes from them is committed:
 
-[fortran_trampolines.S](../src/mgr/fortran_trampolines.S) turns each row into two entry
-points, `blasius_dgemm_` and `blasius_dgemm_64_`. An entry point loads its number and joins a
-shared tail, which saves the integer argument registers, calls the C++ lookup, restores them and
-jumps to the provider's routine. The lookup is the C stubs' own (§3.5) over a second array of the
-Slot's symbol table, indexed by `FortranRoutine`; a Gap there goes to the Baseline provider's
-Fortran routine. The six functions with a COMPLEX result are C++
-([fortran_stubs.cpp](../src/mgr/fortran_stubs.cpp)): the dot products over the provider's CBLAS,
-`cladiv` and `zladiv` over its `sladiv` and `dladiv` subroutines.
+- [tools/gen_fortran_names.py](../tools/gen_fortran_names.py) takes the routine names, result types and
+  the position of INFO. It writes `include/blasius/fortran_functions.inc` (the public list) and the
+  `FortranRoutine` index in `src/mgr/generated/`.
+- [tools/gen_fortran_signatures.py](../tools/gen_fortran_signatures.py) `--record` takes the arguments, and
+  writes them to `ext/ref-lapack.arguments`, a line per family of routines. In the build it makes
+  `src/mgr/generated/fortran_signatures.inc` from that, one row per routine, and stops when the record
+  and the public list do not hold the same routines and results.
 
-`cmake/BlasiusFortranNames.cmake` decides whether the target has them: ELF or Mach-O on
-x86_64 or aarch64. Both formats share the instructions; the assembler macros that differ are at the
-top of `fortran_trampolines.S`.
+[fortran_stubs.cpp](../src/mgr/fortran_stubs.cpp) turns each row into two functions, `blasius_dgemm_`
+and `blasius_dgemm_64_` ([ADR 0020](adr/0020-fortran-entry-points-are-typed-functions.md)). Their lookup
+is the C stubs' own (§3.5) over a second array of the Slot's symbol table, indexed by
+`FortranRoutine`; a Gap there goes to the Baseline provider's Fortran routine. A row's kind says what
+the call needs besides the arguments:
+
+| Row | Routines | The stub |
+|-----|----------|----------|
+| `BL_FORTRAN_FN` | nearly all | adds a hidden length of 1 for each CHARACTER argument, whether or not the caller passed one |
+| `BL_FORTRAN_TEXT` | six that take text of any length, such as `ilaenv`, and `chla_transtype` | declares the lengths and passes them on; `chla_transtype` has its result's address and length first |
+| `BL_FORTRAN_INFO` | `?lasyf_aa`, `?lahef_aa` | adds an INFO of its own ahead of the length, because oneMKL has one there |
+| `BL_FORTRAN_COMPLEX` | the six with a COMPLEX result | calls another routine: the dot products the provider's CBLAS, `cladiv` and `zladiv` its `sladiv` and `dladiv`. [fortran_complex.c](../src/mgr/fortran_complex.c) defines these in C, whose `_Complex` types are what gfortran and Flang return, and calls a C++ function for each |
+
+They are ordinary C++ and C, so every Linux and macOS target has them (`cmake/BlasiusFortranNames.cmake`).
 
 ### 4.5 Fortran modules
 
@@ -661,6 +670,7 @@ generator expressions, so `add_subdirectory` embedding keeps working.
 |----------|-----------|
 | C interface first | Best cross-platform/language compatibility; avoids Fortran ABI variance |
 | Fortran names are entry points on the dense Surface | One Swap moves C and Fortran callers together (ADR 0014) |
+| Fortran entry points are typed functions made from one generated list, with no assembly | BLASius compiles on any processor (ADR 0020) |
 | The NumPy and SciPy wheels are served by libraries opened in the process, on request | No other route reaches them without editing their files or the environment of every child process (ADR 0017) |
 | Prefixed exports, standard names in separate libraries | Standard names exported by `libblasius` can be captured by a preload or global-scope provider, and capture providers in turn (ADR 0002); the opt-in compat and override libraries keep zero-cost replacement possible |
 | Conventions as preset data | New provider = new preset row, no mangler code change |

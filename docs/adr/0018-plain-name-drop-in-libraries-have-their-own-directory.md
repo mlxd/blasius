@@ -29,4 +29,4 @@ ADR 0017 serves the NumPy and SciPy wheels from inside the process. Programs of 
 - **Stub capture (ADR 0002) is possible in a process with these libraries,** because plain names are in the global scope. BLASius's isolation of providers (ADR 0001) covers it, as it does for `libblasius_override`.
 - **Two families with plain names can't share a process.** The first one loaded serves both widths. Julia is therefore given the `64_` family.
 - **A program's own `XERBLA` isn't called,** as in ADR 0017.
-- **Linux on x86_64 and aarch64 only.** They need the Fortran entry points, and are written for ELF.
+- **Linux only,** on any processor (ADR 0020). There are none for macOS so far.

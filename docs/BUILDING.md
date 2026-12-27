@@ -68,9 +68,10 @@ cmake -B build -DBLASIUS_LAPACK_SRC=lapack.tar.gz -DBLASIUS_OPENBLAS_SRC=openbla
 
 Each option also takes the folder you unpacked the archive into.
 
-- `BLASIUS_LAPACK_SRC` is not needed with `-DBLASIUS_FORTRAN_ADAPTERS=OFF`. That build then has no
-  `blasius_lp64` and `blasius_ilp64` [Fortran modules](API_FORTRAN.md#the-fortran-modules), which are
-  generated from it; give it the archive if you want them.
+- `BLASIUS_LAPACK_SRC` is not needed with `-DBLASIUS_FORTRAN_ADAPTERS=OFF`. That build has every
+  [Fortran name](API_FORTRAN.md), but no `blasius_lp64` and `blasius_ilp64`
+  [Fortran modules](API_FORTRAN.md#the-fortran-modules), which are generated from it; give it the
+  archive if you want them.
 - `BLASIUS_OPENBLAS_SRC` is not needed with `-DBLASIUS_BASELINE_DIR=<folder>` or `-DBLASIUS_BASELINE_LINK=none`.
 
 The options work the same way when BLASius is [built inside your project](CONSUMING.md#build-in-place).

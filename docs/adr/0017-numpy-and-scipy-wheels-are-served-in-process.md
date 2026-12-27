@@ -20,7 +20,7 @@ status: accepted
 - **What is not served can be asked for.** `blasius_scan_bypasses` lists every loaded module whose BLAS or LAPACK calls go to another library, as a Bypass, whether or not it links to BLASius. `blasius.dropin.report()` puts it into words, and the launcher logs it when the program ends. It is a call of its own because `blasius_get_bypasses` answers for the last publish, and a Slot that nothing calls never has one. The status of a Swap doesn't take these modules into account: in a program with two BLAS libraries on purpose every Swap would warn.
 - **The libraries are jumps and hold no state.** Each export goes to the `blasius_` name of the same routine, C or Fortran (ADR 0014), so one Swap moves NumPy, SciPy and every other Consumer. They come from the tables the stubs come from.
 - **The provider is the usual one:** Default search (ADR 0007), so the Shipped baseline unless configured. The OpenBLAS a wheel bundles can be named as a provider like any other library.
-- **They ship in the `blasius` wheel,** beside `libblasius`, about 1.7 MB unpacked, and nowhere else. They exist on Linux, on x86_64 and aarch64: they need the Fortran entry points, and are written for ELF.
+- **They ship in the `blasius` wheel,** beside `libblasius`, about 1.7 MB unpacked, and nowhere else. They exist on Linux only.
 - **They count as BLASius** to the Consumer scan, the `preload` source and the check that refuses a provider which leads back to BLASius.
 - **`libblasius` joins the global scope with them,** because the loader adds a library's dependencies too. Its names all begin with `blasius_`.
 

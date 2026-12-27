@@ -44,6 +44,16 @@ double blasius_ddot_(const int* n, const double* x, const int* incx, const doubl
 
 From Fortran, `bind(C, name="blasius_ddot_")` on an interface does the same.
 
+A Fortran compiler also passes the length of each CHARACTER argument, behind all the others. From C you
+can leave these out: an option such as `TRANS` is one character long, and BLASius tells the provider
+so. Only `xerbla`, `ilaenv`, `ilaenv2stage`, `iparam2stage`, `iparmq` and `lsamen` take longer text and
+need the lengths, each a `size_t`. `chla_transtype` returns a CHARACTER, so it takes the address and the
+length of its result ahead of its argument:
+
+```c
+void blasius_chla_transtype_(char* result, size_t result_len, const int* trans);
+```
+
 What to know:
 
 - **COMPLEX functions** (`cdotc`, `cdotu`, `zdotc`, `zdotu`, `cladiv`, `zladiv`) return their result the way gfortran
@@ -66,6 +76,9 @@ What to know:
   routines but the COMPLEX dot products, and the Baseline provider serves it. For a library loaded by path whose C names
   end in `_64`, say how the Fortran ones end: `/opt/lib/libblas64.so,suffix=_64,fortran_suffix=64_`
   finds `cblas_dgemm_64` and `dgemm_64_`.
+- **The arguments are those of LAPACK 3.12.1,** also where a provider has more. oneMKL's `?lasyf_aa` and
+  `?lahef_aa` have an INFO at the end, which LAPACK dropped after 3.7.0. If you call them through BLASius
+  with that INFO, they work, but your INFO keeps its old value.
 - **`?gemmtr`** is served by the provider's `?gemmt`, the older name of the same routine, when it has one.
 - **`blasius_check_names`, coverage, routes and lookups** cover the C names only.
 
