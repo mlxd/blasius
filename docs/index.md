@@ -13,6 +13,7 @@ BUILDING
 CONSUMING
 CONFIGURATION
 FAILURES
+changelog
 glossary
 ```
 

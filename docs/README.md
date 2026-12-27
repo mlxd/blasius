@@ -13,6 +13,7 @@ as Provider, Slot and Swap, are in the [glossary](../GLOSSARY.md).
 | [CONSUMING.md](CONSUMING.md) | Using BLASius from CMake, meson and pkg-config, and linking the standard names |
 | [CONFIGURATION.md](CONFIGURATION.md) | Choosing a provider: resolution order, environment variables, configuration file, `LD_PRELOAD`, thread control |
 | [FAILURES.md](FAILURES.md) | What happens when a provider or routine is missing, `info` values, known limitations |
+| [CHANGELOG.md](../CHANGELOG.md) | What changed in each version, and what you have to do when you move to it |
 
 ## Look up an interface
 

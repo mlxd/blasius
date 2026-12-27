@@ -46,19 +46,24 @@ Between releases, `main` calls itself the next version with `-dev`: `0.2.0-dev`.
 `libblasius.so.0.2`, so a development build is never loaded in place of a release.
 
 1. Remove the mark, and merge: `python3 tools/set_version.py X.Y.Z`. It writes the version in
-   `CMakeLists.txt`, and in the samples, test projects and pins that repeat it. The test `set_version`
-   fails when one of them disagrees.
-2. Create the release. Its tag is `v` and the version:
+   `CMakeLists.txt`, in the samples, test projects and pins that repeat it, and on top of `CHANGELOG.md`.
+   The test `set_version` fails when one of them disagrees. Read the changelog's section once more here:
+   every pull request [added its entry](DEVELOPMENT.md#changelog), and together they are the text of the release.
+2. Create the release. Its tag is `v` and the version, and its text is that section. The first command prints
+   it, and fails when `CHANGELOG.md` has no section for the version, or an empty one:
 
    ```sh
-   gh release create vX.Y.Z --target main --generate-notes --repo mlxd/blasius
+   python3 tools/ci/check_release.py notes > /tmp/notes.md &&
+       gh release create vX.Y.Z --target main --title "BLASius X.Y.Z" --notes-file /tmp/notes.md --repo mlxd/blasius
    ```
 
 3. Approve the `pypi` environment when the tests and the wheels have passed.
 4. Start the next cycle, and merge: `python3 tools/set_version.py X.Y+1.0-dev`. Use a new minor version
-   when the ABI may change; while the major version is 0, that is the usual step.
+   when the ABI may change; while the major version is 0, that is the usual step. This also starts the new
+   section in `CHANGELOG.md`.
 
-The upload needs all of these: a tag that matches the version and has no `-dev`, every test job, the wheel checks on
+The upload needs all of these: a tag that matches the version and has no `-dev`, a section with
+entries for that version in `CHANGELOG.md`, every test job, the wheel checks on
 each platform, and a folder with exactly the sdist and six wheels (`tools/ci/check_release.py`). If
 one fails, nothing is uploaded. A file on PyPI can't be replaced, so a mistake there takes a new version.
 

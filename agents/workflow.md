@@ -24,6 +24,7 @@ One question at a time. For an effort with many open questions, [wayfinder](http
 - **Stay in scope.** Another fault you find goes into your report, not into the diff.
 - **Edit the source, not the output.** [Generated files](../docs/DEVELOPMENT.md#generated-files) come from `tools/`.
 - **Python tests use pytest.** Each test is registered with CTest.
+- **Write the changelog entry** in the same pull request ([how](../docs/DEVELOPMENT.md#changelog)).
 
 ## 4. Test what you touched
 
