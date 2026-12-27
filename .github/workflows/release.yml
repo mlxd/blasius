@@ -1,18 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# Publishing a GitHub release tests the tagged commit, builds the sdist and the wheels, checks them
-# and uploads them to PyPI. OFF until the repository variable BLASIUS_RELEASE is `on`:
+# Nothing starts this file but a person, by hand. Without a version it is a rehearsal: it tests, builds
+# and checks everything, and publishes nothing. With the version that `main` states, it also uploads to
+# PyPI, after a person has approved the `pypi` environment. The tag and the GitHub release come last, so
+# a run that fails before the upload leaves nothing behind. OFF until the repository variable
+# BLASIUS_RELEASE is `on`:
 #
 #   gh variable set BLASIUS_RELEASE --body on --repo mlxd/blasius
 #
-# docs/RELEASING.md has what PyPI and GitHub need before the first release. A start by hand does
-# everything except the upload.
+# docs/RELEASING.md has the steps, the settings this relies on, and what to do when a run fails.
 name: Release
+run-name: ${{ inputs.version && format('Release {0}', inputs.version) || 'Release rehearsal' }}
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
+    inputs:
+      version:
+        description: The version to publish, such as 0.2.0. Leave it empty for a rehearsal.
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -26,7 +32,7 @@ env:
 
 jobs:
   version:
-    name: The tag names this version
+    name: This version can be released
     if: github.repository == 'mlxd/blasius' && vars.BLASIUS_RELEASE == 'on'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -34,8 +40,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: github.event_name == 'release'
-        run: python3 tools/ci/check_release.py tag "$GITHUB_REF_NAME"
+      # An input reaches a script through `env`, never as text inside it.
+      - if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          python3 tools/ci/check_release.py version "$VERSION"
+          test "$GITHUB_REF" = refs/heads/main || { echo "::error::a release starts on main, not on $GITHUB_REF"; exit 1; }
+          tag=$(git ls-remote --tags origin "refs/tags/v$VERSION")
+          test -z "$tag" || { echo "::error::the tag v$VERSION exists"; exit 1; }
 
   tests:
     needs: version
@@ -115,9 +128,14 @@ jobs:
 
   files:
     name: Every file is there
-    needs: [linux-wheels, macos-wheels]
+    needs: [tests, linux-wheels, macos-wheels]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # What is published is taken by these numbers: exactly the files that were checked here. By name, a
+    # job of this run could add or replace one in between.
+    outputs:
+      dist: ${{ steps.dist.outputs.artifact-id }}
+      archives: ${{ steps.archives.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -128,14 +146,31 @@ jobs:
           merge-multiple: true
           path: dist
       - run: python3 tools/ci/check_release.py files dist
+      # Repacked from the wheels above. They have an artifact of their own, so PyPI never gets them.
+      - name: Make the archives without Python
+        run: |
+          python3 tools/ci/release_archive.py dist archives
+          python3 tools/ci/check_release.py archives archives
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: dist
+        with:
+          name: checked-dist
+          path: dist/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: archives
+        with:
+          name: checked-archives
+          path: archives/*
+          if-no-files-found: error
 
   pypi:
     name: Upload to PyPI
-    if: github.event_name == 'release'
-    needs: [tests, files]
+    if: inputs.version != ''
+    needs: files
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # The environment asks a person to approve, when it is set up so. PyPI trusts this workflow in
+    # The environment waits for a person's approval, and takes runs of `main` only. PyPI trusts this workflow in
     # this environment (a trusted publisher), so there is no password or token to keep.
     environment:
       name: pypi
@@ -145,7 +180,37 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: dist-*
-          merge-multiple: true
+          artifact-ids: ${{ needs.files.outputs.dist }}
           path: dist
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  release:
+    name: Publish the GitHub release
+    if: inputs.version != ''
+    needs: [files, pypi]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # The only job that may change the repository: a release and its files belong to it.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.files.outputs.archives }}
+          path: archives
+      # gh makes a draft, adds the files and then publishes it, which makes the tag on this commit. If the
+      # tag were there already, GitHub would keep it, whatever commit it is on.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          tag=$(git ls-remote --tags origin "refs/tags/v$VERSION")
+          test -z "$tag" || { echo "::error::the tag v$VERSION exists"; exit 1; }
+          (cd archives && sha256sum --check SHA256SUMS)
+          python3 tools/ci/check_release.py notes > notes.md
+          gh release create "v$VERSION" archives/* --target "$GITHUB_SHA" \
+            --title "BLASius $VERSION" --notes-file notes.md --repo "$GITHUB_REPOSITORY"

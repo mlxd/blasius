@@ -24,15 +24,15 @@ RELEASE = [
 ]
 
 
-def test_tag():
-    assert rel.tag_problems("v1.2.3", "1.2.3") == []
-    for tag in ("1.2.3", "v1.2.4", "v1.2.3-rc1"):
-        assert rel.tag_problems(tag, "1.2.3")
+def test_version():
+    assert rel.version_problems("1.2.3", "1.2.3") == []
+    for asked in ("", "v1.2.3", "1.2.4", "1.2.3-rc1", "1.2.3 ", "true"):
+        assert rel.version_problems(asked, "1.2.3")
 
 
-@pytest.mark.parametrize("tag", ["v1.2.3", "v1.2.3-dev"])
-def test_a_development_version_is_no_release(tag):
-    (problem,) = rel.tag_problems(tag, "1.2.3-dev")
+@pytest.mark.parametrize("asked", ["1.2.3", "1.2.3-dev"])
+def test_a_development_version_is_no_release(asked):
+    (problem,) = rel.version_problems(asked, "1.2.3-dev")
     assert "tools/set_version.py 1.2.3 " in problem
 
 
@@ -109,7 +109,7 @@ EMPTY = {
 
 
 @pytest.mark.parametrize("changelog", [NO_SECTION, CHANGELOG.replace("## 1.2.3", "## 1.2.3-dev"), ""])
-@pytest.mark.parametrize("command", [["notes"], ["tag", "v1.2.3"]])
+@pytest.mark.parametrize("command", [["notes"], ["version", "1.2.3"]])
 def test_a_release_without_a_section(tree, capsys, changelog, command):
     tree(changelog)
     assert rel.main(command) == 1
@@ -118,7 +118,7 @@ def test_a_release_without_a_section(tree, capsys, changelog, command):
 
 
 @pytest.mark.parametrize("text", EMPTY.values(), ids=EMPTY)
-@pytest.mark.parametrize("command", [["notes"], ["tag", "v1.2.3"]])
+@pytest.mark.parametrize("command", [["notes"], ["version", "1.2.3"]])
 def test_a_release_with_an_empty_section(tree, capsys, text, command):
     tree(f"# Changelog\n\n## 1.2.3\n\n{text}\n## 1.2.2\n\n- Old.\n")
     assert rel.main(command) == 1
@@ -128,7 +128,7 @@ def test_a_release_with_an_empty_section(tree, capsys, text, command):
 
 def test_a_release_with_its_section(tree):
     tree()
-    assert rel.main(["tag", "v1.2.3"]) == 0
+    assert rel.main(["version", "1.2.3"]) == 0
 
 
 def test_the_groups_of_the_changelog():
