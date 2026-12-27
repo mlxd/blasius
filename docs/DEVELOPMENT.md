@@ -82,7 +82,7 @@ The last line leaves out the `package` tests, many of which build a second BLASi
 | `default` | gcc | configure, build, run the tests |
 | `clang` | clang | the same, with `-Wdocumentation` |
 | `tsan` | clang | the same with `-fsanitize=thread` |
-| `asan` | clang | the same with `-fsanitize=address,undefined`, without `vptr`: older Clang (18) counts it as part of `undefined`, newer Clang does not, and C programs do not link with it |
+| `asan` | clang | the same with `-fsanitize=address,undefined`, without `vptr`: older Clang (18) counts it as part of `undefined`, newer Clang does not, and C programs do not link with it. A report of either stops the program, so its test fails |
 | `lint` | clang | build as C++20, then run the `lint` tests ([Lint](#lint)) |
 | `python` | gcc | build the `blasius` wheel and run the `python` tests ([Python package](#python-package)) |
 | `full` | gcc | `default`, then the `slow` and the `python` tests |
@@ -118,7 +118,7 @@ Pins live in `tools/ci/requirements-dev.txt`: `clang-format`, `clang-tidy` and
 `reuse` for lint, `libclang` for the C header generator, `pytest` for the Python
 tests, the wheel and sdist tooling, and the documentation toolchain.
 
-`cmake --workflow --preset lint` runs nine CTest tests (label `lint`):
+`cmake --workflow --preset lint` runs ten CTest tests (label `lint`):
 
 - `lint.format`: a hard gate. `tools/ci/run_clang_format.py` checks that the
   venv clang-format is the pinned version, then runs it with
@@ -158,6 +158,9 @@ tests, the wheel and sdist tooling, and the documentation toolchain.
 - `lint.private-refs`: a hard gate. `tools/ci/check_private_refs.py`: no
   tracked file cites a bare issue number; it states the fact or the reason itself.
 - `lint.private-refs-matcher`: unit tests of that script's match rules.
+- `lint.no-assembly`: a hard gate. No assembler source and no inline instruction, so that BLASius
+  compiles on any processor ([ADR 0020](adr/0020-fortran-entry-points-are-typed-functions.md)). Write C++, or
+  C if necessary. A label, `int f(void) __asm__("name");`, is allowed: it only names a symbol.
 
 A build with `-DBLASIUS_REGENERATE=ON` adds two for the provider presets, `presets.regen.determinism` and
 `presets.regen.fixtures`. The other presets leave out every `lint` test.
@@ -291,8 +294,8 @@ generated references:
   overview. Doxygen reads them with `docs/Doxyfile-internals` (Breathe project
   `blasius-internals`). Generated tables, tests and `ext/` are left out. A new
   source file goes in a `doxygenfile` section on its component's page. Files
-  that Breathe can't read are linked there instead: `dropin.c`, `pin_library.cpp` and
-  the assembler sources (`.S`).
+  that Breathe can't read are linked there instead: `dropin.c`, `dropin_names.c` and
+  `pin_library.cpp`.
 - **Python API** (`docs/api/python.md`): `sphinx-autoapi` over
   `python/blasius/`. It parses the package statically, reading the compiled
   extension `blasius._blasius` from its committed typing stub
@@ -486,19 +489,20 @@ Python 3.9 or newer and its standard library alone. The `generate_sources` test 
 | `gen_cblas_inc.py`, `gen_lapacke_inc.py` | `include/ref_headers/` | the routine tables `cblas_functions.inc` and `lapacke_functions.inc` ([ARCHITECTURE.md](ARCHITECTURE.md#4-the-generated-api-surface)) |
 | `gen_dense_cpp.py`, `gen_unserved_stubs.py`, `gen_name_macros.py`, `gen_redirect.py`, `gen_int64_overloads.py` | those two tables | the C++ routine table, the Unserved stubs, `blasius_name_macros.h`, `redirect.h` and the objcopy map, the C++ wrapper's pointer overloads |
 | `gen_lapacke_adapter.py`, `gen_cblas_adapter.py` | [Reference-LAPACK](#reference-lapack), the CBLAS table | [the Adapters](#fortran-adapters) |
+| `gen_fortran_signatures.py` | `ext/ref-lapack.arguments`, a [record](#reference-lapack) of Reference-LAPACK's arguments | the signatures of [the Fortran entry points](#fortran-entry-points) |
 | `gen_fortran_modules.py` | the C headers, the tables and Reference-LAPACK | [the Fortran modules](#fortran-modules) |
 
 To look at the output without a build, run `python3 tools/generate_sources.py --out <folder>`; with
 `--ref-lapack <folder>` it has the Adapters' code and all four Fortran modules. A new generator goes
 in `GENERATORS` and `STAGES` there.
 
-**Four generators have committed output**, because each needs something a build can't ask for. After
+**Four generators have committed output**, for the reasons in the table. After
 an edit, run the generator and commit its output too:
 
 | Generator in `tools/` | Writes | Why it is committed | Checked by |
 |---|---|---|---|
 | `gen_c_headers.py`, with `.venv/bin/python` | [the public C headers](#the-public-c-headers) | needs libclang and clang-format | `lint.codegen` |
-| `gen_fortran_names.py` | [the Fortran names](#fortran-entry-points) | needs Reference-LAPACK, which a build without the Adapters doesn't download | `lint.codegen` |
+| `gen_fortran_names.py` | [the Fortran names](#fortran-entry-points) | the names are part of the interface, so a change of one shows in a review; a build without the Adapters has no Reference-LAPACK | `lint.codegen` |
 | `gen_presets.py`, Python 3.11 or newer | `presets/generated/`, from `presets/providers.toml` ([PROVIDERS.md](PROVIDERS.md)) | needs `tomllib` | `presets.regen.*` |
 | `gen_python_stub.py` | [the Python stub](#the-python-stub) | needs the built extension | `python.stub` |
 
@@ -643,8 +647,11 @@ and skip when it won't load.
 ### Fortran entry points
 
 `/usr/bin/python3 tools/gen_fortran_names.py` writes the tables of the Fortran names
-([ARCHITECTURE.md §4.4](ARCHITECTURE.md#44-fortran-entry-points)); `lint.codegen` checks them. The
-tests carry the label `fortran_names`:
+([ARCHITECTURE.md §4.4](ARCHITECTURE.md#44-fortran-entry-points)); `lint.codegen` checks them. The build
+runs `tools/gen_fortran_signatures.py`, which takes the arguments from `ext/ref-lapack.arguments`. A stub
+passes on the arguments its signature has, so a wrong one is a wrong call. The `gen_fortran_signatures`
+test compares that record with Reference-LAPACK's declarations, and those with its documentation
+comments and `lapack.h`. The other tests carry the label `fortran_names`:
 
 ```sh
 taskset -c 0-7 ctest --test-dir build/default -L fortran_names -LE slow    # seconds
@@ -652,7 +659,8 @@ taskset -c 0-7 ctest --test-dir build/default -L fortran_names -j8         # wit
 ```
 
 - **Unit tests** (`src/mgr/test_fortran_names.cpp`) check arguments, results, Gaps, Unserved routines and Swaps over
-  a fixture provider.
+  a fixture provider. `src/mgr/test_fortran_lengths.cpp` calls every entry point with and without hidden
+  CHARACTER lengths, over a provider that checks each argument and each length.
 - **`fortran_names.blas_testing.<compiler>.<provider>.<width>`** run Reference-LAPACK's
   `BLAS/TESTING` programs through `BLASius::fortran` and compare their output with a direct link to
   the provider. They need gfortran or Flang, and are skipped without. The Shipped baseline always
@@ -666,7 +674,8 @@ taskset -c 0-7 ctest --test-dir build/default -L fortran_names -j8         # wit
   tests. Configure with `-DBLASIUS_TEST_ARPACK=<archive>`; `tests/fortran/check_arpack.py` has the
   address and the hash.
 - **`fortran_names.provider.<provider>.<width>`** list the routines a provider lacks, and hold the
-  Shipped baseline to the 28 that [API_FORTRAN.md](API_FORTRAN.md#calling-from-fortran) names.
+  Shipped baseline to the 28 that [API_FORTRAN.md](API_FORTRAN.md#calling-from-fortran) names. They also compare
+  `?lasyf_aa` and `?lahef_aa`, where oneMKL has one argument more, with a direct call.
 - **On macOS** the providers are the Shipped baseline and Accelerate, and the compiler is gfortran, if
   configure finds one. The unit tests on Accelerate are in `src/mgr/test_accelerate_fortran_names.cpp`
   (`ctest -L accelerate`).
@@ -704,7 +713,8 @@ SHA-256 in `ext/ref-lapack.pin`. CMake downloads it at configure time
   `testing/` drivers are built for the tests only, with BLASius's own `cblas_mangling.h`.
 - **`BLAS/`, `SRC/` and `INSTALL/`**, the Fortran BLAS and LAPACK, are never compiled into `libblasius`
   either. `gen_fortran_names.py` reads the routine names, result types and the position of INFO, and
-  `gen_fortran_modules.py` the argument types. The programs in
+  `gen_fortran_modules.py` the arguments. `gen_fortran_signatures.py --record` writes the arguments to
+  `ext/ref-lapack.arguments`, and the build makes the Fortran entry points from that. The programs in
   `BLAS/TESTING/` and `TESTING/` are the Fortran callers of the `fortran_names.blas_testing.*` and
   `fortran_names.lapack_testing.*` tests.
 
@@ -717,9 +727,14 @@ To move to another release:
 1. Change `version`, `url` and `sha256` in `ext/ref-lapack.pin`, and the download command in
    [Building offline](BUILDING.md#building-offline) (the `source_options` test compares them).
 2. Run `/usr/bin/python3 tools/gen_fortran_names.py` and commit its output.
-3. Configure, which runs the other generators. `gen_cblas_adapter.py` fails on a wrapper whose
+3. Run `/usr/bin/python3 tools/gen_fortran_signatures.py --record`. It prints each routine whose
+   arguments or CHARACTER declarations differ from the release before, and `gen_fortran_signatures` fails
+   until this is done. Look at each of them: providers of both releases are called with the new
+   arguments. Then commit `ext/ref-lapack.arguments`. Configure stops while it and the table of step 2
+   don't hold the same routines.
+4. Configure, which runs the other generators. `gen_cblas_adapter.py` fails on a wrapper whose
    row-major handling matches no pattern it knows, and names the routine.
-4. Update the version in `NOTICE` and `docs/LICENSING.md`; `licensing.notice` compares the
+5. Update the version in `NOTICE` and `docs/LICENSING.md`; `licensing.notice` compares the
    licence texts.
 
 ## Python package

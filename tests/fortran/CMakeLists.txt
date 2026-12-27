@@ -93,6 +93,7 @@ macro(_blasius_fortran_link provider width)
     endif()
     set(_link "--objcopy=${CMAKE_OBJCOPY}" --nm ${CMAKE_NM} --width ${_lc} --provider ${provider} "--provider-lib=${_lib}"
         "--baseline-lib=${_baseline}" --cc ${CMAKE_C_COMPILER}
+        --signatures ${BLASIUS_GENERATED_DIR}/src/mgr/generated/fortran_signatures.inc
         --blasius $<TARGET_FILE:blasius> --fortran-names $<TARGET_FILE:${_names}>)
 endmacro()
 

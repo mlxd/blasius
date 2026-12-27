@@ -109,6 +109,9 @@ def test_the_arguments_agree_with_lapack_h(modules, ref_lapack_dir):
      [("n", "integer(ik)", False), ("a", "real(dp)", True), ("c", "character(len=*)", False)]),
     ("      SUBROUTINE DX( F, N )\n      INTEGER, INTENT( IN ) :: N\n      LOGICAL F\n      EXTERNAL F\n      END\n",
      [("f", "logical(lk), external", False), ("n", "integer(ik)", False)]),
+    ("      SUBROUTINE DX( F, A, B )\n      LOGICAL, EXTERNAL :: F\n      REAL, DIMENSION( 0:* ), INTENT( IN ) :: A\n"
+     "      REAL B( 0:3, * )\n      REAL, ALLOCATABLE :: W( : )\n      REAL, PARAMETER :: ONE = 1.0E+0\n      END\n",
+     [("f", "logical(lk), external", False), ("a", "real(sp)", True), ("b", "real(sp)", True)]),
 ])
 def test_declarations(tmp_path, source, expected):
     path = tmp_path / "dx.f"
@@ -120,6 +123,26 @@ def test_an_undeclared_argument_is_refused(tmp_path):
     path = tmp_path / "dx.f"
     path.write_text("      SUBROUTINE DX( N, M )\n      INTEGER N\n      END\n")
     with pytest.raises(gen.GenError, match="M"):
+        gen.arguments(path, "dx")
+
+
+@pytest.mark.parametrize(("declaration", "want"), [
+    ("INTEGER, VALUE :: X", "the argument X has the attribute VALUE"),
+    ("INTEGER, INTENT( IN ), OPTIONAL :: X", "the argument X has the attribute OPTIONAL"),
+    ("REAL, ALLOCATABLE :: X( : )", "the argument X has the attribute ALLOCATABLE"),
+    ("REAL, POINTER :: X", "the argument X has the attribute POINTER"),
+    ("INTEGER X\n      OPTIONAL X", "the argument X has the attribute OPTIONAL"),
+    ("REAL X\n      DIMENSION X( * )", "the argument X has the attribute DIMENSION"),
+    ("REAL X( : )", "X is an assumed-shape array"),
+    ("REAL X( 3, 0: )", "X is an assumed-shape array"),
+    ("REAL, DIMENSION( :, : ) :: X", "X is an assumed-shape array"),
+    ("CHARACTER*( N ) Q, X", r"'\*\( N \) Q' is not understood in the declaration"),
+])
+def test_what_changes_how_an_argument_is_passed_is_refused(tmp_path, declaration, want):
+    """Each of these was read as an ordinary argument, or a CHARACTER of length 1, until it had a check."""
+    path = tmp_path / "dx.f"
+    path.write_text(f"      SUBROUTINE DX( N, X )\n      INTEGER N\n      {declaration}\n      END\n")
+    with pytest.raises(gen.GenError, match=rf"dx\.f: {want}"):
         gen.arguments(path, "dx")
 
 

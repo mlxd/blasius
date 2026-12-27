@@ -30,6 +30,7 @@
 #include "blasius/blasius_runtime.h"
 #include "blasius/blasius_types.h"
 #include "dispatch_table.hpp"
+#include "stub_dispatch.hpp"
 #include "test_presets.hpp"
 
 using namespace blasius;
@@ -40,13 +41,12 @@ namespace cfg = blasius::config;
 #endif
 
 extern "C" {
-// Every entry point, without its signature, which BLASius does not know: fortran() below gives it one.
+// Every entry point, without its signature: fortran() below gives it one.
 #define BL_FORTRAN(result, name) \
     void blasius_##name##_();    \
     void blasius_##name##_64_();
 #include "blasius/fortran_functions.inc"
 #undef BL_FORTRAN
-void* blasius_detail_fortran_target(std::uint32_t code) noexcept;
 }
 
 namespace {
@@ -392,7 +392,7 @@ TEST_CASE("Accelerate serves every Fortran name but the known ones, at both widt
                 continue;
             }
             ++served;
-            REQUIRE(blasius_detail_fortran_target((2 * i) + (ilp64 ? 1 : 0)) == symbol);
+            REQUIRE(detail::stubTarget(width, static_cast<detail::FortranRoutine>(i)) == symbol);
         }
         CHECK(served >= kEntries.size() - kAbsent.size());
     }
@@ -483,16 +483,25 @@ TEMPLATE_TEST_CASE("INTEGER, LOGICAL and CHARACTER results and a procedure argum
     CHECK(std::abs(re[2] - 3.0) < 1e-12);
 }
 
+/** @brief DGEMMTR at the width of `Int`, on 1 by 1 matrices of ones; returns what is in C. */
+template <class Int>
+double callDgemmtr() {
+    using Gemmtr = void(const char*, const char*, const char*, const Int*, const Int*, const double*, const double*, const Int*,
+                        const double*, const Int*, const double*, double*, const Int*, std::size_t, std::size_t, std::size_t);
+    const Int n = 1;
+    const double one = 1.0;
+    double c = 0.0;
+    fortran<Gemmtr, Int>("dgemmtr")("U", "N", "N", &n, &n, &one, &one, &n, &one, &n, &one, &c, &n, 1, 1, 1);
+    return c;
+}
+
 TEST_CASE("A Fortran name Accelerate lacks goes to the Baseline provider", "[accelerate][fortran_names][gap]") {
     for (const auto width : {cfg::IndexWidth::LP64, cfg::IndexWidth::ILP64}) {
         useAccelerate(width);
         if (accelerateSymbol("dgemmtr", width) != nullptr) { continue; } // a later macOS than 15
         const LogCapture log;
-        double result = 0.0;
-        // The fixture's DGEMMTR stores its tag in its first argument.
-        (width == cfg::IndexWidth::ILP64 ? fortran<void(double*), std::int64_t>("dgemmtr")
-                                         : fortran<void(double*), std::int32_t>("dgemmtr"))(&result);
-        CHECK(result == 2.0);
+        // The fixture's stores its tag in C.
+        CHECK((width == cfg::IndexWidth::ILP64 ? callDgemmtr<std::int64_t>() : callDgemmtr<std::int32_t>()) == 2.0);
         CHECK(log.str().find("Fortran routine 'dgemmtr'") != std::string::npos);
         CHECK(log.str().find("served by the baseline provider '" FORTRAN_PROVIDER_2 "'") != std::string::npos);
     }

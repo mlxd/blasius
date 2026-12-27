@@ -4,8 +4,11 @@ Every exported `blasius_cblas_*` and `blasius_LAPACKE_*` function is a stub
 (`cblas_stubs.cpp`, `lapacke_stubs.cpp`, expanded from the generated `.inc` tables by
 `stub_dispatch.hpp`). A stub looks up its routine's entry in the calling Slot's table and
 tail-calls it; it never decides anything itself. The Fortran entry points
-(`blasius_dgemm_`, [ADR 0014](../adr/0014-fortran-names-are-entry-points-on-the-dense-surface.md))
-do the same from assembler trampolines ([`fortran_trampolines.S`](../../src/mgr/fortran_trampolines.S)), indexed by `FortranRoutine`.
+(`blasius_dgemm_`, [ADR 0014](../adr/0014-fortran-names-are-entry-points-on-the-dense-surface.md)) do the
+same in `fortran_stubs.cpp`, indexed by `FortranRoutine`. They come from a list of signatures that the
+build makes from `ext/ref-lapack.arguments` (`tools/gen_fortran_signatures.py`), and add the hidden CHARACTER
+lengths to a call ([ADR 0020](../adr/0020-fortran-entry-points-are-typed-functions.md)). The six with a
+COMPLEX result are defined in `fortran_complex.c`, because C has a type for it and C++ doesn't.
 The library exports only the prefixed names ([ADR 0002](../adr/0002-prefixed-exports-with-compat-libraries.md)).
 
 `DispatchTable` holds one Slot per index width of the dense Surface (LP64, ILP64). Each
@@ -69,6 +72,18 @@ Terms: [Slot](../glossary.md), [Swap](../glossary.md), [Gap](../glossary.md), [A
 ## `src/mgr/fortran_stubs.cpp`
 
 ```{doxygenfile} fortran_stubs.cpp
+:project: blasius-internals
+```
+
+## `src/mgr/fortran_complex.c`
+
+```{doxygenfile} fortran_complex.c
+:project: blasius-internals
+```
+
+## `src/mgr/fortran_complex.h`
+
+```{doxygenfile} fortran_complex.h
 :project: blasius-internals
 ```
 

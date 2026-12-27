@@ -6,12 +6,13 @@
  *   libblas.so.3 (TOY_BLAS)   ddot_, cblas_ddot, and own_extra_, a name BLASius does not have
  *   libtoy_cblas.so           cblas_ddot only, which calls the ddot_ of the libblas.so.3 it is given
  *
- * ddot answers 100 times the dot product, so the result says who computed it.
+ * ddot answers 100 times the dot product, so the result says who computed it. Its arguments aren't const,
+ * as in Fortran's declaration, because the tests call this ddot_ and BLASius's through one pointer type.
  */
-double ddot_(const int* n, const double* x, const int* incx, const double* y, const int* incy);
+double ddot_(int* n, double* x, int* incx, double* y, int* incy);
 
 #ifdef TOY_BLAS
-double ddot_(const int* n, const double* x, const int* incx, const double* y, const int* incy) {
+double ddot_(int* n, double* x, int* incx, double* y, int* incy) {
     double sum = 0.0;
     for (int i = 0; i < *n; ++i) {
         sum += x[i * *incx] * y[i * *incy];
@@ -25,4 +26,4 @@ int own_extra_(void) { return 7; }
 #endif
 
 double cblas_ddot(int n, const double* x, int incx, const double* y, int incy);
-double cblas_ddot(int n, const double* x, int incx, const double* y, int incy) { return ddot_(&n, x, &incx, y, &incy); }
+double cblas_ddot(int n, const double* x, int incx, const double* y, int incy) { return ddot_(&n, (double*)x, &incx, (double*)y, &incy); }

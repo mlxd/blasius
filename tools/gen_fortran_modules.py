@@ -534,6 +534,20 @@ def declared_type(kind: str, size: str, body: list[str], path: Path) -> str:
     raise GenError(f"{path.name}: {kind}{size} is not a known type")
 
 
+# What a declaration of an argument may say besides its type. Any other attribute (VALUE, OPTIONAL,
+# ALLOCATABLE, POINTER) changes how the argument is passed.
+ATTRIBUTES = {"INTENT", "DIMENSION", "EXTERNAL"}
+# An attribute in a statement of its own. The sources have none for an argument.
+ATTRIBUTE_STATEMENT = re.compile(r"(ALLOCATABLE|ASYNCHRONOUS|CODIMENSION|CONTIGUOUS|DIMENSION|OPTIONAL|POINTER|TARGET|VALUE|VOLATILE)"
+                                 r"(?:\s*::\s*|\s+)(\w.*)")
+
+
+def check_dimensions(dimensions: str, argument: str, path: Path) -> None:
+    """Refuse `(:)` and `(0:)`: such an array comes with a descriptor, not as an address."""
+    if any(d.endswith((":", "..")) for d in names_split(dimensions.strip()[1:-1])):
+        raise GenError(f"{path.name}: {argument} is an assumed-shape array, {argument}{dimensions}")
+
+
 def arguments(path: Path, name: str) -> list[tuple[str, str, bool]]:
     """(name, Fortran type, whether it is an array) of each argument of the routine, in order."""
     body = names.statements(path)
@@ -549,20 +563,36 @@ def arguments(path: Path, name: str) -> list[tuple[str, str, bool]]:
         if m := re.match(r"EXTERNAL\s*(?:::)?\s*(.*)", s):
             external |= {e.strip() for e in m[1].split(",")}
             continue
+        if m := ATTRIBUTE_STATEMENT.fullmatch(s):
+            if named := [e for e in re.findall(r"\w+", re.sub(r"\([^)]*\)", "", m[2])) if e in dummies]:
+                raise GenError(f"{path.name}: the argument {named[0]} has the attribute {m[1]}")
+            continue
         m = TYPE.fullmatch(s)
         if not m or re.match(r"\s*[=(]", m[3]):
             continue
         attributes, sep, entities = m[3].rpartition("::")
         if not sep and m[3].startswith(","):
             continue
+        attributes = [a for a in names_split(attributes) if a]
         for entity in names_split(entities):
-            # NAME, NAME(dimensions) or, for a CHARACTER, NAME*length.
-            e = re.fullmatch(r"(\w+)\s*(\([^*].*\)|\(\s*\*\s*\))?\s*(\*.*)?", entity)
-            if e and e[1] in dummies:
+            # NAME, NAME(dimensions) or, for a CHARACTER, NAME*length. A local one may have a value.
+            e = re.fullmatch(r"(\w+)\s*(\([^*].*\)|\(\s*\*\s*\))?\s*(\*[^=]*)?(=.*)?", entity)
+            if not e:
+                raise GenError(f"{path.name}: '{entity}' is not understood in the declaration '{s}'")
+            if e[1] in dummies:
+                for attribute in attributes:
+                    if (word := re.match(r"\w*", attribute)[0]) not in ATTRIBUTES:
+                        raise GenError(f"{path.name}: the argument {e[1]} has the attribute {attribute}")
+                    if word == "EXTERNAL":
+                        external.add(e[1])
+                    if word == "DIMENSION":
+                        check_dimensions(attribute.removeprefix(word), e[1], path)
+                if e[2]:
+                    check_dimensions(e[2], e[1], path)
                 kind = declared_type(m[1], e[3] or m[2], body, path)
                 if e[1] in found and found[e[1]] != (kind, bool(e[2])):
                     raise GenError(f"{path.name}: {e[1]} is declared twice")
-                found[e[1]] = (kind, bool(e[2]) or "DIMENSION" in attributes)
+                found[e[1]] = (kind, bool(e[2]) or any(a.startswith("DIMENSION") for a in attributes))
     if missing := [d for d in dummies if d not in found]:
         raise GenError(f"{path.name}: no type for the argument {', '.join(missing)}")
     return [(d.lower(), found[d][0] + (", external" if d in external else ""), found[d][1]) for d in dummies]

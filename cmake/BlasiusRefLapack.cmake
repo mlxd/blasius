@@ -5,7 +5,8 @@
 # the CBLAS Adapter. The Adapters' generated code and the blasius_lp64 and
 # blasius_ilp64 Fortran modules are read out of it too. Included with
 # BLASIUS_FORTRAN_ADAPTERS=ON, or when BLASIUS_LAPACK_SRC names a copy, so an
-# OFF build downloads nothing.
+# OFF build downloads nothing. The Fortran entry points don't need it: their
+# signatures are made from ext/ref-lapack.arguments.
 #
 # The release is pinned by URL and SHA-256 in ext/ref-lapack.pin;
 # BLASIUS_LAPACK_SRC gives a local copy instead (docs/BUILDING.md, "Building

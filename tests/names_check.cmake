@@ -159,7 +159,7 @@ if(MODE STREQUAL "compat")
     so_undefined(${dir}/app_compat all)
     expect_name(all blasius_cblas_ddot "app_compat references the prefixed stub")
     so_exports(${dir}/app_compat exports)
-    expect_no_match("${exports}" "cblas_" "compat trampolines must stay hidden")
+    expect_no_match("${exports}" "cblas_" "compat forwarders must stay hidden")
     set(APP_ENV ${LP64_ENV})
     run_app(got ${dir}/app_compat)
     if(NOT got STREQUAL "ddot=64")
@@ -168,7 +168,7 @@ if(MODE STREQUAL "compat")
 
     # A strong provider archive before compat is a Bypass: it answers (42),
     # and the executable never references the prefixed stub. After compat the
-    # trampoline is already linked, so compat wins and dispatch answers.
+    # forwarder is already linked, so compat wins and dispatch answers.
     run_app(got ${dir}/app_bypass)
     if(NOT got STREQUAL "ddot=42")
         message(FATAL_ERROR "the provider archive did not win before compat: ${got}")

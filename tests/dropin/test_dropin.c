@@ -36,18 +36,20 @@ static void* global(const char* name) {
 
 /** @brief Every spelling reaches the provider with this tag at 32-bit (@p lp64) and 64-bit integers. */
 static void check_calls(double lp64, double ilp64) {
-    const int32_t n = 3;
-    const int32_t one = 1;
-    const int64_t n64 = 3;
-    const int64_t one64 = 1;
+    /* Not const: Fortran's declaration doesn't say so, and a call has to use the function's own type. */
+    double x[3] = {1.0, 2.0, 3.0};
+    double y[3] = {4.0, 5.0, 6.0};
+    int32_t n = 3;
+    int32_t one = 1;
+    int64_t n64 = 3;
+    int64_t one64 = 1;
     CHECK(((double (*)(int32_t, const double*, int32_t, const double*, int32_t))global("scipy_cblas_ddot"))(3, kX, 1, kY, 1) ==
           32.0 * lp64);
     CHECK(((double (*)(int64_t, const double*, int64_t, const double*, int64_t))global("scipy_cblas_ddot64_"))(3, kX, 1, kY, 1) ==
           32.0 * ilp64);
-    CHECK(((double (*)(const int32_t*, const double*, const int32_t*, const double*, const int32_t*))global("scipy_ddot_"))(
-              &n, kX, &one, kY, &one) == 32.0 * lp64);
-    CHECK(((double (*)(const int64_t*, const double*, const int64_t*, const double*, const int64_t*))global("scipy_ddot_64_"))(
-              &n64, kX, &one64, kY, &one64) == 32.0 * ilp64);
+    CHECK(((double (*)(int32_t*, double*, int32_t*, double*, int32_t*))global("scipy_ddot_"))(&n, x, &one, y, &one) == 32.0 * lp64);
+    CHECK(((double (*)(int64_t*, double*, int64_t*, double*, int64_t*))global("scipy_ddot_64_"))(&n64, x, &one64, y, &one64) ==
+          32.0 * ilp64);
 }
 
 static blasius_provider_spec spec(const char* path, const char* prefix, int ilp64) {

@@ -40,17 +40,3 @@ def test_outcome(tmp_path, body, expected):
                           "--build-dir", str(tmp_path)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     assert run.returncode == expected, run.stdout
     assert expected == 0 or str(SOURCE) in run.stdout
-
-
-def test_assembler_is_left_out(tmp_path):
-    """An assembler source is in the compile database too, and clang-tidy cannot read it."""
-    tidy = tmp_path / "clang-tidy"
-    tidy.write_text("#!/bin/sh\nfor f; do :; done\ncase \"$f\" in *.S) exit 1 ;; esac\n")
-    tidy.chmod(0o755)
-    trampolines = HERE.parents[1] / "src" / "mgr" / "fortran_trampolines.S"
-    (tmp_path / "compile_commands.json").write_text(
-        json.dumps([{"directory": str(tmp_path), "file": str(f), "command": "c++"} for f in (SOURCE, trampolines)]))
-    run = subprocess.run([sys.executable, str(HERE / "run_clang_tidy.py"), "--clang-tidy", str(tidy),
-                          "--build-dir", str(tmp_path)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    assert run.returncode == 0, run.stdout
-    assert "1 files, clean" in run.stdout

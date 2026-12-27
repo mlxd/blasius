@@ -58,11 +58,9 @@ function(run_bench extra_env)
                 ${extra_env} "${BENCH}" bench ${ARGN}
         RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     message(STATUS "blasius bench ${ARGN} -> ${_rc}\n${_out}${_err}")
-    # Clang's function-type check (UBSan `function`) stays recoverable in the asan preset, because
-    # the gcc-built package checks take the preset's flags and gcc rejects
-    # -fno-sanitize-recover=function. So a report only prints, and this is where it fails the test.
-    # The bench calls the ILP64 exports through pointers typed by the public header: a report means
-    # libblasius defines them with another type than the header declares.
+    # In the asan preset a UBSan report stops the bench. Some cases here expect it to fail, so look for the report.
+    # The bench calls the ILP64 exports through pointers typed by the public header: a report of the
+    # function-type check means libblasius defines them with another type than the header declares.
     if("${_out}${_err}" MATCHES "runtime error: call to function[^\n]*")
         message(FATAL_ERROR "UBSan function-type report from blasius bench ${ARGN}: ${CMAKE_MATCH_0}")
     endif()

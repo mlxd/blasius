@@ -5,7 +5,8 @@
 Each case configures a small CMake project that includes this checkout's
 cmake/BlasiusRefLapack.cmake or cmake/BlasiusOpenblasSource.cmake, with pin files
 that name small archives built here. No compiler, no OpenBLAS build, and no
-network: a download is of a file:// URL.
+network: a download is of a file:// URL. The last test is of another module that reads the
+cache, cmake/BlasiusFortranNames.cmake.
 
   python -I -B -m pytest tests/source_options/test_source_options.py [--cmake cmake]
 """
@@ -209,3 +210,23 @@ def test_the_docs_download_what_the_pin_names(option):
     assert given, f"the commands do not pass -D{option.name}"
     assert downloads[given.group(1)] == read_pin(ROOT / option.pin)["url"]
     assert len(downloads) == len(OPTIONS)
+
+
+@pytest.mark.parametrize(("args", "names"), [
+    ((), "on"),
+    (("-DBLASIUS_HAVE_FORTRAN_NAMES:INTERNAL=",), "on"),
+    (("-DBLASIUS_HAVE_FORTRAN_NAMES=OFF",), "off"),
+], ids=["new-folder", "old-folder", "override"])
+def test_the_fortran_names_of_a_build_folder(request, tmp_path, args, names):
+    """An older BLASius left an empty value in the cache on a processor that had no Fortran names.
+    A reconfigure turns them on there, and the tests can still turn them off."""
+    (tmp_path / "CMakeLists.txt").write_text(
+        "cmake_minimum_required(VERSION 3.24)\nproject(names LANGUAGES NONE)\n"
+        f"include({ROOT.as_posix()}/cmake/BlasiusFortranNames.cmake)\n"
+        "if(BLASIUS_HAVE_FORTRAN_NAMES)\n    message(STATUS NAMES=on)\nelse()\n    message(STATUS NAMES=off)\nendif()\n")
+    for _again in range(2):
+        p = subprocess.run([request.config.getoption("--cmake"), "-S", str(tmp_path), "-B", str(tmp_path / "build"), *args],
+                           capture_output=True, text=True)
+        assert p.returncode == 0, p.stderr
+        assert f"NAMES={names}\n" in p.stdout
+        args = ()

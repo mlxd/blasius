@@ -8,8 +8,8 @@
 #   tests/fortran/run_aarch64_qemu.sh build/default/_deps/blasius_ref_lapack-src [archive|dropin]...
 #
 # Same container recipe as tests/isolation/run_aarch64_qemu.sh, plus gfortran.
-#   1. ctest -L fortran_names: arguments, results, Gaps and Swaps through the
-#      trampolines (src/mgr/test_fortran_names.cpp).
+#   1. ctest -L fortran_names: arguments, hidden lengths, results, Gaps and Swaps through
+#      the entry points (src/mgr/test_fortran_names.cpp, test_fortran_lengths.cpp).
 #   2. BLAS/TESTING and the LAPACK programs of TESTING in double precision, real
 #      and complex, both widths: through libblasius_fortran.a and libblasius to a
 #      shared library of the reference BLAS and LAPACK, against the same programs

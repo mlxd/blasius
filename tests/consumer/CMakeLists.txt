@@ -20,7 +20,7 @@ if(CONSUMER_MODE STREQUAL "sharedlib")
     add_library(consumer_lib SHARED lib.c)
     target_link_libraries(consumer_lib PRIVATE BLASius::blasius)
     set_target_properties(consumer_lib PROPERTIES C_VISIBILITY_PRESET hidden)
-    # The same through the compat trampolines (standard names, settled at static
+    # The same through the compat forwarders (standard names, settled at static
     # link time): no BLASius or standard name leaves the library either.
     add_library(consumer_compat_lib SHARED lib_compat.c)
     target_link_libraries(consumer_compat_lib PRIVATE BLASius::compat BLASius::blasius)

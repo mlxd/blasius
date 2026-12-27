@@ -46,14 +46,16 @@ static void* global(const char* name) {
 }
 
 static void check_fortran(const char* name, int ilp64, double want) {
-    const int32_t n = 3;
-    const int32_t one = 1;
-    const int64_t n64 = 3;
-    const int64_t one64 = 1;
+    /* Not const: Fortran's declaration doesn't say so, and a call has to use the function's own type. */
+    double x[3] = {1.0, 2.0, 3.0};
+    double y[3] = {4.0, 5.0, 6.0};
+    int32_t n = 3;
+    int32_t one = 1;
+    int64_t n64 = 3;
+    int64_t one64 = 1;
     void* fn = global(name);
-    const double got = ilp64
-        ? ((double (*)(const int64_t*, const double*, const int64_t*, const double*, const int64_t*))fn)(&n64, kX, &one64, kY, &one64)
-        : ((double (*)(const int32_t*, const double*, const int32_t*, const double*, const int32_t*))fn)(&n, kX, &one, kY, &one);
+    const double got = ilp64 ? ((double (*)(int64_t*, double*, int64_t*, double*, int64_t*))fn)(&n64, x, &one64, y, &one64)
+                             : ((double (*)(int32_t*, double*, int32_t*, double*, int32_t*))fn)(&n, x, &one, y, &one);
     CHECK(got == want);
 }
 

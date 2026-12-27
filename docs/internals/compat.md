@@ -6,10 +6,10 @@ forwarder per standard name that tail-calls the prefixed one ([ADR 0002](../adr/
 the shared `libblasius_override.so`; `member.h` builds one archive member per routine of
 the static `libblasius_compat.a`, weak and hidden, so a strong definition linked first
 wins (a link-time Bypass). The plain Fortran names (`dgemm_`) come the same way from
-`libblasius_fortran.a`, whose members are written from `fortran_member.c.in`
-([ADR 0014](../adr/0014-fortran-names-are-entry-points-on-the-dense-surface.md)).
+`libblasius_fortran.a`, whose members come from the list of Fortran signatures
+([ADR 0020](../adr/0020-fortran-entry-points-are-typed-functions.md)).
 
-[`dropin.c`](../../src/compat/dropin.c) and [`dropin_names.S`](../../src/compat/dropin_names.S) build the Drop-in libraries, for programs that are not relinked at all: those for the
+[`dropin.c`](../../src/compat/dropin.c) and [`dropin_names.c`](../../src/compat/dropin_names.c) build the Drop-in libraries, for programs that are not relinked at all: those for the
 NumPy and SciPy wheels ([ADR 0017](../adr/0017-numpy-and-scipy-wheels-are-served-in-process.md)) and
 those with a distribution's file names ([ADR 0018](../adr/0018-plain-name-drop-in-libraries-have-their-own-directory.md)).
 They exist on Linux only.

@@ -506,7 +506,7 @@ def test_sdist(a) -> None:
     bundled = [n for n in rel if re.search(r"(^|/)(OpenBLAS[^/]*|blasius_openblas-src|openblas-src|lapack-netlib|kernel|driver|LAPACKE|CBLAS)/", n)
                or n.endswith((".a", ".so")) or "GotoBLAS" in n]
     assert not bundled, f"the sdist bundles OpenBLAS or Reference-LAPACK (or binaries): {bundled[:10]}"
-    for f in ("ext/baseline/openblas.pin", "ext/baseline/openblas_fixes.cmake", "ext/ref-lapack.pin",
+    for f in ("ext/baseline/openblas.pin", "ext/baseline/openblas_fixes.cmake", "ext/ref-lapack.pin", "ext/ref-lapack.arguments",
               "ext/baseline/CMakeLists.txt", "tools/ci/baseline.py",
               "tests/wheels/smoke.py", "pyproject.toml", "CMakeLists.txt", "LICENSE", "NOTICE"):
         assert f in rel, f"the sdist lacks {f}"

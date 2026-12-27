@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # The sources the build generates: the routine tables, the headers and C++ made from them, the
-# Fortran modules and the Fortran Adapters' code. They are large, so the repository holds their
-# generators (tools/gen_*.py) and not the files. An installed BLASius has the files.
+# Fortran entry points' signatures, the Fortran modules and the Fortran Adapters' code. They are
+# large, so the repository holds their generators (tools/gen_*.py) and not the files. An installed
+# BLASius has the files.
 #
 # tools/generate_sources.py writes them at configure time, when the pin-table hash and src/compat
 # read the tables. A change to a generator or to what it reads configures again; files whose bytes

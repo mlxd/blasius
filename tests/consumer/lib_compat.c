@@ -4,7 +4,7 @@
  * @brief Standard names through BLASius::compat.
  *
  * With a static libblasius the library must still export neither the
- * trampolines nor any BLASius symbol.
+ * forwarders nor any BLASius symbol.
  */
 #define BLASIUS_COMPAT
 #include <blasius/blasius.h>

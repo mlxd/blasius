@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import gen_fortran_names as gen  # noqa: E402
 
-OUTPUTS = (gen.TABLE, gen.ROUTINES, gen.TRAMPOLINES)
+OUTPUTS = (gen.TABLE, gen.ROUTINES)
 
 
 def outputs(root: Path) -> dict[str, str]:
@@ -73,14 +73,6 @@ def test_the_lapack_set(ref_lapack_dir):
     # No XBLAS, deprecated or test-matrix routine, no helper, no module.
     assert not result.keys() & {"dgesvxx", "dla_gerfsx_extended", "dla_lin_berr", "dgegs", "dgeqpf", "dlatms", "dlagge",
                                 "dlamc3", "dladiv1", "la_constants", "la_xisnan"}
-
-
-def test_every_routine_has_one_entry_point(ref_lapack_dir):
-    rows = [r for _label, rs in gen.read_sets(ref_lapack_dir) for r in rs]
-    text = (ROOT / gen.TRAMPOLINES).read_text()
-    for i, r in enumerate(rows):
-        row = f"    blasius_fortran_entry {r.name}, {i}\n"
-        assert (row in text) == (r.result not in gen.TYPED), r
 
 
 def reference_info(path: Path, name: str) -> int:
