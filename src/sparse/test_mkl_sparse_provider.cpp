@@ -56,28 +56,28 @@ int mkl_sparse_d_mm(int op, double alpha, void* /*a*/, matrix_descr descr, int l
 }
 
 int mkl_sparse_c_create_csr(void** a, int /*base*/, int /*rows*/, int /*cols*/, int* /*rows_start*/, int* /*rows_end*/, int* /*col_ind*/,
-                            FakeComplex8* /*values*/) {
+                            std::complex<float>* /*values*/) {
     return fake_mkl::create("mkl_sparse_c_create_csr", a);
 }
-int mkl_sparse_c_mv(int op, FakeComplex8 alpha, void* /*a*/, matrix_descr /*descr*/, const FakeComplex8* /*x*/, FakeComplex8 beta,
-                    FakeComplex8* /*y*/) {
+int mkl_sparse_c_mv(int op, FakeComplex8 alpha, void* /*a*/, matrix_descr /*descr*/, const std::complex<float>* /*x*/, FakeComplex8 beta,
+                    std::complex<float>* /*y*/) {
     return fake_mkl::mv("mkl_sparse_c_mv", op, alpha, beta);
 }
-int mkl_sparse_c_mm(int op, FakeComplex8 alpha, void* /*a*/, matrix_descr /*descr*/, int layout, const FakeComplex8* /*x*/, int columns,
-                    int ldx, FakeComplex8 beta, FakeComplex8* /*y*/, int ldy) {
+int mkl_sparse_c_mm(int op, FakeComplex8 alpha, void* /*a*/, matrix_descr /*descr*/, int layout, const std::complex<float>* /*x*/,
+                    int columns, int ldx, FakeComplex8 beta, std::complex<float>* /*y*/, int ldy) {
     return fake_mkl::mm("mkl_sparse_c_mm", op, alpha, layout, columns, ldx, beta, ldy);
 }
 
 int mkl_sparse_z_create_csr(void** a, int /*base*/, int /*rows*/, int /*cols*/, int* /*rows_start*/, int* /*rows_end*/, int* /*col_ind*/,
-                            FakeComplex16* /*values*/) {
+                            std::complex<double>* /*values*/) {
     return fake_mkl::create("mkl_sparse_z_create_csr", a);
 }
-int mkl_sparse_z_mv(int op, FakeComplex16 alpha, void* /*a*/, matrix_descr /*descr*/, const FakeComplex16* /*x*/, FakeComplex16 beta,
-                    FakeComplex16* /*y*/) {
+int mkl_sparse_z_mv(int op, FakeComplex16 alpha, void* /*a*/, matrix_descr /*descr*/, const std::complex<double>* /*x*/, FakeComplex16 beta,
+                    std::complex<double>* /*y*/) {
     return fake_mkl::mv("mkl_sparse_z_mv", op, alpha, beta);
 }
-int mkl_sparse_z_mm(int op, FakeComplex16 alpha, void* /*a*/, matrix_descr /*descr*/, int layout, const FakeComplex16* /*x*/, int columns,
-                    int ldx, FakeComplex16 beta, FakeComplex16* /*y*/, int ldy) {
+int mkl_sparse_z_mm(int op, FakeComplex16 alpha, void* /*a*/, matrix_descr /*descr*/, int layout, const std::complex<double>* /*x*/,
+                    int columns, int ldx, FakeComplex16 beta, std::complex<double>* /*y*/, int ldy) {
     return fake_mkl::mm("mkl_sparse_z_mm", op, alpha, layout, columns, ldx, beta, ldy);
 }
 

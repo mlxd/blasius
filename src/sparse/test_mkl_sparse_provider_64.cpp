@@ -37,28 +37,28 @@ int mkl_sparse_d_mm_64(int op, double alpha, void* /*a*/, matrix_descr descr, in
 }
 
 int mkl_sparse_c_create_csr_64(void** a, int /*base*/, std::int64_t /*rows*/, std::int64_t /*cols*/, std::int64_t* /*rows_start*/,
-                               std::int64_t* /*rows_end*/, std::int64_t* /*col_ind*/, FakeComplex8* /*values*/) {
+                               std::int64_t* /*rows_end*/, std::int64_t* /*col_ind*/, std::complex<float>* /*values*/) {
     return fake_mkl::create("mkl_sparse_c_create_csr_64", a);
 }
-int mkl_sparse_c_mv_64(int op, FakeComplex8 alpha, void* /*a*/, matrix_descr /*descr*/, const FakeComplex8* /*x*/, FakeComplex8 beta,
-                       FakeComplex8* /*y*/) {
+int mkl_sparse_c_mv_64(int op, FakeComplex8 alpha, void* /*a*/, matrix_descr /*descr*/, const std::complex<float>* /*x*/, FakeComplex8 beta,
+                       std::complex<float>* /*y*/) {
     return fake_mkl::mv("mkl_sparse_c_mv_64", op, alpha, beta);
 }
-int mkl_sparse_c_mm_64(int op, FakeComplex8 alpha, void* /*a*/, matrix_descr /*descr*/, int layout, const FakeComplex8* /*x*/,
-                       std::int64_t columns, std::int64_t ldx, FakeComplex8 beta, FakeComplex8* /*y*/, std::int64_t ldy) {
+int mkl_sparse_c_mm_64(int op, FakeComplex8 alpha, void* /*a*/, matrix_descr /*descr*/, int layout, const std::complex<float>* /*x*/,
+                       std::int64_t columns, std::int64_t ldx, FakeComplex8 beta, std::complex<float>* /*y*/, std::int64_t ldy) {
     return fake_mkl::mm("mkl_sparse_c_mm_64", op, alpha, layout, columns, ldx, beta, ldy);
 }
 
 int mkl_sparse_z_create_csr_64(void** a, int /*base*/, std::int64_t /*rows*/, std::int64_t /*cols*/, std::int64_t* /*rows_start*/,
-                               std::int64_t* /*rows_end*/, std::int64_t* /*col_ind*/, FakeComplex16* /*values*/) {
+                               std::int64_t* /*rows_end*/, std::int64_t* /*col_ind*/, std::complex<double>* /*values*/) {
     return fake_mkl::create("mkl_sparse_z_create_csr_64", a);
 }
-int mkl_sparse_z_mv_64(int op, FakeComplex16 alpha, void* /*a*/, matrix_descr /*descr*/, const FakeComplex16* /*x*/, FakeComplex16 beta,
-                       FakeComplex16* /*y*/) {
+int mkl_sparse_z_mv_64(int op, FakeComplex16 alpha, void* /*a*/, matrix_descr /*descr*/, const std::complex<double>* /*x*/,
+                       FakeComplex16 beta, std::complex<double>* /*y*/) {
     return fake_mkl::mv("mkl_sparse_z_mv_64", op, alpha, beta);
 }
-int mkl_sparse_z_mm_64(int op, FakeComplex16 alpha, void* /*a*/, matrix_descr /*descr*/, int layout, const FakeComplex16* /*x*/,
-                       std::int64_t columns, std::int64_t ldx, FakeComplex16 beta, FakeComplex16* /*y*/, std::int64_t ldy) {
+int mkl_sparse_z_mm_64(int op, FakeComplex16 alpha, void* /*a*/, matrix_descr /*descr*/, int layout, const std::complex<double>* /*x*/,
+                       std::int64_t columns, std::int64_t ldx, FakeComplex16 beta, std::complex<double>* /*y*/, std::int64_t ldy) {
     return fake_mkl::mm("mkl_sparse_z_mm_64", op, alpha, layout, columns, ldx, beta, ldy);
 }
 

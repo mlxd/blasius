@@ -14,8 +14,8 @@
  * take 64-bit ones in every layer. An MKL from before those names declines ILP64
  * matrices, which then go to the Baseline provider at creation.
  *
- * The minimal MKL ABI (enum values, matrix_descr layout) is declared
- * locally so no MKL headers are required to build.
+ * The minimal MKL ABI is declared here (enum values) and in mkl_sparse_abi.hpp
+ * (structs), so no MKL headers are required to build.
  */
 #include <algorithm>
 #include <complex>
@@ -31,6 +31,7 @@
 
 #include "borrowed_arrays.hpp"
 #include "logging.hpp"
+#include "mkl_sparse_abi.hpp"
 #include "scalar_abi.hpp"
 #include "sparse_adapter.hpp"
 
@@ -45,12 +46,6 @@ namespace {
  * uses, declared here so that building BLASius needs no MKL headers.
  */
 using mkl_mat_t = void*;
-/** @brief `struct matrix_descr`: matrix type, fill mode and diagonal type. */
-struct MklMatrixDescr {
-    int type;
-    int mode;
-    int diag;
-};
 constexpr int kMklStatusSuccess = 0;         // SPARSE_STATUS_SUCCESS
 constexpr int kMklStatusNotSupported = 6;    // SPARSE_STATUS_NOT_SUPPORTED
 constexpr int kMklOpNonTranspose = 10;       // SPARSE_OPERATION_NON_TRANSPOSE
@@ -509,18 +504,9 @@ class MklAdapter final : public Adapter {
      * leading dimension differs from the solution's, and 2023.2 for some products too.
      */
     static bool tooOld(providers::SharedLibrary& lib) {
-        struct Version { // MKLVersion
-            int major;
-            int minor;
-            int update; // the 1 of 2024.1
-            const char* status;
-            const char* build;
-            const char* processor;
-            const char* platform;
-        };
-        auto* const ask = reinterpret_cast<void (*)(Version*)>(lib.symbol("MKL_Get_Version"));
+        auto* const ask = reinterpret_cast<void (*)(MklVersion*)>(lib.symbol("MKL_Get_Version"));
         if (ask == nullptr) { return false; }
-        Version v{};
+        MklVersion v{};
         ask(&v);
         return std::pair{v.major, v.update} < std::pair{2024, 1};
     }

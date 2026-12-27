@@ -37,6 +37,7 @@
 
 #include "cblas_adapter.hpp"
 #include "mgr/generated/dense_signatures.hpp"
+#include "stub_dispatch.hpp"
 
 namespace cba = blasius::cblas_adapter;
 namespace cfg = blasius::config;
@@ -263,13 +264,14 @@ struct Runner {
         using Traits = FnTraits<Sig>;
         const auto names = paramNames(params);
         REQUIRE(names.size() == Traits::arity);
-        auto* native = reinterpret_cast<Sig*>(dlsym(libs.native, std::string(routine).c_str()));
-        auto* adapter = reinterpret_cast<Sig*>(cba::entry(widthOf<Int>(), routine));
-        if (native == nullptr) {
+        // Called as a stub calls them: the Adapter's 64-bit index is `long long`, and the stub's is not.
+        const blasius::detail::ProviderFn<Sig> native{reinterpret_cast<Sig*>(dlsym(libs.native, std::string(routine).c_str()))};
+        const blasius::detail::ProviderFn<Sig> adapter{reinterpret_cast<Sig*>(cba::entry(widthOf<Int>(), routine))};
+        if (native.fn == nullptr) {
             WARN(std::string(routine) << ": not in the native library; skipped");
             return;
         }
-        REQUIRE(adapter != nullptr);
+        REQUIRE(adapter.fn != nullptr);
         REQUIRE(cba::available(*libs.table, routine));
         ++routines_run;
         for (const auto& choice : choices(routine, names)) {

@@ -8,24 +8,18 @@
  */
 #ifndef BLASIUS_SPARSE_TEST_MKL_SPARSE_PROVIDER_HPP
 #define BLASIUS_SPARSE_TEST_MKL_SPARSE_PROVIDER_HPP
+#include <complex>
 #include <cstdint>
 
-/** @brief MKL_Complex8 and MKL_Complex16. */
-struct FakeComplex8 {
-    float real;
-    float imag;
-};
-struct FakeComplex16 {
-    double real;
-    double imag;
-};
+#include "mkl_sparse_abi.hpp"
+#include "scalar_abi.hpp"
+
+/** @brief MKL_Complex8 and MKL_Complex16, as a scalar is passed. An array of them is one of std::complex. */
+using FakeComplex8 = blasius::sparse::ByValue<std::complex<float>>::type;
+using FakeComplex16 = blasius::sparse::ByValue<std::complex<double>>::type;
 
 /** @brief `struct matrix_descr`. */
-struct matrix_descr {
-    int type;
-    int mode;
-    int diag;
-};
+using matrix_descr = blasius::sparse::MklMatrixDescr;
 
 extern "C" {
 /** Calls of mkl_sparse_?_mm since the library was opened. */
