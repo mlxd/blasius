@@ -9,7 +9,8 @@
 #                               src/registration
 #
 # Builds never need Python: the outputs are committed. Python >= 3.11 is only
-# looked for behind -DBLASIUS_REGENERATE=ON.
+# looked for behind -DBLASIUS_REGENERATE=ON, which writes them again, and
+# -DBLASIUS_ENABLE_LINT=ON, which only checks them.
 
 add_library(blasius_presets INTERFACE)
 target_include_directories(blasius_presets INTERFACE
@@ -29,19 +30,8 @@ set(BLASIUS_REGEN_EXTRA_PYTHONS "" CACHE STRING
 set(BLASIUS_REGEN_MIN_PYTHONS 1 CACHE STRING
     "Distinct Python versions the determinism test must exercise (use 2 to enforce a cross-version check)")
 
-if(BLASIUS_REGENERATE)
+if(BLASIUS_REGENERATE OR BLASIUS_ENABLE_LINT)
     find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
-
-    # Regenerate in place. The generator only rewrites a file whose bytes change.
-    add_custom_target(blasius_regenerate_presets ALL
-        COMMAND ${Python3_EXECUTABLE} -I ${BLASIUS_PRESETS_GEN}
-                --facts ${BLASIUS_PRESETS_FACTS}
-                --output-dir ${CMAKE_CURRENT_SOURCE_DIR}/generated
-        DEPENDS ${BLASIUS_PRESETS_FACTS} ${BLASIUS_PRESETS_GEN}
-        COMMENT "Regenerating provider presets and cells.json"
-        VERBATIM
-    )
-
     set(_pythons "${Python3_EXECUTABLE}")
     foreach(_minor 11 12 13 14 15 16)
         find_program(BLASIUS_PYTHON3_${_minor} NAMES python3.${_minor})
@@ -51,6 +41,18 @@ if(BLASIUS_REGENERATE)
     endforeach()
     list(APPEND _pythons ${BLASIUS_REGEN_EXTRA_PYTHONS})
     list(REMOVE_DUPLICATES _pythons)
+endif()
+
+if(BLASIUS_REGENERATE)
+    # Regenerate in place. The generator only rewrites a file whose bytes change.
+    add_custom_target(blasius_regenerate_presets ALL
+        COMMAND ${Python3_EXECUTABLE} -I ${BLASIUS_PRESETS_GEN}
+                --facts ${BLASIUS_PRESETS_FACTS}
+                --output-dir ${CMAKE_CURRENT_SOURCE_DIR}/generated
+        DEPENDS ${BLASIUS_PRESETS_FACTS} ${BLASIUS_PRESETS_GEN}
+        COMMENT "Regenerating provider presets and cells.json"
+        VERBATIM
+    )
 endif()
 
 if(BLASIUS_TESTS)
@@ -82,7 +84,9 @@ if(BLASIUS_TESTS)
         COUNT_VAR _registered)
     message(STATUS "presets: registered ${_registered} cell test(s) for the host platform")
 
-    if(BLASIUS_REGENERATE)
+    # The lint preset leaves BLASIUS_REGENERATE off: that option writes the committed
+    # files during the build, so the determinism test could never find a stale one.
+    if(BLASIUS_REGENERATE OR BLASIUS_ENABLE_LINT)
         # Regenerate with every available Python and diff against the committed
         # files. A no-op regeneration leaves the tree clean.
         add_test(NAME presets.regen.determinism
