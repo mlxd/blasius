@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import set_version as sv  # noqa: E402
 
 CMAKE = 'project("blasius"\n        VERSION 0.1.0\n        LANGUAGES C)\n\nset(BLASIUS_VERSION_MARK "")\n'
+CHANGELOG = "# Changelog\n\n## 0.1.0\n\nPin `blasius>=0.1.0,<0.2`.\n"
 V = sv.Version.parse("0.2.0-dev")
 
 
@@ -22,6 +23,7 @@ V = sv.Version.parse("0.2.0-dev")
 def tree(tmp_path):
     (tmp_path / "CMakeLists.txt").write_text(CMAKE)
     (tmp_path / "page.md").write_text("find_package(BLASius 0.1 REQUIRED)\nTested with 0.1.0.\n")
+    (tmp_path / "CHANGELOG.md").write_text(CHANGELOG)
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     subprocess.run(["git", "-C", str(tmp_path), "add", "."], check=True)
     return tmp_path
@@ -53,6 +55,29 @@ def test_check_names_the_line(tree, capsys):
     (tree / "CMakeLists.txt").write_text(CMAKE.replace("0.1.0", "0.2.0"))
     assert sv.main(["--check"], tree) == 1
     assert "page.md:1: find_package(BLASius 0.1 REQUIRED)" in capsys.readouterr().err
+
+
+def test_the_changelog_follows_the_version(tree):
+    path = tree / "CHANGELOG.md"
+    past = CHANGELOG.partition("## 0.1.0")[2]
+    sv.main(["0.2.0-dev"], tree)
+    assert path.read_text() == f"# Changelog\n\n## 0.2.0-dev\n\n## 0.1.0{past}"
+    sv.main(["0.2.0"], tree)
+    assert path.read_text() == f"# Changelog\n\n## 0.2.0\n\n## 0.1.0{past}"
+    sv.main(["0.2.0"], tree)
+    sv.main(["0.3.0-dev"], tree)
+    assert path.read_text() == f"# Changelog\n\n## 0.3.0-dev\n\n## 0.2.0\n\n## 0.1.0{past}"
+
+
+@pytest.mark.parametrize("version", ["0.2.0-dev", "0.2.0"])
+@pytest.mark.parametrize("top", ["## 0.1.0", "## 0.3.0-dev", "## Unreleased", ""])
+def test_check_refuses_another_top_section(tree, capsys, version, top):
+    sv.main([version], tree)
+    assert sv.main(["--check"], tree) == 0
+    (tree / "CHANGELOG.md").write_text(f"# Changelog\n\n{top}\n\n- An entry.\n")
+    capsys.readouterr()
+    assert sv.main(["--check"], tree) == 1
+    assert f"CHANGELOG.md: the top section is {top or 'missing'}, expected ## {version}" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(("old", "new"), [

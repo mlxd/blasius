@@ -15,6 +15,7 @@ Every check is a CMake **workflow preset** that runs on your own machine. New he
 | Pass the format, clang-tidy and generated-file checks | [Lint](#lint) |
 | Add or run a Python test | [Python tests](#python-tests) |
 | Build the site, write an example or a documentation comment | [Documentation](#documentation) |
+| Say what your change means for users | [Changelog](#changelog) |
 | Change a generated file, the C API or the C++ standard | [Generated files](#generated-files), [The public C headers](#the-public-c-headers), [Language standard](#language-standard), [Build configuration in C++](#build-configuration-in-c) |
 | Work on the Adapters, the Fortran names or the Fortran modules | [Fortran Adapters](#fortran-adapters) |
 | Work on the Python package or the `-lblasius` shims | [Python package](#python-package), [Linker-name shims](#linker-name-shims), [WHEELS.md](WHEELS.md) |
@@ -327,7 +328,7 @@ errors. It reports Skipped when `sphinx-build` or Doxygen 1.14 or newer is missi
 The same configuration builds on Read the Docs through `.readthedocs.yaml`,
 with no CMake configure and no compiler. Links from the Markdown to repository
 files outside `docs/` (sources, `LICENSE`, `presets/`) point to the file on
-GitHub. Links to `README.md`, `GLOSSARY.md` and `examples/README.md` point to
+GitHub. Links to `README.md`, `GLOSSARY.md`, `CHANGELOG.md` and `examples/README.md` point to
 their pages on the site. To give a new file its own page, add it to `_PAGE_FOR`
 in `docs/conf.py`.
 
@@ -469,6 +470,26 @@ Three checks keep the style, all local:
   `@param` against the signature. ccache replays a compile whose preprocessed
   output is unchanged, warnings included, so build with `CCACHE_DISABLE=1` to
   check a comment-only edit.
+
+## Changelog
+
+Every pull request adds its entry to [CHANGELOG.md](../CHANGELOG.md), in the section on top: the version
+in development. When the version is released, that section becomes the text of the GitHub release.
+
+- **Write for a developer who uses BLASius:** first what they notice, then what they have to do, then how it
+  works if that helps. "We" and plain words, as in the rest of our docs.
+- **Put it in one of these groups,** and add the group if the section doesn't have it yet. They keep this
+  order: New features, Improvements, Breaking changes, Deprecations, Bug fixes, Documentation, Internal. What
+  only contributors notice is Internal. A change may need an entry in two groups.
+- **A breaking change says what to do about it,** such as building again or renaming a setting.
+- **End with a link to the pull request:** `([PR 23](https://github.com/mlxd/blasius/pull/23))`. The number
+  exists once the pull request is open, so add the link then. Write "PR 23" without the number sign, which
+  `lint.private-refs` refuses.
+- **Other links are full addresses** too. A relative one would lead nowhere on the release page.
+
+The test `set_version` fails when the section on top isn't the version in `CMakeLists.txt`, and `check_release`
+when a group is empty, unknown or out of order. [RELEASING.md](RELEASING.md#publish-a-release) has the
+steps of a release.
 
 ## Generated files
 

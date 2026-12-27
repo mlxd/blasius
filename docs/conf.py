@@ -135,6 +135,7 @@ _PAGE_FOR = {
     "README.md": "index",
     "docs/README.md": "index",
     "GLOSSARY.md": "glossary",
+    "CHANGELOG.md": "changelog",
     "examples/README.md": "examples",
     "examples/internal": "examples/internal",
     "examples/external": "examples/external",

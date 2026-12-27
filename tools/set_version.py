@@ -3,7 +3,8 @@
 """The version of BLASius, stated once in CMakeLists.txt, and the files that repeat it.
 
   set_version.py               print it
-  set_version.py 0.3.0-dev     set it, there and in the samples, test projects and pins that name it
+  set_version.py 0.3.0-dev     set it, there and in the samples, test projects and pins that name it,
+                               and on top of CHANGELOG.md
   set_version.py --check       fail where one of those disagrees with CMakeLists.txt
 
 A version is x.y.z in a release and x.y.z-dev in between: main has the mark from the commit after a
@@ -24,8 +25,9 @@ from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 STATED = re.compile(r'(project\("blasius"\s+VERSION\s+)([0-9]+\.[0-9]+\.[0-9]+)([\s\S]*?\nset\(BLASIUS_VERSION_MARK ")((?:-dev)?)("\))')
+SECTION = re.compile(r"^## (\S+)$", re.M)  # of CHANGELOG.md, the newest version first
 # Where a version is history, or another project's.
-ELSEWHERE = ("docs/findings/", "docs/adr/", "ext/", "LICENSES/", "tools/set_version.py",
+ELSEWHERE = ("CHANGELOG.md", "docs/findings/", "docs/adr/", "ext/", "LICENSES/", "tools/set_version.py",
              "tools/test_set_version.py", "tools/ci/test_check_release.py")
 
 
@@ -102,6 +104,17 @@ def updated(text: str, v: Version) -> str:
     return text
 
 
+def with_section(changelog: str, v: Version) -> str:
+    """CHANGELOG.md with the section of `v` on top. That of a development version is renamed, a release keeps its own."""
+    top = SECTION.search(changelog)
+    if top and top[1] == str(v):
+        return changelog
+    if top and top[1].endswith("-dev"):
+        return f"{changelog[:top.start()]}## {v}{changelog[top.end():]}"
+    at = top.start() if top else len(changelog)
+    return f"{changelog[:at]}## {v}\n\n{changelog[at:]}"
+
+
 def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("version", nargs="?")
@@ -123,6 +136,14 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     else:
         v = stated(cmake.read_text())
     wrong = 0
+    changelog = root / "CHANGELOG.md"
+    text = changelog.read_text(encoding="utf-8")
+    if args.version:
+        changelog.write_text(with_section(text, v), encoding="utf-8")
+    elif with_section(text, v) != text:
+        wrong += 1
+        top = SECTION.search(text)
+        print(f"CHANGELOG.md: the top section is {top[0] if top else 'missing'}, expected ## {v}", file=sys.stderr)
     for path in files(root):
         try:
             text = path.read_text(encoding="utf-8")

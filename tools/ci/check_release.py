@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Checks of a release, for .github/workflows/release.yml (docs/RELEASING.md).
 
-  check_release.py tag v0.1.0    the tag is `v` and the version in CMakeLists.txt, and that is no
-                                 development version
+  check_release.py notes         prints the section of this version in CHANGELOG.md, the text of its
+                                 GitHub release; fails when there is none, or one without entries
+  check_release.py tag v0.1.0    the tag is `v` and the version in CMakeLists.txt, that is no
+                                 development version, and CHANGELOG.md has its section
   check_release.py files dist    the folder has the sdist and the six wheels of that version, and
                                  nothing else: an upload to PyPI can't be replaced
 
@@ -34,6 +36,21 @@ def tag_problems(tag: str, v: str) -> list[str]:
     return [] if tag == f"v{v}" else [f"the tag is {tag}, but CMakeLists.txt has version {v}: expected v{v}"]
 
 
+def section(changelog: str, v: str) -> str | None:
+    """What CHANGELOG.md says of version `v`, without the heading; None when it has no such section."""
+    m = re.search(rf"^## {re.escape(v)}\n(.*?)(?=^## |\Z)", changelog, re.M | re.S)
+    return m[1].strip() if m else None
+
+
+def section_problems(changelog: str, v: str) -> list[str]:
+    text = section(changelog, v)
+    if text is None:
+        return [f"CHANGELOG.md has no section ## {v}"]
+    if not re.sub(r"<!--.*?-->|^#+ [^\n]*$", "", text, flags=re.M | re.S).strip():
+        return [f"the section ## {v} of CHANGELOG.md has no entries"]
+    return []
+
+
 def file_problems(names: list[str], v: str) -> list[str]:
     """What is missing from, doubled in or foreign to a release of version `v`."""
     v = set_version.Version.parse(v).pip  # a start by hand builds a development version
@@ -53,18 +70,22 @@ def file_problems(names: list[str], v: str) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="what", required=True)
+    sub.add_parser("notes")
     sub.add_parser("tag").add_argument("tag")
     sub.add_parser("files").add_argument("dist", type=Path)
     args = ap.parse_args(argv)
     v = str(set_version.stated((ROOT / "CMakeLists.txt").read_text()))
-    if args.what == "tag":
-        problems = tag_problems(args.tag, v)
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    if args.what == "notes":
+        problems = section_problems(changelog, v)
+    elif args.what == "tag":
+        problems = tag_problems(args.tag, v) or section_problems(changelog, v)
     else:
         problems = file_problems([p.relative_to(args.dist).as_posix() for p in args.dist.rglob("*") if p.is_file()], v)
     for p in problems:
         print(f"check_release: {p}", file=sys.stderr)
     if not problems:
-        print(f"check_release: {args.what} ok, version {v}")
+        print(section(changelog, v) if args.what == "notes" else f"check_release: {args.what} ok, version {v}")
     return 1 if problems else 0
 
 
