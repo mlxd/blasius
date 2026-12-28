@@ -110,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-15-intel]
+        runner: [macos-15]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 350
     steps:
@@ -122,10 +122,7 @@ jobs:
           python-version: "3.14"
       - name: Install tools
         run: |
-          brew install ninja pkgconf
-          # Homebrew has no built packages for Intel any more, and Doxygen would compile CMake first,
-          # for 24 minutes: the docs tests are skipped there.
-          if [ "$(uname -m)" = arm64 ]; then brew install doxygen; fi
+          brew install ninja pkgconf doxygen
           python tools/ci/bootstrap.py
       - uses: ./.github/actions/baseline
         id: baseline
