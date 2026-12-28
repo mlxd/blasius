@@ -74,8 +74,9 @@ wheel.install-dir = "blasius"
 wheel.py-api = "cp312"
 wheel.packages = ["python/blasius"]
 
-[tool.scikit-build.metadata.version]
+[[tool.dynamic-metadata]]
 provider = "scikit_build_core.metadata.regex"
+field = "version"
 input = "CMakeLists.txt"
 regex = 'project\("blasius"\s+VERSION\s+(?P<value>[0-9]+\.[0-9]+\.[0-9]+)[\s\S]*?\nset\(BLASIUS_VERSION_MARK "(?P<mark>(-dev)?)"\)'
 result = "{value}{mark}"
