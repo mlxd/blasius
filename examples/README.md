@@ -154,8 +154,9 @@ through BLASius, see [DROP_IN.md](../docs/DROP_IN.md).
 
 ### oneMKL
 
-oneMKL is for Linux x86_64. The word `mkl` finds an installed oneAPI by itself. For a `pip install
-mkl`, `MKLROOT` says where it is:
+oneMKL is for Linux x86_64. The word `mkl` finds an installed oneAPI by itself, and in a Python
+program [the oneMKL that pip installed](../docs/API_PYTHON.md#onemkl-from-pip) too. These examples
+are C++, so for a `pip install mkl`, `MKLROOT` says where it is:
 
 ```sh
 MKLROOT="$PWD/examples/.venv" BLASIUS_DENSE_ALL_PROVIDER=mkl $bin/example_dense_dispatch

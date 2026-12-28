@@ -469,12 +469,15 @@ width_by = "suffix"                     # one libmkl_rt, _64 entry points for IL
 unverified = ["openmp_families", "mangled_header", "artifacts.lp64.static"]
 
 # $MKLROOT/lib was checked against the PyPI mkl 2026 wheel (MKLROOT=<venv>:
-# <venv>/lib/libmkl_rt.so.3, no unversioned name). The oneAPI path is general
-# knowledge; the weekly apt job would verify it but has not run. The loader names
-# are libmkl_rt's sonames, not measured.
+# <venv>/lib/libmkl_rt.so.3, no unversioned name). `import blasius` hands in the lib
+# dir of an installed `mkl` distribution, as it does for the scipy-openblas wheels: it
+# comes after the variable a user sets and before an oneAPI outside the Python
+# environment. The oneAPI path is general knowledge; the weekly apt job would verify it
+# but has not run. The loader names are libmkl_rt's sonames, not measured.
 [providers.mkl.platforms.linux-x86_64]
 discovery = [
   { kind = "env", var = "MKLROOT", path = "lib", source = "ADR 0007 table; measured: the PyPI mkl 2026 wheel puts libmkl_rt.so.3 in $MKLROOT/lib" },
+  { kind = "binding", source = "measured: the RECORD of the PyPI mkl 2026.1.0 wheel lists libmkl_rt.so.3, installed in <environment>/lib; ADR 0007 table" },
   { kind = "dir", path = "/opt/intel/oneapi/mkl/latest/lib", source = "ADR 0007 table; oneAPI's default install path, general knowledge", unverified = true },
   { kind = "loader", source = "ADR 0007 table (libmkl_rt.so); the .so.3 / .so.2 sonames are general knowledge", unverified = true },
 ]

@@ -40,8 +40,31 @@ uses the Shipped baseline.
 - **`import blasius` reads no configuration and opens no provider.** That happens at the first BLAS
   call, or at `blasius.load_all()`. Until then `set_config_file` and `set_config_text` take effect.
 - After the import, the word `scipy-openblas` finds the `scipy-openblas32` and `scipy-openblas64`
-  wheels in your environment: `BLASIUS_DENSE_PROVIDER=scipy-openblas python app.py`.
+  wheels in your environment: `BLASIUS_DENSE_PROVIDER=scipy-openblas python app.py`. The word `mkl`
+  finds [oneMKL](#onemkl-from-pip) in the same way.
 - `explain` names your Python module and its file as the caller of a setting.
+
+## oneMKL from pip
+
+On Linux x86_64, pip can bring oneMKL along with BLASius:
+
+```sh
+pip install "blasius[mkl]"
+BLASIUS_DENSE_ALL_PROVIDER=mkl python app.py
+```
+
+- **You still have to name it.** Installing it changes nothing by itself: without the second line the
+  Shipped baseline goes on serving your calls. `set_provider` and a configuration file can name it as
+  well, and [`auto`](PROVIDERS.md#22-best-available-search-auto) looks for it where `mkl` is in its
+  order.
+- It works the same for a oneMKL you already have from `pip install mkl`, also with `--user` or in an
+  environment that this one builds on. There is nothing to set, and no `MKLROOT`.
+- If you do set `MKLROOT`, that oneMKL is used instead. One in `/opt/intel/oneapi` comes after
+  the one from pip.
+- The extra asks for oneMKL 2022.2.0 or newer, the first that serves both index widths. On other
+  platforms it installs nothing.
+
+`blasius info` shows which oneMKL was found.
 
 ## Names and results
 

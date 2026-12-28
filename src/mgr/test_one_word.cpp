@@ -306,6 +306,36 @@ TEST_CASE("A found word is loaded from the discovered path, logged at Info and s
                          "' (mkl, found through vendor env var $MKLROOT/lib)") != std::string::npos);
 }
 
+TEST_CASE("A oneMKL handed in by the Python package serves only when mkl is named", "[one_word][found]") {
+    const auto root = freshRoot("pip-mkl");
+    plantFixture(root, "venv/lib/libmkl_rt.so.3");
+    const auto lib = (root / "venv/lib/libmkl_rt.so.3").string();
+    for (const bool named : {false, true}) {
+        INFO("named: " << named);
+        std::map<std::string, std::string> env;
+        if (named) { env.emplace("BLASIUS_DENSE_ALL_PROVIDER", "mkl"); }
+        auto table = tableWith(env, root, kLinux);
+        providers::DiscoveryContext ctx;
+        ctx.platform = kLinux;
+        ctx.root = root;
+        ctx.loader = false;
+        ctx.binding = [&](std::string_view word, cfg::IndexWidth) {
+            return word == "mkl" ? std::optional{(root / "venv/lib").string()} : std::nullopt;
+        };
+        table->setDiscovery(std::move(ctx));
+        for (const auto width : {LP64, ILP64}) {
+            INFO(widthText(width));
+            REQUIRE(table->loadDefaultProvider(width).has_value());
+            const auto info = table->slotInfo(width);
+            if (named) {
+                CHECK(info.library_path == lib);
+            } else {
+                CHECK(isBaselineName(info.provider_name, width));
+            }
+        }
+    }
+}
+
 TEST_CASE("aocl loads the MT tree by default and the ST tree under threading=serial", "[one_word][found][threading]") {
     setLogLevel(LogLevel::Info);
     const auto root = freshRoot("found-aocl");

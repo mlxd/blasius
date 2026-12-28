@@ -805,6 +805,9 @@ test programs. What isn't installed is Skipped.
 
 `tests/dropin/run_aarch64_qemu.sh` runs these and the wheels' tests on [aarch64](#aarch64) under qemu.
 
+`python.bindings_mkl_*` and `python.info_mkl` (Linux x86_64) have pip install a stand-in for the
+oneMKL wheel and check that the word `mkl` finds it, and that nothing uses it unnamed.
+
 `python.bindings_scipy_openblas` is opt-in: it reports Skipped unless
 `scipy-openblas32` (and optionally `scipy-openblas64`) is installed in the
 tooling venv.

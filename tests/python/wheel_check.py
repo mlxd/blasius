@@ -26,6 +26,8 @@ options of conftest.py. `build` is the CTest fixture the others need.
                    pin library, and adapter_pin_libs loads it as a working slot
     info           `blasius info`, the installed console script, agrees with
                    blasius.explain() and reports a missing provider
+    info-mkl       `blasius info` lists a oneMKL that pip installed (a stand-in),
+                   and uses it only when `mkl` is named
     bench          `blasius bench` ranks against the wheel's Shipped baseline
     free-threaded  build and import the free-threaded wheel with the GIL off
                    (and record its venv for `bindings --kind ft`)
@@ -70,11 +72,14 @@ import stat
 import subprocess
 import sys
 import sysconfig
+import tomllib
 import zipfile
+from email.parser import Parser
 from pathlib import Path
 from xml.etree import ElementTree
 
 import pytest
+from packaging.requirements import Requirement
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import object_files  # noqa: E402  (beside this file)
@@ -369,6 +374,18 @@ def test_contents(a) -> None:
         assert re.search(r"^\[console_scripts\]\s*\nblasius\s*=\s*blasius\._command:main\s*$", eps, re.M) is not None, (
             f"no console script blasius = blasius._command:main:\n{eps}")
         assert "blasius/_command.py" in names, "blasius/_command.py is missing"
+        # `blasius[mkl]`, the only extra: where oneMKL is a provider, from the first release with both widths.
+        with (Path(a.src) / "presets" / "providers.toml").open("rb") as f:
+            (floor,) = [x["version"] for x in tomllib.load(f)["providers"]["mkl"]["floors"]]
+        meta = Parser().parsestr(zf.read(f"{di}/METADATA").decode())
+        assert meta.get_all("Provides-Extra") == ["mkl"], meta.get_all("Provides-Extra")
+        (req,) = [Requirement(r) for r in meta.get_all("Requires-Dist")]
+        assert req.name == "mkl" and str(req.specifier) == f">={floor}", f"{req}: the facts say {floor} or newer"
+        for system, machine, extra, wanted in (("Linux", "x86_64", "mkl", True), ("Linux", "x86_64", "", False),
+                                               ("Linux", "aarch64", "mkl", False), ("Darwin", "x86_64", "mkl", False),
+                                               ("Darwin", "arm64", "mkl", False)):
+            where = {"platform_system": system, "sys_platform": system.lower(), "platform_machine": machine, "extra": extra}
+            assert req.marker.evaluate(where) is wanted, f"{req} on {where}"
         assert (zf.read("blasius/bin/blasius")[:4] in (b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe")
               if "blasius/bin/blasius" in names else False), (
             "blasius/bin/blasius is missing or not an executable")
@@ -711,6 +728,40 @@ def test_info(a) -> None:
 
 
 
+def pip_mkl(python: Path, prefix: Path, library: str) -> Path:
+    """Have pip install `library` as the oneMKL wheel installs libmkl_rt.so.3, in <prefix>/lib,
+    and return the site-packages for PYTHONPATH."""
+    wheel = prefix.parent / "mkl-2026.1.0-py3-none-any.whl"
+    files = {"mkl-2026.1.0.data/data/lib/libmkl_rt.so.3": Path(library).read_bytes(),
+             "mkl-2026.1.0.dist-info/METADATA": b"Metadata-Version: 2.1\nName: mkl\nVersion: 2026.1.0\n",
+             "mkl-2026.1.0.dist-info/WHEEL": b"Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n"}
+    files["mkl-2026.1.0.dist-info/RECORD"] = "".join(f"{n},,\n" for n in (*files, "mkl-2026.1.0.dist-info/RECORD")).encode()
+    with zipfile.ZipFile(wheel, "w") as zf:
+        for name, data in files.items():
+            zf.writestr(name, data)
+    run([python, "-m", "pip", "install", "--no-index", "--no-deps", "--ignore-installed", "--prefix", prefix, wheel], env=child_env())
+    assert (prefix / "lib" / "libmkl_rt.so.3").is_file()
+    (site,) = prefix.glob("lib/python*/site-packages")
+    return site
+
+
+def test_info_mkl(a) -> None:
+    """`blasius info` finds the oneMKL that pip installed, as `import blasius` does: it is
+    listed, and it is the Active provider only when `mkl` is named."""
+    st = load_state(Path(a.work))
+    top = fresh_dir(Path(a.work) / "info-mkl")
+    site = pip_mkl(Path(st["python"]), top / "prefix", dict(f.split("=", 1) for f in a.fixture)["plain"])
+    library = re.escape(str(top / "prefix" / "lib" / "libmkl_rt.so.3"))
+    env = child_env(BLASIUS_CONFIG="", PYTHONPATH=str(site))
+    env.pop("MKLROOT", None)
+    for named in (False, True):
+        out = run([command_script(st), "info"], env=env | ({"BLASIUS_DENSE_ALL_PROVIDER": "mkl"} if named else {}))
+        print(out)
+        assert len(re.findall(rf"^    mkl +{library}$", out, re.M)) == 2, "mkl is not listed for both widths"
+        active = re.findall(rf"^  Active provider: libmkl_rt\.so\.3  {library}$", out, re.M)
+        assert len(active) == (2 if named else 0), f"named: {named}, active: {active}"
+
+
 def test_bench(a) -> None:
     """`blasius bench` from the installed console script runs the packaged executable
     against the wheel's own Shipped baseline and prints the config lines."""
@@ -887,6 +938,14 @@ def test_bindings(a, case) -> None:
         dists = [n for n in ("scipy-openblas32", "scipy-openblas64") if _has(n)]
         extra.update(BLASIUS_DENSE_PROVIDER="scipy-openblas",
                      PYTHONPATH=str(linked_dists(case_dir / "site", dists)))
+    elif case.startswith("mkl_"):
+        extra.update(PYTHONPATH=str(pip_mkl(Path(st["python"]), case_dir / "prefix", fx["plain"])), MKLROOT="")
+        if case != "mkl_not_named":
+            extra.update(BLASIUS_DENSE_ALL_PROVIDER="mkl")
+        if case == "mkl_root_first":
+            extra.update(MKLROOT=str(case_dir / "mklroot"))
+            (case_dir / "mklroot" / "lib").mkdir(parents=True)
+            shutil.copy(fx["plain"], case_dir / "mklroot" / "lib" / "libmkl_rt.so.3")
     cmd = [st["python"], *INNER_PYTEST, f"{HERE / 'bindings_check.py'}::test_{case}",
            *[f"--fixture={f}" for f in a.fixture]]
     run_inner(cmd, child_env(**extra), case_dir, f"bindings case {case} ({a.kind})")

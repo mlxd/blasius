@@ -15,9 +15,11 @@
  *   2. the vendor environment variable (`MKLROOT`, `ARMPL_LIBRARIES`,
  *      `ARMPL_DIR`, `AOCL_ROOT`), read through the library's secure_env
  *      reader, so a setuid or setgid process ignores it;
- *   3. the standard install locations, where a glob that finds several
+ *   3. the lib dir of a pip-installed library, which the Python package hands
+ *      in (`scipy-openblas`, `mkl`);
+ *   4. the standard install locations, where a glob that finds several
  *      versions takes the highest;
- *   4. the bare loader name, handed to dlopen.
+ *   5. the bare loader name, handed to dlopen.
  *
  * A `{threading}` placeholder in a file or directory name selects the
  * threaded variant by default and the serial one under

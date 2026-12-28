@@ -16,7 +16,7 @@ default; `BLASIUS_DENSE_ALL_PROVIDER=mkl` sets both ([CONFIGURATION.md](CONFIGUR
 | `openblas` | the system's OpenBLAS | all | on Linux, if the ILP64 library's names end in `64_`; macOS has LP64 only | `libgfortran` from GCC 13 or newer |
 | `scipy-openblas` | the `scipy-openblas32` and `scipy-openblas64` wheels | Linux aarch64; elsewhere it loads, but isn't supported ([§4.1](#41-licence-facts)) | yes | `import blasius` in Python; elsewhere, its path |
 | `netlib` | the reference BLAS and LAPACK | Linux | if the ILP64 library's names end in `_64` | `libgfortran` from GCC 13 or newer |
-| `mkl` | Intel oneMKL | Linux x86_64 | yes | 2022.2.0 or newer for ILP64 |
+| `mkl` | Intel oneMKL | Linux x86_64 | yes | 2022.2.0 or newer for ILP64; for Python, [`pip install "blasius[mkl]"`](API_PYTHON.md#onemkl-from-pip) brings one |
 | `aocl` | AMD AOCL | Linux x86_64 | no | |
 | `armpl` | Arm Performance Libraries | Linux aarch64, macOS on Apple Silicon | no | an OpenMP runtime, unless `threading=serial` |
 | `accelerate` | Apple Accelerate | macOS 15 or later | yes | |
@@ -114,10 +114,16 @@ first match wins:
 2. the vendor environment variable (`MKLROOT`, `ARMPL_LIBRARIES`, `ARMPL_DIR`,
    `AOCL_ROOT`), read like every `BLASIUS_*` variable, so a setuid or setgid process
    ignores it;
-3. the standard install locations, where a glob that finds several versions takes
+3. for `scipy-openblas` and `mkl`, the library that pip installed, once `import blasius` has said
+   where it is;
+4. the standard install locations, where a glob that finds several versions takes
    the highest (`libmkl_rt.so*`, `/opt/arm/armpl_*/lib`; AOCL's gcc build before aocc), and on macOS
    Homebrew's `openblas`;
-4. the bare loader name.
+5. the bare loader name.
+
+So for `mkl`, `MKLROOT` comes first, then the oneMKL in your Python environment, then the one in
+`/opt/intel/oneapi`. Being found is not being chosen: whatever is installed, you still name it, or
+ask for the best one with `auto`.
 
 The sparse word `mkl` finds its library the same way, so both Surfaces open one oneMKL. The
 sparse word `aocl` looks for `libaoclsparse.so` beside the library the dense word finds for the
@@ -145,7 +151,8 @@ or `_mp` will not open (macOS), `armpl` serves its serial file with a Warning; o
 the Swap fails instead. The risks are accepted (ADR 0007): another runtime in the
 process, and oversubscription in a Consumer that already uses OpenMP. `accelerate` is the framework path, probed with `dlopen`.
 `scipy-openblas` is found only in the lib dir the Python package hands in; elsewhere
-it takes an explicit path. With `BLASIUS_LOG=info` the Swap logs the path and the
+it takes an explicit path. A program without Python finds a pip-installed oneMKL through
+`MKLROOT=<environment>`. With `BLASIUS_LOG=info` the Swap logs the path and the
 kind of location that matched, and introspection shows the path. A word that finds
 nothing, or whose library fails to load, logs a Warning naming where it looked and
 the Slot uses the Baseline provider (`on_missing=abort` makes that fatal; for a sparse Slot,
@@ -436,9 +443,10 @@ blasius bench --write=./blasius.toml --budget 20 --routines dgemm,dgetrf
   uninstalling the winner falls through to the next. `BLASIUS_CONFIG`, when set, is
   read instead of the written file, and `blasius bench` says so.
 - **Python.** The console script hands on the lib dirs of installed
-  `scipy-openblas32` / `scipy-openblas64` wheels, so `scipy-openblas` is measured as
-  it is found after `import blasius`. The `blasius` executable on its own
-  (CMake install) reaches `scipy-openblas` only by explicit path, so not by word.
+  `scipy-openblas32` / `scipy-openblas64` and `mkl` wheels, so `scipy-openblas` and `mkl` are
+  measured as they are found after `import blasius`. The `blasius` executable on its own
+  (CMake install) reaches `scipy-openblas` only by explicit path, so not by word, and a
+  pip-installed oneMKL through `MKLROOT`.
 - **Dense only**: sparse takes no part. The score reflects this fixed workload, not
   your program's.
 

@@ -58,6 +58,9 @@ builds have run only under emulation, and the macOS wheel steps only on an Intel
   BSD-3-Clause-Open-MPI AND BSD-2-Clause-Views AND Apache-2.0 WITH
   LLVM-exception` and lists `LICENSE`, `NOTICE`
   and `LICENSES/*.txt` as `License-File` (PEP 639).
+- The wheel needs no other package. Its one extra, `blasius[mkl]`, adds a dependency on the `mkl`
+  package on Linux x86_64 ([oneMKL from pip](API_PYTHON.md#onemkl-from-pip)); nothing of oneMKL is
+  in a BLASius wheel.
 - Each wheel stays under PyPI's default 100 MB per-file limit.
 
 cibuildwheel builds from the sdist (`cibuildwheel dist/blasius-<version>.tar.gz`),

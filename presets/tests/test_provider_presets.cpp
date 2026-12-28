@@ -116,16 +116,18 @@ TEST_CASE("MKL: ILP64 is libmkl_rt with suffix _64, one object, prime hook", "[p
     CHECK(f.openmp_family == OpenMpFamily::Intel);
     CHECK(f.thread_control == ThreadControl::Mkl);
     CHECK(f.width_by == WidthBy::Suffix);
-    // $MKLROOT/lib (checked on the PyPI wheel), the oneAPI path
-    // (general knowledge, unverified), then the loader names.
-    REQUIRE(f.discovery.size() == 3);
+    // $MKLROOT/lib (checked on the PyPI wheel), the lib dir the Python package
+    // hands in, the oneAPI path (general knowledge, unverified), then the
+    // loader names.
+    REQUIRE(f.discovery.size() == 4);
     CHECK(f.discovery[0].kind == LocationKind::Env);
     CHECK(f.discovery[0].name == "MKLROOT");
     CHECK(f.discovery[0].path == "lib");
     CHECK_FALSE(f.discovery[0].unverified);
-    CHECK(f.discovery[1].path == "/opt/intel/oneapi/mkl/latest/lib");
-    CHECK(f.discovery[1].unverified);
-    CHECK(f.discovery[2].kind == LocationKind::Loader);
+    CHECK(f.discovery[1].kind == LocationKind::Binding);
+    CHECK(f.discovery[2].path == "/opt/intel/oneapi/mkl/latest/lib");
+    CHECK(f.discovery[2].unverified);
+    CHECK(f.discovery[3].kind == LocationKind::Loader);
 
     const auto floor = std::find_if(std::begin(kFloors), std::end(kFloors), [](const Floor& fl) { return fl.provider == Provider::Mkl; });
     REQUIRE(floor != std::end(kFloors));
