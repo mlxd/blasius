@@ -17,10 +17,10 @@ presets/generated/ by default:
                          .inc routine lists
 
 Needs stdlib Python >= 3.11 (tomllib). CMake finds the interpreter with
-find_package(Python3 3.11 COMPONENTS Interpreter) behind BLASIUS_REGENERATE=ON;
-builds never need Python because the outputs are committed. The output is
-byte-identical across Python versions: nothing here depends on set or dict
-hash order, locale, or the platform's newline.
+find_package(Python3 3.11 COMPONENTS Interpreter) behind BLASIUS_REGENERATE=ON
+or BLASIUS_ENABLE_LINT=ON; other builds never need Python because the outputs
+are committed. The output is byte-identical across Python versions: nothing
+here depends on set or dict hash order, locale, or the platform's newline.
 
 Usage: gen_presets.py [--facts PATH] [--output-dir DIR]
 """
